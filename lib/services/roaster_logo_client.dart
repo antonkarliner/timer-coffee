@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 
@@ -129,32 +129,51 @@ class RoasterLogoClient extends http.BaseClient {
     }
   }
 
-  static void _checkPngChunks(Uint8List bytes) {
+  /// Strips PNG metadata that codecs could inflate beyond the byte and pixel
+  /// limits, and rejects animation before decoding.
+  ///
+  /// iCCP, zTXt and iTXt are removed rather than rejected: exported logos
+  /// routinely carry a colour profile or XMP text, and rejecting them blanked
+  /// logos whose mirror was the same PNG. The chunks are never inflated.
+  @visibleForTesting
+  static Uint8List stripPngMetadata(Uint8List bytes) {
     final data = ByteData.sublistView(bytes);
     if (bytes.length < 8 ||
         data.getUint32(0) != 0x89504e47 ||
         data.getUint32(4) != 0x0d0a1a0a) {
-      return;
+      return bytes;
     }
+    BytesBuilder? stripped;
+    var retainedStart = 0;
     var offset = 8;
     while (offset + 12 <= bytes.length) {
       final length = data.getUint32(offset);
       final next = offset + 12 + length;
       if (next > bytes.length) throw const FormatException('Truncated PNG');
       final type = data.getUint32(offset + 4);
-      if (type == 0x6163544c || // acTL
-          type == 0x69434350 || // iCCP
+      if (type == 0x6163544c) throw const FormatException('Animated PNG');
+      if (type == 0x69434350 || // iCCP
           type == 0x7a545874 || // zTXt
           type == 0x69545874) {
         // iTXt
-        throw const FormatException('Unsupported PNG metadata or animation');
+        stripped ??= BytesBuilder(copy: false);
+        stripped.add(Uint8List.sublistView(bytes, retainedStart, offset));
+        retainedStart = next;
       }
       offset = next;
     }
+    // Drop any trailing fragment too short to contain a complete chunk.
+    if (stripped == null) {
+      return offset == bytes.length
+          ? bytes
+          : Uint8List.sublistView(bytes, 0, offset);
+    }
+    stripped.add(Uint8List.sublistView(bytes, retainedStart, offset));
+    return stripped.takeBytes();
   }
 
-  static Future<Uint8List> normalizedRaster(Uint8List bytes) async {
-    _checkPngChunks(bytes);
+  static Future<Uint8List> normalizedRaster(Uint8List input) async {
+    final bytes = stripPngMetadata(input);
     if (kIsWeb) {
       // Flutter's encoded ImageDescriptor does not expose dimensions on web.
       // Inspect metadata with the relevant codec before asking it for a frame.
