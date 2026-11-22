@@ -1,3 +1,4 @@
+import 'package:coffee_timer/widgets/support_payment_dialog.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:coffee_timer/env/env.dart';
@@ -345,52 +346,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _showThankYouPopup(PurchaseDetails details) {
     if (mounted) {
-      final l10n = AppLocalizations.of(context)!; // Get localizations
       showDialog(
         context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            title: Text(l10n.donationok),
-            content: Text(l10n.donationtnx),
-            actions: [
-              AppTextButton(
-                label: l10n.ok,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                isFullWidth: false,
-                height: AppButton.heightSmall,
-                padding: AppButton.paddingSmall,
-              ),
-            ],
-          );
-        },
+        builder: (_) => const SupportPaymentDialog(success: true),
       );
     }
   }
 
   void _showErrorDialog(IAPError error) {
     if (mounted) {
-      final l10n = AppLocalizations.of(context)!; // Get localizations
       showDialog(
         context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            title: Text(l10n.donationerr),
-            content: Text(l10n.donationerrmsg),
-            actions: [
-              AppTextButton(
-                label: l10n.ok,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                isFullWidth: false,
-                height: AppButton.heightSmall,
-                padding: AppButton.paddingSmall,
-              ),
-            ],
-          );
-        },
+        builder: (_) => const SupportPaymentDialog(success: false),
       );
     }
   }

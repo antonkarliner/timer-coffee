@@ -3,6 +3,7 @@ import '../theme/design_tokens.dart';
 
 class AppElevatedButton extends StatelessWidget {
   final String label;
+  final String? detail;
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
@@ -20,6 +21,7 @@ class AppElevatedButton extends StatelessWidget {
   const AppElevatedButton({
     super.key,
     required this.label,
+    this.detail,
     required this.onPressed,
     this.isLoading = false,
     this.icon,
@@ -69,11 +71,25 @@ class AppElevatedButton extends StatelessWidget {
                   AlwaysStoppedAnimation<Color>(resolvedForegroundColor),
             ),
           )
-        : Text(
-            label,
-            textAlign: TextAlign.center,
-            softWrap: true,
-          );
+        : detail == null
+            ? Text(label, textAlign: TextAlign.center)
+            : Semantics(
+                label: '$label · $detail',
+                excludeSemantics: true,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Text(label, textAlign: TextAlign.center),
+                    Text(
+                      detail!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w400),
+                    ),
+                  ],
+                ),
+              );
 
     if (iconWidget != null) {
       return ElevatedButton(

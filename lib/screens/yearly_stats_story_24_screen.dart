@@ -1,3 +1,4 @@
+import '../services/support_entry_point.dart';
 import 'dart:async';
 import 'dart:math'; // for pi, sin
 import 'dart:ui' as ui;
@@ -16,7 +17,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:cached_network_image/cached_network_image.dart'; // Import CachedNetworkImage
 import 'package:coffee_timer/l10n/app_localizations.dart'; // Import localization
 import 'package:flutter/foundation.dart' show kIsWeb;
-import '../app_router.gr.dart';
 import '../providers/user_stat_provider.dart';
 import '../providers/coffee_beans_provider.dart';
 import '../providers/recipe_provider.dart';
@@ -945,9 +945,7 @@ class _YearlyStatsStoryScreenState extends State<YearlyStatsStoryScreen>
                                     )!.yearlyStatsActionDonate,
                                     Icons.volunteer_activism,
                                     onPressed: () {
-                                      context.router.push(
-                                        const DonationRoute(),
-                                      );
+                                      SupportEntryPoint.recap2024.open(context.router);
                                     },
                                   ),
 

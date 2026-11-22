@@ -691,7 +691,11 @@ void main() {
       expect(tapped, hasLength(1));
       expect(tapped.single['properties']['trigger_id'], 'campaign_7');
       expect(tapped.single['properties']['source_screen'], 'home');
-      expect(router.pushedPath, '/donate');
+      expect(router.pushedPath, '/donate?from=launch_campaign');
+      expect(
+        _eventsNamed('donation_entry_tapped').single['properties']['entry_point'],
+        'launch_campaign',
+      );
       expect(_eventsNamed('support_prompt_dismissed'), isEmpty);
       final popupDismissed = _eventsNamed('popup_dismissed');
       expect(popupDismissed, hasLength(1));
@@ -936,7 +940,11 @@ void main() {
       expect(tapped, hasLength(1));
       expect(tapped.single['properties']['trigger_id'], 'campaign_7');
       expect(tapped.single['properties']['source_screen'], 'finish');
-      expect(router.pushedPath, '/donate');
+      expect(router.pushedPath, '/donate?from=finish_campaign');
+      expect(
+        _eventsNamed('donation_entry_tapped').single['properties']['entry_point'],
+        'finish_campaign',
+      );
       expect(_eventsNamed('support_prompt_dismissed'), isEmpty);
       final popupDismissed = _eventsNamed('popup_dismissed');
       expect(popupDismissed, hasLength(1));

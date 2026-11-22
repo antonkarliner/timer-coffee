@@ -106,7 +106,73 @@
     ]
   },
   "subscriptionGroups" : [
-
+    {
+      "id": "F20A6D34",
+      "localizations": [],
+      "name": "Support Timer.Coffee",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "B1B2ECE1",
+          "localizations": [
+            {
+              "description": "Optional monthly support for Timer.Coffee.",
+              "displayName": "Aeropress Supporter",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "support_aeropress_monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Aeropress Supporter",
+          "subscriptionGroupID": "F20A6D34",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "B1B2ECE2",
+          "localizations": [
+            {
+              "description": "Optional monthly support for Timer.Coffee.",
+              "displayName": "Pour-over Supporter",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "support_pourover_monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Pour-over Supporter",
+          "subscriptionGroupID": "F20A6D34",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "B1B2ECE3",
+          "localizations": [
+            {
+              "description": "Optional monthly support for Timer.Coffee.",
+              "displayName": "Chemex Supporter",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "support_carafe_monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Chemex Supporter",
+          "subscriptionGroupID": "F20A6D34",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
   ],
   "version" : {
     "major" : 3,

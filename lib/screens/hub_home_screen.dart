@@ -1,3 +1,4 @@
+import '../services/support_entry_point.dart';
 import 'package:flutter/material.dart';
 import 'package:auto_route/auto_route.dart';
 import '../app_router.gr.dart'; // Ensure this import is correct
@@ -172,6 +173,14 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                 onTap: () {
                   context.router.push(InfoRoute());
                 },
+              ),
+              HubListTile(
+                identifier: 'supportTimerCoffee',
+                label: l10n.campaignSupportCta,
+                icon: Icons.volunteer_activism_outlined,
+                title: l10n.campaignSupportCta,
+                isCompact: true,
+                onTap: () => SupportEntryPoint.hub.open(context.router),
               ),
             ],
           ),

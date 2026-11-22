@@ -1,3 +1,4 @@
+import '../services/support_entry_point.dart';
 import 'dart:async';
 import 'dart:io' show File;
 import 'dart:math' as math;
@@ -2466,7 +2467,7 @@ class _YearlyStatsStory25ScreenState extends State<YearlyStatsStory25Screen>
                       baseline: TextBaseline.alphabetic,
                       child: _inlineActionButton(
                         l10n.yearlyStats25CtaDonate,
-                        () => context.router.push(const DonationRoute()),
+                        () => SupportEntryPoint.recap2025.open(context.router),
                         key: _ctaDonateKey,
                       ),
                     ),

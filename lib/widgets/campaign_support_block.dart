@@ -22,12 +22,9 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../models/launch_popup_model.dart';
 import '../services/analytics_service.dart';
+import '../services/support_entry_point.dart';
 import '../theme/design_tokens.dart';
 import 'base_buttons.dart';
-
-/// The in-app route pushed when the donate CTA is tapped, matching the
-/// `app://donate` deep links already handled by the popup markdown.
-const String kDonateRoutePath = '/donate';
 
 /// Analytics `trigger_id` for a campaign support prompt, derived from
 /// the popup id (e.g. popup 5614 → 'campaign_5614').
@@ -116,7 +113,10 @@ class _CampaignSupportBlockState extends State<CampaignSupportBlock> {
             // In-app deep link, the same mechanism the popup markdown
             // uses for `app://` hrefs — not url_launcher, and `/donate`
             // is an in-app route so no flushNow().
-            router.pushPath(kDonateRoutePath);
+            final placement = widget.sourceScreen == 'finish'
+                ? SupportEntryPoint.finishCampaign
+                : SupportEntryPoint.launchCampaign;
+            placement.open(router);
           },
         ),
         // Debug-only operator diagnostics: kDebugMode is false and tree-shaken

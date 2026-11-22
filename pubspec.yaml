@@ -1,7 +1,7 @@
 name: coffee_timer
 description: Brew delicious coffee at home with Timer.Coffee
 publish_to: 'none'
-version: 3.10.3+493
+version: 3.10.4+495
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
@@ -101,6 +101,7 @@ dependency_overrides:
       url: https://github.com/antonkarliner/flutter_live_activities.git
       ref: bd20c2dae8c65590ea5592023e7441ed8748c5d2
 dev_dependencies:
+  in_app_purchase_platform_interface: ^1.4.0
   firebase_core_platform_interface: ^6.0.2
   firebase_messaging_platform_interface: ^4.7.7
   url_launcher_platform_interface: ^2.3.2

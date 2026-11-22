@@ -1,3 +1,4 @@
+import '../services/support_entry_point.dart';
 // lib/screens/finish_screen.dart
 import 'dart:async';
 
@@ -9,7 +10,6 @@ import 'package:auto_route/auto_route.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../app_router.gr.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'dart:io';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
@@ -50,7 +50,6 @@ import '../widgets/finish/whats_new_card.dart';
 import '../widgets/first_brew_celebration.dart';
 
 const String _nativeAppUrl = 'https://www.timer.coffee/get/';
-const String _buyMeACoffeeUrl = 'https://www.buymeacoffee.com/timercoffee';
 
 /// The DB `entry_source` code every `FinishScreen` brew writes (plan 039
 /// triage item 8). `FinishScreen` is only ever pushed from
@@ -155,8 +154,6 @@ class FinishScreen extends StatefulWidget {
 }
 
 class _FinishScreenState extends State<FinishScreen> {
-  static const Duration _analyticsFlushTimeout = Duration(seconds: 1);
-
   late Future<String> coffeeFact;
   final ReviewPromptService _reviewPromptService = ReviewPromptService();
   final Uuid _uuid = Uuid();
@@ -593,19 +590,22 @@ class _FinishScreenState extends State<FinishScreen> {
     final database = Provider.of<AppDatabase>(context, listen: false);
     final locale = Localizations.localeOf(context).languageCode;
     unawaited(
-      _insertBrewingDataFuture.then((_) {
-        LocalNotificationSchedulerService.instance.rescheduleAll(
-          database: database,
-          onboarding: onboarding,
-          locale: locale,
-        );
-      }, onError: (Object _, StackTrace _) {
-        LocalNotificationSchedulerService.instance.rescheduleAll(
-          database: database,
-          onboarding: onboarding,
-          locale: locale,
-        );
-      }),
+      _insertBrewingDataFuture.then(
+        (_) {
+          LocalNotificationSchedulerService.instance.rescheduleAll(
+            database: database,
+            onboarding: onboarding,
+            locale: locale,
+          );
+        },
+        onError: (Object _, StackTrace _) {
+          LocalNotificationSchedulerService.instance.rescheduleAll(
+            database: database,
+            onboarding: onboarding,
+            locale: locale,
+          );
+        },
+      ),
     );
   }
 
@@ -656,7 +656,10 @@ class _FinishScreenState extends State<FinishScreen> {
       final bean = await database.coffeeBeansDao.fetchCoffeeBeansByUuid(uuid);
       return bean == null ? null : uuid;
     } catch (error) {
-      AppLogger.warning('Could not resolve selected brew bean', errorObject: error);
+      AppLogger.warning(
+        'Could not resolve selected brew bean',
+        errorObject: error,
+      );
       return null;
     }
   }
@@ -1098,19 +1101,22 @@ class _FinishScreenState extends State<FinishScreen> {
         // screen. rescheduleAll try/catches its whole body and never
         // throws, so it cannot flip the reported grant result below.
         unawaited(
-          _insertBrewingDataFuture.then((_) {
-            LocalNotificationSchedulerService.instance.rescheduleAll(
-              database: database,
-              onboarding: onboarding,
-              locale: locale,
-            );
-          }, onError: (Object _, StackTrace _) {
-            LocalNotificationSchedulerService.instance.rescheduleAll(
-              database: database,
-              onboarding: onboarding,
-              locale: locale,
-            );
-          }),
+          _insertBrewingDataFuture.then(
+            (_) {
+              LocalNotificationSchedulerService.instance.rescheduleAll(
+                database: database,
+                onboarding: onboarding,
+                locale: locale,
+              );
+            },
+            onError: (Object _, StackTrace _) {
+              LocalNotificationSchedulerService.instance.rescheduleAll(
+                database: database,
+                onboarding: onboarding,
+                locale: locale,
+              );
+            },
+          ),
         );
       } else {
         AppLogger.debug('Notification permissions denied by user');
@@ -1169,22 +1175,6 @@ class _FinishScreenState extends State<FinishScreen> {
     } else {
       throw 'Could not launch $url';
     }
-  }
-
-  Future<void> _openExternalDonationLink() async {
-    AnalyticsService.instance.track(
-      'donation_button_tapped',
-      properties: {
-        'product_id': 'buymeacoffee_external',
-        'source_screen': 'finish_screen',
-      },
-    );
-    try {
-      await AnalyticsService.instance.flushNow().timeout(
-        _analyticsFlushTimeout,
-      );
-    } catch (_) {}
-    await _launchURL(_buyMeACoffeeUrl);
   }
 
   void _checkWebPromoCounter() async {
@@ -1437,41 +1427,19 @@ class _FinishScreenState extends State<FinishScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    if (kIsWeb || !Platform.isIOS)
-                      Semantics(
-                        identifier: 'buyMeACoffeeButton',
-                        child: AppElevatedButton(
-                          label: AppLocalizations.of(context)!.support,
-                          onPressed: () async => _openExternalDonationLink(),
-                          icon: Icons.local_cafe,
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.surface,
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary,
-                          height: AppButton.heightLarge,
-                          width: supportButtonWidth,
-                        ),
-                      )
-                    else if (!kIsWeb && Platform.isIOS)
-                      Semantics(
-                        identifier: 'supportButton',
-                        child: AppElevatedButton(
-                          label: AppLocalizations.of(context)!.support,
-                          onPressed: () =>
-                              context.router.push(const DonationRoute()),
-                          icon: Icons.local_cafe,
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.surface,
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary,
-                          height: AppButton.heightLarge,
-                          width: supportButtonWidth,
-                        ),
+                    Semantics(
+                      identifier: 'supportButton',
+                      child: AppElevatedButton(
+                        label: AppLocalizations.of(context)!.support,
+                        onPressed: () =>
+                            SupportEntryPoint.finish.open(context.router),
+                        icon: Icons.local_cafe,
+                        backgroundColor: Theme.of(context).colorScheme.surface,
+                        foregroundColor: Theme.of(context).colorScheme.primary,
+                        height: AppButton.heightLarge,
+                        width: supportButtonWidth,
                       ),
+                    ),
                   ],
                 ),
               ),

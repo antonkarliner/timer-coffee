@@ -1,3 +1,4 @@
+import 'package:coffee_timer/widgets/support_payment_dialog.dart';
 import 'dart:async';
 import 'dart:io';
 import 'utils/notification_tap_links.dart';
@@ -6,7 +7,6 @@ import 'package:coffee_timer/config/supabase_endpoint_resolver.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/env/env.dart';
-import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:coffee_timer/models/supported_locale_model.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
@@ -277,8 +277,7 @@ void main() async {
   }
 
   // Initialize PurchaseManager (no-op on unsupported platforms)
-  final purchaseManager = PurchaseManager();
-  unawaited(purchaseManager.restorePurchasesIfSupported());
+  PurchaseManager();
 
   // Resolve which Supabase endpoint to use: the direct URL, or the reverse proxy
   // for regions where Supabase is blocked (cached, self-healing — see
@@ -1397,48 +1396,14 @@ class PurchaseHandler {
   ) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
-          title: Text(AppLocalizations.of(context)!.donationok),
-          content: Text(AppLocalizations.of(context)!.donationtnx),
-          actions: [
-            AppTextButton(
-              label: AppLocalizations.of(context)!.ok,
-              isFullWidth: false,
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
-      },
+      builder: (_) => const SupportPaymentDialog(success: true),
     );
   }
 
   static void handleError(BuildContext context, IAPError error) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
-          title: Text(AppLocalizations.of(context)!.donationerr),
-          content: Text(AppLocalizations.of(context)!.donationerrmsg),
-          actions: [
-            AppTextButton(
-              label: AppLocalizations.of(context)!.ok,
-              isFullWidth: false,
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
-      },
+      builder: (_) => const SupportPaymentDialog(success: false),
     );
   }
 }

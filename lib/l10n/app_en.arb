@@ -1,4 +1,20 @@
 {
+  "monthlySupport": "Monthly support",
+  "oneTimeCoffee": "One-time coffee",
+  "monthlySupportPrice": "{price}/month",
+  "monthlySupportDisclosure": "Monthly support renews automatically until you cancel. Every recipe and feature is free for everyone.",
+  "manageSubscriptions": "Manage subscription",
+  "restorePurchases": "Restore purchases",
+  "purchasesRestored": "Purchase history restored.",
+  "termsOfUse": "Terms of use",
+  "supportStoreUnavailable": "These purchases are currently unavailable.",
+  "@monthlySupportPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "scanReviewTitle": "Review scan",
   "scanUseAsCover": "Use as cover",
   "scanAddDate": "Add date",
@@ -81,12 +97,12 @@
   "tipmedium": "Buy a medium coffee",
   "tiplarge": "Buy a large coffee",
   "supportdevelopment": "Support the development",
-  "supportdevmsg": "Your donations help to cover the maintenance costs (such as developer licenses, for example). They also allow me to try more coffee brewing devices and add more recipes to the app.",
-  "supportdevtnx": "Thanks for considering to donate!",
-  "donationok": "Thank You!",
-  "donationtnx": "I really appreciate your support! Wish you a lot of great brews! ☕️",
-  "donationerr": "Error",
-  "donationerrmsg": "Error processing the purchase, please try again.",
+  "supportdevmsg": "I build Timer.Coffee on my own, in my spare time. It’s free and open source, and I’ll keep it that way.\n\nYour support helps cover the cost of running the app and gives me the motivation to keep working on it. A one-time coffee helps, and monthly support makes it easier for me to plan ahead.\n\nThank you to everyone who donates or contributes to Timer.Coffee. It means a lot to me.",
+  "supportdevtnx": "A note from Anton",
+  "donationok": "Thank you for your support!",
+  "donationtnx": "Your support helps me keep building Timer.Coffee. I hope you enjoy your next brew.\n\n— Anton",
+  "donationerr": "Couldn’t complete your payment",
+  "donationerrmsg": "Please try again in a moment.",
   "sharemsg": "Check out this recipe:",
   "finishbrew": "Finish",
   "settings": "Settings",

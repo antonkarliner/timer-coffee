@@ -2,13 +2,24 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
-import 'package:coffee_timer/utils/app_logger.dart';
 
 typedef DeliverProductCallback = void Function(PurchaseDetails details);
 typedef PurchaseErrorCallback = void Function(IAPError error);
 typedef PurchaseCancelledCallback = void Function(PurchaseDetails details);
 
 class PurchaseManager {
+  static const monthlyProducts = {
+    'support_aeropress_monthly',
+    'support_pourover_monthly',
+    'support_carafe_monthly',
+  };
+  static const oneTimeProducts = {
+    'tip_small_coffee',
+    'tip_medium_coffee',
+    'tip_large_coffee',
+  };
+  String? _requestedSubscription;
+
   static final PurchaseManager _singleton = PurchaseManager._internal();
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
   DeliverProductCallback? onProductDelivered;
@@ -45,11 +56,42 @@ class PurchaseManager {
     _purchaseSubscription = purchaseUpdates.listen(_listenToPurchaseUpdated);
   }
 
+  Future<bool> purchase(ProductDetails product) async {
+    final param = PurchaseParam(productDetails: product);
+    if (oneTimeProducts.contains(product.id)) {
+      return InAppPurchase.instance.buyConsumable(purchaseParam: param);
+    }
+    if (!monthlyProducts.contains(product.id)) {
+      throw ArgumentError.value(product.id, 'product');
+    }
+    _requestedSubscription = product.id;
+    try {
+      final started = await InAppPurchase.instance.buyNonConsumable(
+        purchaseParam: param,
+      );
+      if (!started) _requestedSubscription = null;
+      return started;
+    } catch (_) {
+      _requestedSubscription = null;
+      rethrow;
+    }
+  }
+
   void _listenToPurchaseUpdated(List<PurchaseDetails> purchaseDetailsList) {
     for (var purchaseDetails in purchaseDetailsList) {
-      if (purchaseDetails.status == PurchaseStatus.purchased ||
-          purchaseDetails.status == PurchaseStatus.restored) {
-        onProductDelivered?.call(purchaseDetails);
+      final requestedSubscription =
+          _requestedSubscription == purchaseDetails.productID;
+      if (requestedSubscription &&
+          purchaseDetails.status != PurchaseStatus.pending) {
+        _requestedSubscription = null;
+      }
+      if (purchaseDetails.status == PurchaseStatus.purchased) {
+        // Renewals can arrive on launch. Only thank the user for a subscription
+        // they just requested; restore and renewal events are not new tips.
+        if (!monthlyProducts.contains(purchaseDetails.productID) ||
+            requestedSubscription) {
+          onProductDelivered?.call(purchaseDetails);
+        }
       } else if (purchaseDetails.status == PurchaseStatus.error) {
         onPurchaseError?.call(
           purchaseDetails.error ??
@@ -89,17 +131,5 @@ class PurchaseManager {
 
   void dispose() {
     _purchaseSubscription?.cancel();
-  }
-
-  Future<void> restorePurchasesIfSupported() async {
-    if (!_isSupportedPlatform) {
-      return;
-    }
-    try {
-      await InAppPurchase.instance.restorePurchases();
-    } catch (error) {
-      // Ignore restore errors on startup; platform-specific flows handle messaging.
-      AppLogger.warning('restorePurchases failed', errorObject: error);
-    }
   }
 }

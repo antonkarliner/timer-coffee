@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import '../services/support_entry_point.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/launch_popup_model.dart';
@@ -15,7 +14,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_router.gr.dart';
-import '../services/analytics_service.dart';
 import '../theme/design_tokens.dart';
 import '../utils/app_material_symbols.dart';
 import '../utils/blog_launcher.dart';
@@ -23,10 +21,7 @@ import '../widgets/base_buttons.dart';
 
 @RoutePage()
 class InfoScreen extends StatefulWidget {
-  const InfoScreen({
-    super.key,
-    @QueryParam('section') this.section,
-  });
+  const InfoScreen({super.key, @QueryParam('section') this.section});
 
   final String? section;
 
@@ -35,10 +30,6 @@ class InfoScreen extends StatefulWidget {
 }
 
 class _InfoScreenState extends State<InfoScreen> {
-  static const String _buyMeACoffeeUrl =
-      'https://www.buymeacoffee.com/timercoffee';
-  static const Duration _analyticsFlushTimeout = Duration(seconds: 1);
-
   final _moderationKey = GlobalKey();
 
   @override
@@ -69,10 +60,7 @@ class _InfoScreenState extends State<InfoScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const SmartBackButton(),
-        title: AppBarTitle(
-          text: l10n.about,
-          icon: Icons.info_outline,
-        ),
+        title: AppBarTitle(text: l10n.about, icon: Icons.info_outline),
       ),
       body: ListView(
         children: [
@@ -89,7 +77,9 @@ class _InfoScreenState extends State<InfoScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     );
                   }
-                  if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
+                  if (snapshot.hasError ||
+                      !snapshot.hasData ||
+                      snapshot.data!.isEmpty) {
                     return const SizedBox.shrink();
                   }
                   final popups = snapshot.data!;
@@ -102,20 +92,24 @@ class _InfoScreenState extends State<InfoScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                           child: Text(
                             dateFormatter.format(popups[i].createdAt.toLocal()),
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                           child: MarkdownBody(
                             data: popups[i].content,
-                            styleSheet: MarkdownStyleSheet.fromTheme(
-                              Theme.of(context),
-                            ).copyWith(
-                              p: Theme.of(context).textTheme.bodyMedium,
-                            ),
+                            styleSheet:
+                                MarkdownStyleSheet.fromTheme(
+                                  Theme.of(context),
+                                ).copyWith(
+                                  p: Theme.of(context).textTheme.bodyMedium,
+                                ),
                             softLineBreak: true,
                             onTapLink: (text, href, title) async {
                               if (href == null) return;
@@ -246,9 +240,7 @@ class _InfoScreenState extends State<InfoScreen> {
                     data: l10n.moderationRulesBody,
                     styleSheet: MarkdownStyleSheet.fromTheme(
                       Theme.of(context),
-                    ).copyWith(
-                      p: Theme.of(context).textTheme.bodyMedium,
-                    ),
+                    ).copyWith(p: Theme.of(context).textTheme.bodyMedium),
                     softLineBreak: true,
                   ),
                 ),
@@ -362,9 +354,8 @@ class _InfoScreenState extends State<InfoScreen> {
                   child: IntrinsicWidth(
                     child: AppElevatedButton(
                       label: l10n.support,
-                      onPressed: kIsWeb || !Platform.isIOS
-                          ? () async => _openExternalDonationLink()
-                          : () => context.router.push(const DonationRoute()),
+                      onPressed: () =>
+                          SupportEntryPoint.about.open(context.router),
                       icon: Icons.local_cafe,
                       backgroundColor: Theme.of(context).colorScheme.surface,
                       foregroundColor: Theme.of(context).colorScheme.primary,
@@ -384,8 +375,7 @@ class _InfoScreenState extends State<InfoScreen> {
           // Debug entry: visible in debug builds, OR in any build started
           // with `--dart-define=MOMENTS_DEBUG=true`. The deep link
           // `/debug/moments` also works in any build regardless of flags.
-          if (kDebugMode ||
-              const bool.fromEnvironment('MOMENTS_DEBUG'))
+          if (kDebugMode || const bool.fromEnvironment('MOMENTS_DEBUG'))
             ListTile(
               leading: const Icon(Icons.bug_report_outlined),
               title: const Text('Debug: Moments'),
@@ -468,21 +458,5 @@ class _InfoScreenState extends State<InfoScreen> {
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(url)));
     }
-  }
-
-  Future<void> _openExternalDonationLink() async {
-    AnalyticsService.instance.track(
-      'donation_button_tapped',
-      properties: {
-        'product_id': 'buymeacoffee_external',
-        'source_screen': 'info_screen',
-      },
-    );
-    try {
-      await AnalyticsService.instance.flushNow().timeout(
-        _analyticsFlushTimeout,
-      );
-    } catch (_) {}
-    await _launchURL(_buyMeACoffeeUrl);
   }
 }

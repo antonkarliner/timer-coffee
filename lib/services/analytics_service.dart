@@ -158,6 +158,7 @@ class AnalyticsService extends ChangeNotifier {
     'collections_section_toggled': 'general',
     'collections_visibility_changed': 'general',
     'blog_opened': 'general',
+    'donation_entry_tapped': 'general',
     'donation_screen_viewed': 'general',
     'donation_button_tapped': 'general',
     'donation_completed': 'general',
