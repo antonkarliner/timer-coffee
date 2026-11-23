@@ -1,0 +1,6 @@
+Nytt:
+• Støtt Timer.Coffee månedlig eller med én kaffe fra den nye Kontakt-skjermen. Alt i appen forblir gratis.
+• Støtt Timer.Coffee har nå sin egen rad i Hub-en.
+
+Rettet:
+• Noen brennerier viste en plassholder i stedet for logoen sin.

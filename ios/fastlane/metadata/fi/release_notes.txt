@@ -1,24 +1,10 @@
 Uutta:
-• Koko sovelluksen ulkoasua on viimeistelty: jokaisella näkymäotsikolla on nyt vastaava kuvake, kortit näyttävät samanlaisilta kaikkialla ja aiemmin himmeä teksti on helpompi lukea.
-• Uuttotilastoja on helpompi silmäillä. Valitse ajanjakso yhdellä yläpalkin kytkimellä, ja omat sekä maailmanlaajuiset tilastot on nyt esitetty selkeinä riveinä.
-• Reseptin papujen valitseminen avaa nyt näytön alareunasta näkymän. Uuttolaskurin historiavalitsin toimii samalla tavalla.
-• Jos käytät tällä laitteella useampaa kuin yhtä tiliä, jokainen tili säilyttää nyt omat papunsa, uuttopäiväkirjansa ja reseptinsä. Nykyiset papusi ja uuttopäiväkirjasi säilyvät sillä tilillä, jolla olet kirjautuneena sisään päivityksen aikana.
-• Toisen reseptistä muokatut reseptit mainitsevat nyt alkuperäisen tekijän.
+• Voit nyt tukea Timer.Coffeea kuukausittain. Avaa Tukinäkymä ja valitse AeroPress-, pour-over- tai Chemex-tuki. Tuki uusiutuu kuukausittain, kunnes peruutat sen. Kertakahveja on edelleen saatavilla. Kaikki reseptit ja ominaisuudet pysyvät maksuttomina kaikille.
+• Tue Timer.Coffeea -kohdalla on nyt oma rivi Hubissa.
 
 Parannukset:
-• Valmistelu-näkymässä vaihehälytysten kytkin on siirretty yläpalkkiin, ja Toista-painike pysyy alareunassa aivan kuten reseptisivulla.
-• Reseptisivulla nuoli ja ”Valmista myöhemmin” pysyvät näytön alareunassa vierittäessäsi.
-• Reseptin ”Valitse pavut” -painike ei enää näytä poistetulta käytöstä.
-• Applella ja Googlella kirjautumisen painikkeet noudattavat nyt Applen ja Googlen nykyisiä ulkoasuja, ja Apple-painike kasvaa tekstikokosi mukaan.
-• Yläpalkki säilyttää värinsä, kun vierität sen alle.
-• Papukuvat, paahtimoiden logot ja kokoelmakortit eivät enää ole harmaalla liukuvärjäyksellä.
-• Uuttopäiväkirjan kortit mukautuvat sisältöönsä, ja tyhjä päiväkirja näyttää rauhallisemmalta.
-• Pikatoimintorivit reagoivat nyt näkyvästi, kun napautat niitä.
-• Kun skannaat kahvipakkauksen etiketin, kuvaan tallennetut sijaintitiedot poistetaan ennen kuin kuva lähetetään tunnistettavaksi.
-• Profiilikuvasi poistaminen poistaa nyt myös tallennetun kuvan.
+• Tukinäkymässä on uusi huomautus siitä, miksi kehitän Timer.Coffeea ja mihin tukesi käytetään.
+• Voit hallita tilausta tai palauttaa ostokset Tukinäkymän ⋮-valikosta.
 
 Virheenkorjaukset:
-• Korjattu ongelma, jossa reseptin kahvi-vesisuhde muuttui hieman mukautettujen määrien tallentamisen jälkeen (esimerkiksi 30 g kahvia antoi 500 ml:n sijaan 499,9 ml vettä).
-• Korjattu ongelma, jossa tyhjä Omat pavut -näkymä näytti kaksi lisäyspainiketta.
-• Korjattu ongelma, jossa laajennettavien osioiden nuoli kääntyi vain osittain.
-• Korjattu ongelma, jossa jotkin sovellukseen johtavat linkit avasivat etusivun oikean sivun sijaan.
+• Korjattu ongelma, jossa joillakin paahtimoilla näkyi paikkamerkki logon sijaan.

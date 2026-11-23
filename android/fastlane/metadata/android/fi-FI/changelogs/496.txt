@@ -1,0 +1,6 @@
+Uutta:
+• Tue Timer.Coffeea kuukausittain tai Kertakahvilla uudessa Tuki-näkymässä. Kaikki sovelluksessa pysyy maksuttomana.
+• Timer.Coffeen Tuella on nyt oma rivi Hubissa.
+
+Korjattu:
+• Joillakin paahtimoilla näkyi logon sijaan paikkamerkki.

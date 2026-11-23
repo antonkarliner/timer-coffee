@@ -1,24 +1,10 @@
 Neu:
-• Designüberarbeitung in der gesamten App: Jeder Bildschirmtitel hat jetzt ein passendes Icon, Karten sehen überall gleich aus und zuvor ausgeblendeter Text ist leichter lesbar.
-• Die Brühstatistiken sind leichter zu überblicken. Wähle den Zeitraum mit einem Schalter oben aus; deine Statistiken und die globalen Statistiken werden jetzt als einfache Zeilen dargestellt.
-• Wenn du Bohnen für ein Rezept auswählst, öffnet sich jetzt ein Sheet vom unteren Bildschirmrand. Die Verlaufsauswahl des Extraktionsrechners funktioniert genauso.
-• Wenn du auf diesem Gerät mehr als ein Konto verwendest, behält jedes Konto jetzt seine eigenen Bohnen, sein Brühtagebuch und seine Rezepte. Deine vorhandenen Bohnen und dein Brühtagebuch bleiben bei dem Konto, bei dem du während der Aktualisierung angemeldet bist.
-• Rezepte, die von Rezepten anderer übernommen wurden, nennen jetzt den ursprünglichen Autor.
+• Du kannst Timer.Coffee jetzt jeden Monat unterstützen. Öffne den Kontakt-Bildschirm und wähle die Unterstützung für AeroPress, Pour-Over oder Chemex. Sie wird monatlich verlängert, bis du sie kündigst. Einmalige Kaffees gibt es weiterhin. Jedes Rezept und jede Funktion bleiben für alle kostenlos.
+• Unterstütze Timer.Coffee hat jetzt eine eigene Zeile im Hub.
 
 Verbesserungen:
-• Auf dem Vorbereitungsbildschirm wurde der Schalter für Signale bei Schrittwechsel in die obere Leiste verschoben, und die Wiedergabe-Taste bleibt unten – genau wie auf der Rezeptseite.
-• Auf der Rezeptseite bleiben der Pfeil und „Später brühen“ beim Scrollen am unteren Bildschirmrand.
-• Die Taste „Wähle Bohnen“ in einem Rezept sieht nicht mehr deaktiviert aus.
-• Die Anmeldebuttons für Apple und Google entsprechen jetzt den aktuellen Designs von Apple und Google, und der Apple-Button wächst mit deiner Textgröße.
-• Die obere Leiste behält beim Scrollen darunter ihre Farbe.
-• Bohnenfotos, Rösterei-Logos und Sammlungskarten liegen nicht mehr auf einem grauen Farbverlauf.
-• Karten im Brühtagebuch passen sich ihrem Inhalt an, und das leere Brühtagebuch wirkt ruhiger.
-• Schnellaktionszeilen reagieren jetzt sichtbar, wenn du sie antippst.
-• Wenn du ein Kaffeeetikett scannst, werden in dem Foto gespeicherte Standortdaten entfernt, bevor das Foto zur Erkennung gesendet wird.
-• Wenn du dein Profilbild entfernst, wird jetzt auch das gespeicherte Bild gelöscht.
+• Der Kontakt-Bildschirm enthält jetzt einen neuen Hinweis dazu, warum ich Timer.Coffee entwickle und wofür deine Unterstützung verwendet wird.
+• Du kannst dein Abo verwalten oder Käufe über das Menü ⋮ im Kontakt-Bildschirm wiederherstellen.
 
 Fehlerbehebungen:
-• Es wurde ein Problem behoben, bei dem sich das Kaffee-Wasser-Verhältnis eines Rezepts nach dem Speichern benutzerdefinierter Mengen leicht verschob (zum Beispiel ergaben 30 g Kaffee 499,9 ml Wasser statt 500 ml).
-• Es wurde ein Problem behoben, bei dem auf dem leeren Bildschirm „Meine Bohnen“ zwei Hinzufügen-Buttons angezeigt wurden.
-• Es wurde ein Problem behoben, bei dem der Pfeil in einklappbaren Bereichen nur teilweise gedreht wurde.
-• Es wurde ein Problem behoben, bei dem einige Links in die App die Startseite statt der richtigen Seite öffneten.
+• Es wurde behoben, dass bei einigen Röstereien ein Platzhalter statt ihres Logos angezeigt wurde.

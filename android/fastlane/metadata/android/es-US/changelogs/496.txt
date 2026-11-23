@@ -1,0 +1,6 @@
+Nuevo:
+• Apoya a Timer.Coffee mensualmente o con un café puntual desde la nueva pantalla de Soporte. Todo en la app sigue siendo gratuito.
+• Soporte de Timer.Coffee ahora tiene su propia fila en el Hub.
+
+Corregido:
+• Algunas tostadurías mostraban un marcador de posición en lugar de su logo.

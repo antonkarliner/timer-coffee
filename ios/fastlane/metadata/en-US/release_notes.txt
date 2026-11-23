@@ -1,24 +1,10 @@
 What’s New:
-• A design pass across the app: every screen title now has a matching icon, cards look the same everywhere, and text that used to be faded is easier to read.
-• Brew Stats is easier to scan. Pick the period with one switch at the top, and your stats and the global stats are now laid out as simple rows.
-• Choosing beans for a recipe now opens a sheet from the bottom of the screen. The extraction calculator’s history picker works the same way.
-• If you use more than one account on this device, each account now keeps its own beans, brew diary and recipes. Your existing beans and brew diary stay with the account you’re signed in to when you update.
-• Recipes adapted from someone else’s recipe now credit the original author.
+• You can now support Timer.Coffee every month. Open the Support screen and choose Aeropress, Pour-over or Chemex support. It renews monthly until you cancel. One-time coffees are still there too. Every recipe and feature stays free for everyone.
+• Support Timer.Coffee now has its own row in the Hub.
 
 Improvements:
-• On the Preparation screen, the step alerts switch has moved to the top bar, and the Play button stays at the bottom, just like on the recipe page.
-• On the recipe page, the arrow and “Brew later” stay at the bottom of the screen while you scroll.
-• The “Select Beans” button on a recipe no longer looks disabled.
-• The Apple and Google sign-in buttons now follow Apple’s and Google’s current designs, and the Apple button grows with your text size.
-• The top bar keeps its colour when you scroll under it.
-• Bean photos, roaster logos and collection cards no longer sit on a grey gradient.
-• Brew diary cards fit their content, and the empty diary looks calmer.
-• Quick-action rows now respond visibly when you tap them.
-• When you scan a coffee label, location data stored in the photo is removed before the photo is sent for recognition.
-• Removing your profile picture now also deletes the stored image.
+• The Support screen has a new note about why I build Timer.Coffee and what your support pays for.
+• You can manage your subscription or restore purchases from the ⋮ menu on the Support screen.
 
 Bug Fixes:
-• Fixed a recipe’s coffee-to-water ratio drifting slightly after you saved custom amounts (for example, 30 g of coffee giving 499.9 ml of water instead of 500 ml).
-• Fixed the empty My Beans screen showing two add buttons.
-• Fixed the arrow on collapsible sections turning only part of the way.
-• Fixed some links into the app opening the home screen instead of the right page.
+• Fixed some roasters showing a placeholder instead of their logo.

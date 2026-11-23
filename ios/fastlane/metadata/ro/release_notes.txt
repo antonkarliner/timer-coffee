@@ -1,24 +1,10 @@
 Noutăți:
-• O revizuire a designului în întreaga aplicație: fiecare titlu de ecran are acum o pictogramă corespunzătoare, cardurile arată la fel peste tot, iar textul care era estompat este mai ușor de citit.
-• Statisticile de preparare sunt mai ușor de parcurs. Alege perioada cu un singur comutator în partea de sus, iar statisticile tale și statisticile globale sunt acum afișate ca rânduri simple.
-• Alegerea boabelor pentru o rețetă deschide acum un panou din partea de jos a ecranului. Selectorul istoricului din calculatorul de extracție funcționează la fel.
-• Dacă folosești mai multe conturi pe acest dispozitiv, fiecare cont își păstrează acum propriile boabe, jurnal de preparare și rețete. Boabele și jurnalul de preparare existente rămân în contul în care ești autentificat când actualizezi.
-• Rețetele adaptate după rețeta altcuiva îl menționează acum pe autorul original.
+• Acum poți susține Timer.Coffee în fiecare lună. Deschide ecranul Suport și alege sprijinul Aeropress, Pour-over sau Chemex. Se reînnoiește lunar până când anulezi. O cafea o singură dată este în continuare disponibilă. Toate rețetele și funcțiile rămân gratuite pentru toată lumea.
+• Susține Timer.Coffee are acum propriul rând în Hub.
 
 Îmbunătățiri:
-• Pe ecranul Pregătire, comutatorul pentru alertele la schimbarea pasului a fost mutat în bara de sus, iar butonul Redare rămâne în partea de jos, la fel ca pe pagina rețetei.
-• Pe pagina rețetei, săgeata și „Prepară mai târziu” rămân în partea de jos a ecranului în timp ce derulezi.
-• Butonul „Selectează boabe” dintr-o rețetă nu mai pare dezactivat.
-• Butoanele de autentificare cu Apple și Google urmează acum designurile actuale ale Apple și Google, iar butonul Apple se mărește odată cu dimensiunea textului.
-• Bara de sus își păstrează culoarea când derulezi sub ea.
-• Fotografiile boabelor, siglele prăjitoriilor și cardurile colecțiilor nu mai sunt afișate pe un gradient gri.
-• Cardurile din jurnalul de preparare se adaptează conținutului, iar jurnalul gol are un aspect mai calm.
-• Rândurile de acțiuni rapide oferă acum un răspuns vizibil când le atingi.
-• Când scanezi o etichetă de cafea, datele de localizare stocate în fotografie sunt eliminate înainte ca fotografia să fie trimisă pentru recunoaștere.
-• Eliminarea pozei de profil șterge acum și imaginea stocată.
+• Ecranul Suport are o notă nouă despre de ce creez Timer.Coffee și ce finanțează sprijinul tău.
+• Poți gestiona abonamentul sau restaura achizițiile din meniul ⋮ de pe ecranul Suport.
 
-Corectări de erori:
-• S-a corectat problema în care raportul cafea-apă al unei rețete se modifica ușor după salvarea cantităților personalizate (de exemplu, 30 g de cafea ofereau 499,9 ml de apă în loc de 500 ml).
-• S-a corectat problema în care ecranul gol Boabele mele afișa două butoane de adăugare.
-• S-a corectat problema în care săgeata din secțiunile extensibile se rotea doar parțial.
-• S-a corectat problema în care unele linkuri către aplicație deschideau ecranul principal în locul paginii corecte.
+Remedieri de erori:
+• S-a remediat problema prin care unele prăjitorii afișau un substituent în locul siglei lor.

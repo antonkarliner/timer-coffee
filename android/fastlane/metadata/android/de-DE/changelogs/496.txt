@@ -1,0 +1,6 @@
+Neu:
+• Unterstütze Timer.Coffee monatlich oder mit einem einmaligen Kaffee über den neuen Kontakt-Bildschirm. Alles in der App bleibt kostenlos.
+• „Unterstütze Timer.Coffee“ hat jetzt eine eigene Zeile im Hub.
+
+Behoben:
+• Bei einigen Röstereien wurde statt ihres Logos ein Platzhalter angezeigt.

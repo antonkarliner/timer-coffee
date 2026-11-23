@@ -1,24 +1,10 @@
 Novedades:
-• Se ha revisado el diseño de toda la app: ahora cada título de pantalla tiene un icono correspondiente, las tarjetas tienen el mismo aspecto en todas partes y el texto que antes aparecía atenuado es más fácil de leer.
-• Las Estadísticas de preparación son más fáciles de consultar. Elige el periodo con un solo selector en la parte superior, y tus estadísticas y las estadísticas globales ahora se muestran en filas sencillas.
-• Al seleccionar granos para una receta, ahora se abre un panel desde la parte inferior de la pantalla. El selector del historial de la calculadora de extracción funciona igual.
-• Si usas más de una cuenta en este dispositivo, cada cuenta ahora conserva sus propios granos, diario de preparaciones y recetas. Tus granos y diario de preparaciones actuales permanecerán en la cuenta en la que hayas iniciado sesión al actualizar.
-• Las recetas adaptadas de la receta de otra persona ahora mencionan al autor original.
+• Ahora puedes apoyar a Timer.Coffee cada mes. Abre la pantalla de Soporte y elige el apoyo Aeropress, Pour-over o Chemex. Se renueva mensualmente hasta que canceles. Los cafés puntuales siguen estando disponibles. Todas las recetas y funciones siguen siendo gratuitas para todos.
+• Apoya a Timer.Coffee ahora tiene su propia fila en el Hub.
 
 Mejoras:
-• En la pantalla de Preparación, el interruptor de avisos de pasos se ha movido a la barra superior y el botón Reproducir permanece en la parte inferior, igual que en la página de recetas.
-• En la página de recetas, la flecha y «Preparar más tarde» permanecen en la parte inferior de la pantalla mientras te desplazas.
-• El botón «Seleccionar granos» de una receta ya no parece desactivado.
-• Los botones para iniciar sesión con Apple y Google ahora siguen los diseños actuales de Apple y Google, y el botón de Apple se adapta al tamaño del texto.
-• La barra superior conserva su color al desplazarte por debajo de ella.
-• Las fotos de granos, los logotipos de tostaderías y las tarjetas de colecciones ya no aparecen sobre un degradado gris.
-• Las tarjetas del diario de preparaciones se ajustan a su contenido, y el diario vacío tiene un aspecto más tranquilo.
-• Las filas de acciones rápidas ahora responden visualmente al tocarlas.
-• Al escanear una etiqueta de café, los datos de ubicación guardados en la foto se eliminan antes de enviar la foto para su reconocimiento.
-• Al eliminar tu foto de perfil, ahora también se elimina la imagen almacenada.
+• La pantalla de Soporte tiene una nueva nota sobre por qué creo Timer.Coffee y para qué sirve tu apoyo.
+• Puedes gestionar tu suscripción o restaurar compras desde el menú ⋮ de la pantalla de Soporte.
 
 Correcciones de errores:
-• Se corrigió un problema por el que la proporción de café y agua de una receta variaba ligeramente después de guardar cantidades personalizadas (por ejemplo, 30 g de café daban 499,9 ml de agua en lugar de 500 ml).
-• Se corrigió un problema por el que la pantalla vacía de Mis granos mostraba dos botones para añadir.
-• Se corrigió un problema por el que la flecha de las secciones desplegables solo giraba parcialmente.
-• Se corrigió un problema por el que algunos enlaces a la app abrían la pantalla de inicio en lugar de la página correcta.
+• Se corrigió un problema por el que algunas tostadurías mostraban un marcador de posición en lugar de su logotipo.

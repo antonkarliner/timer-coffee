@@ -1,0 +1,6 @@
+Novo:
+• Podržite Timer.Coffee mjesečno ili jednokratnom kavom na novom zaslonu Podrška. Sve u aplikaciji ostaje besplatno.
+• Podrška za Timer.Coffee sada ima vlastiti redak u Hubu.
+
+Ispravljeno:
+• Neke su pržionice umjesto svog logotipa prikazivale rezervnu sliku.

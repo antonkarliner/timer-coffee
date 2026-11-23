@@ -1,24 +1,10 @@
 Što je novo:
-• Dorađen je dizajn cijele aplikacije: svaki naslov zaslona sada ima odgovarajuću ikonu, kartice svugdje izgledaju jednako, a tekst koji je prije bio izblijedio sada je lakši za čitanje.
-• Statistika pripreme sada je preglednija. Razdoblje odaberi jednim prekidačem pri vrhu, a tvoja statistika i globalna statistika sada su prikazane u jednostavnim redovima.
-• Odabir zrna za recept sada otvara ploču s dna zaslona. Birač povijesti u kalkulatoru ekstrakcije funkcionira na isti način.
-• Ako na ovom uređaju koristiš više računa, svaki račun sada zasebno čuva svoja zrna, dnevnik pripreme i recepte. Postojeća zrna i dnevnik pripreme ostat će povezani s računom na koji si prijavljen/a prilikom ažuriranja.
-• Recepti prilagođeni prema tuđem receptu sada navode izvornog autora.
+• Sada možete podržavati Timer.Coffee svaki mjesec. Otvorite zaslon Podrška i odaberite mjesečnu podršku za Aeropress, prelijevanje ili Chemex. Obnavlja se svaki mjesec dok je ne otkažete. Jednokratne kave i dalje su dostupne. Svaki recept i značajka ostaju besplatni za sve.
+• Podržite Timer.Coffee sada ima vlastiti redak u Hubu.
 
 Poboljšanja:
-• Na zaslonu Priprema prekidač za upozorenja o koracima premješten je na gornju traku, a gumb Reproduciraj ostaje pri dnu, baš kao i na stranici recepta.
-• Na stranici recepta strelica i „Pripremi kasnije” ostaju pri dnu zaslona dok se pomičeš kroz sadržaj.
-• Gumb „Odaberi zrna” u receptu više ne izgleda onemogućeno.
-• Gumbi za prijavu putem Applea i Googlea sada slijede trenutačne dizajne Applea i Googlea, a Appleov gumb prilagođava se veličini teksta.
-• Gornja traka zadržava svoju boju kada se sadržaj pomiče ispod nje.
-• Fotografije zrna, logotipi pržionica i kartice zbirki više nisu na sivoj gradijentnoj pozadini.
-• Kartice dnevnika pripreme prilagođavaju se sadržaju, a prazan dnevnik izgleda smirenije.
-• Redovi za brze radnje sada vidljivo reagiraju kada ih dodirneš.
-• Kada skeniraš oznaku kave, podaci o lokaciji pohranjeni u fotografiji uklanjaju se prije slanja fotografije na prepoznavanje.
-• Uklanjanjem profilne slike sada se briše i pohranjena slika.
+• Zaslon Podrška ima novu napomenu o tome zašto izrađujem Timer.Coffee i što vaša podrška plaća.
+• Pretplatom možete upravljati ili obnoviti kupnje putem izbornika ⋮ na zaslonu Podrška.
 
-Ispravci pogrešaka:
-• Ispravljeno je neznatno odstupanje omjera kave i vode u receptu nakon spremanja prilagođenih količina (primjerice, 30 g kave davalo je 499,9 ml vode umjesto 500 ml).
-• Ispravljen je prikaz dva gumba za dodavanje na praznom zaslonu Moja zrna.
-• Ispravljena je strelica u sažimajućim odjeljcima koja se okretala samo djelomično.
-• Ispravljeno je otvaranje početnog zaslona umjesto odgovarajuće stranice pri otvaranju nekih poveznica u aplikaciji.
+Ispravci grešaka:
+• Ispravljene su neke pržionice koje su umjesto svojeg logotipa prikazivale zamjensku sliku.

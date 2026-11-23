@@ -1,24 +1,10 @@
 Nouveautés :
-• Une refonte visuelle dans toute l’app : chaque titre d’écran a désormais une icône correspondante, les cartes ont la même apparence partout et le texte auparavant estompé est plus facile à lire.
-• Les Statistiques de préparation sont plus faciles à parcourir. Choisissez la période avec un seul sélecteur en haut, et vos statistiques ainsi que les statistiques globales sont désormais présentées sous forme de simples lignes.
-• La sélection des grains pour une recette ouvre désormais un panneau depuis le bas de l’écran. Le sélecteur d’historique du calculateur d’extraction fonctionne de la même manière.
-• Si vous utilisez plusieurs comptes sur cet appareil, chaque compte conserve désormais ses propres grains, journal de préparation et recettes. Vos grains et votre journal de préparation existants restent associés au compte auquel vous êtes connecté lors de la mise à jour.
-• Les recettes adaptées de la recette de quelqu’un d’autre créditent désormais l’auteur original.
+• Vous pouvez désormais soutenir Timer.Coffee chaque mois. Ouvrez l’écran Support et choisissez le soutien Aeropress, Pour-over ou Chemex. Il se renouvelle chaque mois jusqu’à ce que vous l’annuliez. Les cafés ponctuels sont toujours disponibles aussi. Toutes les recettes et fonctionnalités restent gratuites pour tout le monde.
+• Soutenez Timer.Coffee dispose désormais de sa propre ligne dans le Hub.
 
 Améliorations :
-• Sur l’écran Préparation, le sélecteur d’alertes d’étape a été déplacé dans la barre supérieure, et le bouton Lecture reste en bas, comme sur la page de recette.
-• Sur la page de recette, la flèche et « Préparer plus tard » restent en bas de l’écran pendant le défilement.
-• Le bouton « Sélectionner les grains » d’une recette ne semble plus désactivé.
-• Les boutons de connexion Apple et Google suivent désormais les designs actuels d’Apple et de Google, et le bouton Apple s’agrandit avec la taille de votre texte.
-• La barre supérieure conserve sa couleur lorsque vous faites défiler le contenu sous elle.
-• Les photos de grains, les logos de torréfacteurs et les cartes de collections ne reposent plus sur un dégradé gris.
-• Les cartes du journal de préparation s’adaptent à leur contenu, et le journal vide a une apparence plus apaisée.
-• Les lignes d’actions rapides réagissent désormais visiblement lorsque vous les touchez.
-• Lorsque vous scannez une étiquette de café, les données de localisation stockées dans la photo sont supprimées avant l’envoi de la photo pour reconnaissance.
-• La suppression de votre photo de profil supprime désormais également l’image stockée.
+• L’écran Support comporte une nouvelle note expliquant pourquoi je crée Timer.Coffee et ce que finance votre soutien.
+• Vous pouvez gérer votre abonnement ou restaurer les achats depuis le menu ⋮ de l’écran Support.
 
-Corrections de bugs :
-• Correction d’un léger décalage du ratio café-eau d’une recette après l’enregistrement de quantités personnalisées (par exemple, 30 g de café donnaient 499,9 ml d’eau au lieu de 500 ml).
-• Correction de l’écran Mes cafés vide qui affichait deux boutons d’ajout.
-• Correction de la flèche des sections réductibles qui ne tournait qu’en partie.
-• Correction de certains liens vers l’app qui ouvraient l’écran d’accueil au lieu de la bonne page.
+Correctifs :
+• Correction d’un problème où certains torréfacteurs affichaient un espace réservé au lieu de leur logo.

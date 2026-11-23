@@ -1,0 +1,6 @@
+Yeni:
+• Yeni Destek ekranından Timer.Coffee uygulamasını aylık olarak veya tek seferlik kahveyle destekleyin. Uygulamadaki her şey ücretsiz kalır.
+• Timer.Coffee desteği artık Hub'da kendi satırında.
+
+Düzeltildi:
+• Bazı kahve kavurucularında logo yerine yer tutucu görünüyordu.

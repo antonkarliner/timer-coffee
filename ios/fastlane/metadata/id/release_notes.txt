@@ -1,24 +1,10 @@
 Yang Baru:
-• Penyempurnaan desain di seluruh aplikasi: setiap judul layar kini memiliki ikon yang sesuai, kartu tampak seragam di mana-mana, dan teks yang sebelumnya pudar kini lebih mudah dibaca.
-• Statistik seduh kini lebih mudah dipindai. Pilih periode dengan satu tombol di bagian atas, dan statistik Anda serta statistik global kini ditampilkan sebagai baris sederhana.
-• Memilih biji kopi untuk resep kini membuka panel dari bagian bawah layar. Pemilih riwayat pada kalkulator ekstraksi juga berfungsi dengan cara yang sama.
-• Jika Anda menggunakan lebih dari satu akun di perangkat ini, setiap akun kini menyimpan biji kopi, diari seduhan, dan resepnya sendiri. Biji kopi dan diari seduhan yang sudah ada akan tetap berada di akun yang Anda gunakan saat memperbarui.
-• Resep yang diadaptasi dari resep orang lain kini mencantumkan kredit untuk penulis asli.
+• Kini Anda dapat mendukung Timer.Coffee setiap bulan. Buka layar Dukung dan pilih dukungan Aeropress, Pour-over, atau Chemex. Dukungan akan diperpanjang setiap bulan hingga Anda membatalkannya. Kopi sekali saja juga tetap tersedia. Setiap resep dan fitur tetap gratis untuk semua orang.
+• Dukung Timer.Coffee kini memiliki barisnya sendiri di Hub.
 
 Peningkatan:
-• Di layar Persiapan, tombol peringatan langkah telah dipindahkan ke bilah atas, dan tombol Putar tetap berada di bagian bawah, seperti di halaman resep.
-• Di halaman resep, panah dan “Seduh nanti” tetap berada di bagian bawah layar saat Anda menggulir.
-• Tombol “Pilih biji kopi” pada resep tidak lagi tampak dinonaktifkan.
-• Tombol masuk dengan Apple dan Google kini mengikuti desain terbaru Apple dan Google, dan tombol Apple menyesuaikan dengan ukuran teks Anda.
-• Bilah atas tetap mempertahankan warnanya saat Anda menggulir di bawahnya.
-• Foto biji kopi, logo roaster, dan kartu koleksi tidak lagi berada di atas gradasi abu-abu.
-• Kartu diari seduhan menyesuaikan dengan kontennya, dan diari kosong kini tampak lebih tenang.
-• Baris tindakan cepat kini memberikan respons visual saat Anda mengetuknya.
-• Saat Anda memindai label kopi, data lokasi yang tersimpan dalam foto dihapus sebelum foto dikirim untuk dikenali.
-• Menghapus gambar profil kini juga menghapus gambar yang tersimpan.
+• Layar Dukung memiliki catatan baru tentang alasan saya membuat Timer.Coffee dan untuk apa dukungan Anda digunakan.
+• Anda dapat mengelola langganan atau memulihkan pembelian dari menu ⋮ di layar Dukung.
 
 Perbaikan Bug:
-• Memperbaiki rasio kopi terhadap air pada resep yang sedikit berubah setelah Anda menyimpan jumlah kustom (misalnya, 30 g kopi menghasilkan 499,9 ml air alih-alih 500 ml).
-• Memperbaiki layar Biji Kopiku kosong yang menampilkan dua tombol tambah.
-• Memperbaiki panah pada bagian yang dapat diciutkan yang hanya berputar sebagian.
-• Memperbaiki beberapa tautan ke aplikasi yang membuka layar beranda alih-alih halaman yang tepat.
+• Memperbaiki beberapa roaster yang menampilkan placeholder, bukan logo mereka.

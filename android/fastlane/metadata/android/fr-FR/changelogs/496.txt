@@ -1,0 +1,6 @@
+Nouveautés :
+• Soutenez Timer.Coffee chaque mois ou avec un café ponctuel depuis le nouvel écran Support. Tout reste gratuit dans l’app.
+• Support Timer.Coffee a désormais sa propre ligne dans le Hub.
+
+Corrigé :
+• Certains torréfacteurs affichaient un espace réservé au lieu de leur logo.

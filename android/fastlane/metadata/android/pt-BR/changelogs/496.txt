@@ -1,0 +1,6 @@
+Novidades:
+• Apoie o Timer.Coffee mensalmente ou com um café avulso na nova tela de Suporte. Tudo no app continua grátis.
+• O Suporte ao Timer.Coffee agora tem sua própria linha no Hub.
+
+Correções:
+• Algumas torrefações exibiam um espaço reservado em vez do logo.

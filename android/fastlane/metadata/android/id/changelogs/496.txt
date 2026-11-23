@@ -1,0 +1,6 @@
+Baru:
+• Dukung Timer.Coffee setiap bulan atau dengan kopi sekali saja dari layar Dukung baru. Semua fitur aplikasi tetap gratis.
+• Dukung Timer.Coffee kini memiliki baris sendiri di Hub.
+
+Diperbaiki:
+• Beberapa roaster menampilkan placeholder, bukan logo mereka.

@@ -1,24 +1,10 @@
 Co nowego:
-• Odświeżyliśmy wygląd całej aplikacji: każdy tytuł ekranu ma teraz pasującą ikonę, karty wszędzie wyglądają tak samo, a tekst, który wcześniej był wyblakły, jest łatwiejszy do odczytania.
-• Statystyki parzenia są łatwiejsze do przejrzenia. Wybierz okres jednym przełącznikiem u góry, a Twoje statystyki i statystyki globalne są teraz przedstawione w prostych wierszach.
-• Wybieranie ziaren do przepisu otwiera teraz panel wysuwany od dołu ekranu. Selektor historii w kalkulatorze ekstrakcji działa tak samo.
-• Jeśli używasz na tym urządzeniu więcej niż jednego konta, każde konto przechowuje teraz własne ziarna, dziennik parzeń i przepisy. Twoje obecne ziarna i dziennik parzeń pozostaną przy koncie, na które jesteś zalogowany podczas aktualizacji.
-• Przepisy zaadaptowane z przepisu innej osoby zawierają teraz informację o oryginalnym autorze.
+• Możesz teraz wspierać Timer.Coffee co miesiąc. Otwórz ekran Wsparcie i wybierz wsparcie AeroPress, przelewowe lub Chemex. Odnawia się ono co miesiąc, dopóki go nie anulujesz. Jednorazowe kawy nadal są dostępne. Wszystkie przepisy i funkcje pozostają bezpłatne dla wszystkich.
+• Wesprzyj Timer.Coffee ma teraz własny wiersz w Hubie.
 
 Ulepszenia:
-• Na ekranie Przygotowanie przełącznik alertów zmiany kroku został przeniesiony na górny pasek, a przycisk Odtwórz pozostaje na dole, tak jak na stronie przepisu.
-• Na stronie przepisu strzałka i „Zaparz później” pozostają na dole ekranu podczas przewijania.
-• Przycisk „Wybierz ziarna” w przepisie nie wygląda już na wyłączony.
-• Przyciski logowania przez Apple i Google są teraz zgodne z aktualnym wyglądem Apple i Google, a przycisk Apple dostosowuje się do rozmiaru tekstu.
-• Górny pasek zachowuje swój kolor podczas przewijania treści pod nim.
-• Zdjęcia ziaren, logo palarni i karty kolekcji nie są już wyświetlane na szarym gradiencie.
-• Karty dziennika parzeń dopasowują się do zawartości, a pusty dziennik wygląda spokojniej.
-• Wiersze szybkich akcji reagują teraz widocznie po dotknięciu.
-• Podczas skanowania etykiety kawy dane lokalizacji zapisane w zdjęciu są usuwane przed wysłaniem zdjęcia do rozpoznania.
-• Usunięcie zdjęcia profilowego usuwa teraz również zapisany obraz.
+• Na ekranie Wsparcie pojawiła się nowa informacja o tym, dlaczego tworzę Timer.Coffee i na co przeznaczane jest Twoje wsparcie.
+• Możesz zarządzać subskrypcją lub odtworzyć zakupy z menu ⋮ na ekranie Wsparcie.
 
 Poprawki błędów:
-• Naprawiono problem z niewielką zmianą proporcji kawy do wody po zapisaniu niestandardowych ilości (na przykład 30 g kawy dawało 499,9 ml wody zamiast 500 ml).
-• Naprawiono problem z wyświetlaniem dwóch przycisków dodawania na pustym ekranie Moje ziarna.
-• Naprawiono problem ze strzałką w zwijanych sekcjach, która obracała się tylko częściowo.
-• Naprawiono problem z niektórymi linkami do aplikacji, które otwierały ekran główny zamiast właściwej strony.
+• Naprawiono problem, przez który przy niektórych palarniach zamiast logo wyświetlał się symbol zastępczy.

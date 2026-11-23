@@ -1,0 +1,6 @@
+New:
+• Support Timer.Coffee monthly or with a one-time coffee from the new Support screen. Everything in the app stays free.
+• Support Timer.Coffee now has its own row in the Hub.
+
+Fixed:
+• Some roasters showed a placeholder instead of their logo.

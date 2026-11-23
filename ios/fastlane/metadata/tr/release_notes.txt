@@ -1,24 +1,10 @@
 Yenilikler:
-• Uygulama genelinde tasarım düzenlemeleri: artık her ekran başlığının eşleşen bir simgesi var, kartlar her yerde aynı görünüyor ve eskiden soluk olan metinlerin okunması daha kolay.
-• Demleme istatistiklerini taramak artık daha kolay. Üstteki tek bir anahtarla dönemi seçin; verileriniz ve genel veriler artık basit satırlar hâlinde düzenleniyor.
-• Bir tarif için çekirdek seçmek artık ekranın altından açılan bir panel açıyor. Ekstraksiyon hesaplayıcısının geçmiş seçicisi de aynı şekilde çalışıyor.
-• Bu cihazda birden fazla hesap kullanıyorsanız, artık her hesap kendi çekirdeklerini, demleme günlüğünü ve tariflerini ayrı tutar. Mevcut çekirdekleriniz ve demleme günlüğünüz, güncelleme yaptığınızda oturum açmış olduğunuz hesapta kalır.
-• Başka birinin tarifinden uyarlanan tariflerde artık orijinal yazara atıf yapılıyor.
+• Artık Timer.Coffee uygulamasını her ay destekleyebilirsiniz. Destek ekranını açın ve AeroPress, pour-over veya Chemex desteğini seçin. İptal edene kadar her ay yenilenir. Tek seferlik kahve seçenekleri de hâlâ mevcut. Tüm tarifler ve özellikler herkes için ücretsiz kalır.
+• Timer.Coffee uygulamasını destekle artık Merkez'de kendi satırına sahip.
 
 İyileştirmeler:
-• Hazırlık ekranında adım uyarıları anahtarı üst çubuğa taşındı ve Oynat düğmesi, tarif sayfasındaki gibi altta kalıyor.
-• Tarif sayfasında, kaydırırken ok ve “Sonra demle” ekranın altında kalır.
-• Bir tarifteki “Çekirdekleri Seçin” düğmesi artık devre dışı görünmüyor.
-• Apple ve Google ile oturum açma düğmeleri artık Apple ve Google’ın güncel tasarımlarını takip ediyor; Apple düğmesi metin boyutunuzla birlikte büyüyor.
-• Üst çubuk, altında kaydırdığınızda rengini korur.
-• Çekirdek fotoğrafları, kavurucu logoları ve koleksiyon kartları artık gri bir gradyan üzerinde yer almıyor.
-• Demleme günlüğü kartları içeriklerine uyum sağlar ve boş günlük daha sakin görünüyor.
-• Hızlı işlem satırları artık dokunduğunuzda görünür şekilde tepki veriyor.
-• Bir kahve etiketini taradığınızda, fotoğrafta saklanan konum verileri fotoğraf tanınmak üzere gönderilmeden önce kaldırılır.
-• Profil resminizi kaldırmak artık saklanan görseli de siler.
+• Destek ekranında Timer.Coffee uygulamasını neden geliştirdiğime ve desteğinizin neleri karşıladığına dair yeni bir not var.
+• Destek ekranındaki ⋮ menüsünden aboneliğinizi yönetebilir veya satın alımları geri yükleyebilirsiniz.
 
 Hata Düzeltmeleri:
-• Özel miktarları kaydettikten sonra bir tarifin kahve-su oranının hafifçe kayması düzeltildi (örneğin, 30 g kahvenin 500 ml yerine 499,9 ml su vermesi).
-• Boş Çekirdeklerim ekranında iki ekleme düğmesinin görünmesi düzeltildi.
-• Daraltılabilir bölümlerdeki okun yalnızca kısmen dönmesi düzeltildi.
-• Uygulama içindeki bazı bağlantıların doğru sayfa yerine ana ekranı açması düzeltildi.
+• Bazı kahve kavurucularının logoları yerine yer tutucu göstermesi düzeltildi.

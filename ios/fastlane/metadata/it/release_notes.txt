@@ -1,24 +1,10 @@
 Novità:
-• Un aggiornamento del design in tutta l’app: ogni titolo di schermata ora ha un’icona corrispondente, le schede hanno lo stesso aspetto ovunque e il testo che prima era sbiadito è più facile da leggere.
-• Le Statistiche di preparazione sono più facili da consultare. Scegli il periodo con un solo selettore in alto e le tue statistiche e le statistiche globali sono ora disposte in semplici righe.
-• La selezione dei chicchi per una ricetta ora apre un pannello dal basso dello schermo. Anche il selettore della cronologia del calcolatore di estrazione funziona allo stesso modo.
-• Se usi più di un account su questo dispositivo, ogni account ora conserva i propri chicchi, il proprio Diario del caffè e le proprie ricette. I chicchi e il Diario del caffè esistenti rimangono nell’account a cui hai effettuato l’accesso al momento dell’aggiornamento.
-• Le ricette adattate dalla ricetta di un’altra persona ora attribuiscono il merito all’autore originale.
+• Ora puoi sostenere Timer.Coffee ogni mese. Apri la schermata Supporto e scegli il sostegno AeroPress, pour-over o Chemex. Si rinnova mensilmente finché non lo annulli. Sono ancora disponibili anche i caffè una tantum. Ogni ricetta e funzionalità resta gratuita per tutti.
+• Sostieni Timer.Coffee ora ha una propria riga nell'Hub.
 
 Miglioramenti:
-• Nella schermata Preparazione, l’interruttore degli avvisi dei passaggi è stato spostato nella barra superiore e il pulsante Riproduci resta in basso, proprio come nella pagina della ricetta.
-• Nella pagina della ricetta, la freccia e “Prepara più tardi” restano nella parte inferiore dello schermo durante lo scorrimento.
-• Il pulsante “Seleziona chicchi” in una ricetta non sembra più disattivato.
-• I pulsanti di accesso con Apple e Google ora seguono i design attuali di Apple e Google, e il pulsante Apple si adatta alle dimensioni del testo.
-• La barra superiore mantiene il proprio colore durante lo scorrimento sotto di essa.
-• Le foto dei chicchi, i loghi delle torrefazioni e le schede delle raccolte non sono più su una sfumatura grigia.
-• Le schede del Diario del caffè si adattano al loro contenuto e il diario vuoto ha un aspetto più essenziale.
-• Le righe delle azioni rapide ora rispondono visibilmente quando le tocchi.
-• Quando scansioni un’etichetta di caffè, i dati di posizione memorizzati nella foto vengono rimossi prima che la foto venga inviata per il riconoscimento.
-• La rimozione dell’immagine del profilo ora elimina anche l’immagine memorizzata.
+• La schermata Supporto ha una nuova nota sul perché creo Timer.Coffee e su cosa finanzia il tuo sostegno.
+• Puoi gestire il tuo abbonamento o ripristinare gli acquisti dal menu ⋮ nella schermata Supporto.
 
 Correzioni di bug:
-• Corretto un problema per cui il rapporto caffè-acqua di una ricetta variava leggermente dopo aver salvato quantità personalizzate, ad esempio 30 g di caffè producevano 499,9 ml di acqua anziché 500 ml.
-• Corretto un problema per cui la schermata vuota I miei chicchi mostrava due pulsanti per aggiungere.
-• Corretto un problema per cui la freccia nelle sezioni comprimibili ruotava solo parzialmente.
-• Corretto un problema per cui alcuni link all’app aprivano la schermata Home anziché la pagina corretta.
+• Corretto un problema per cui alcune torrefazioni mostravano un segnaposto invece del loro logo.
