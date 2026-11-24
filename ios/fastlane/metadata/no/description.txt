@@ -17,3 +17,6 @@ Nøkkelfunksjoner
 - Synkronisering mellom enheter: Oppskrifter, bønner og brygg synkronisert på tvers av alle enhetene dine.
 - 22 språk: Fullt lokalisert for et globalt publikum.
 - Mørk modus: Behagelig for øynene til enhver tid.
+
+Bruksvilkår (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

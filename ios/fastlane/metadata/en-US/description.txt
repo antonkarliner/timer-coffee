@@ -17,3 +17,6 @@ Key Features
 - Device Sync: Recipes, beans, and brews synced across all your devices.
 - 22 Languages: Fully localized for a global audience.
 - Dark Mode: Easy on the eyes at any hour.
+
+Terms of Use (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

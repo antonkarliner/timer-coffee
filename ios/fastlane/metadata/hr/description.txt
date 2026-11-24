@@ -17,3 +17,6 @@ Ključne značajke
 - Sinkronizacija uređaja: Recepti, zrna i kuhanja sinkronizirani na svim vašim uređajima.
 - 22 jezika: Potpuno lokalizirano za globalnu publiku.
 - Tamni način rada: Ugodno za oči u svako doba.
+
+Uvjeti korištenja (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

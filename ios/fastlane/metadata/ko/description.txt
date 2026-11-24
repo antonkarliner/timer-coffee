@@ -17,3 +17,6 @@ Timer.Coffee는 커피 추출 경험을 향상시키기 위해 설계된 무료 
 - 기기 동기화: 레시피, 원두, 추출 기록이 모든 기기에서 동기화됩니다.
 - 22개 언어: 전 세계 사용자를 위해 완전히 현지화되어 있습니다.
 - 다크 모드: 어느 시간대에도 눈에 편안한 화면을 제공합니다.
+
+이용 약관(EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

@@ -17,3 +17,6 @@ Fonctionnalités principales
 - Synchronisation des appareils : recettes, grains et infusions synchronisés sur tous vos appareils.
 - 22 langues : entièrement localisé pour un public mondial.
 - Mode sombre : agréable pour les yeux à toute heure.
+
+Conditions d’utilisation (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

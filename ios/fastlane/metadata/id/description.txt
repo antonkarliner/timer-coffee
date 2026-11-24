@@ -17,3 +17,6 @@ Fitur Utama
 - Sinkronisasi perangkat: resep, biji, dan catatan seduh tersinkron di semua perangkat Anda.
 - 22 bahasa: terlokalisasi penuh untuk audiens global.
 - Mode gelap: nyaman di mata kapan saja.
+
+Ketentuan Penggunaan (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

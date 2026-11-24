@@ -17,3 +17,6 @@ Keskeiset ominaisuudet
 - Laitesynkronointi: reseptit, pavut ja uutot synkronoituna kaikille laitteillesi.
 - 22 kieltä: täysin lokalisoitu globaalille yleisölle.
 - Tumma tila: silmäystävällinen mihin vuorokaudenaikaan tahansa.
+
+Käyttöehdot (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

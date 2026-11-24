@@ -17,3 +17,6 @@ Timer.Coffee 是一款免费开源的咖啡冲煮计时器与计算工具，专�
 - 设备同步：配方、咖啡豆与冲煮记录在所有设备间同步。
 - 22 种语言：完整本地化，服务全球用户。
 - 深色模式：任何时间都护眼舒适。
+
+使用条款（EULA）
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

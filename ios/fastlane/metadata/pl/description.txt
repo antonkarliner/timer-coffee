@@ -17,3 +17,6 @@ Kluczowe funkcje
 - Synchronizacja urządzeń: przepisy, ziarna i parzenia zsynchronizowane na wszystkich urządzeniach.
 - 22 języki: w pełni zlokalizowane dla globalnej publiczności.
 - Tryb ciemny: przyjazny dla oczu o każdej porze dnia.
+
+Warunki użytkowania (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

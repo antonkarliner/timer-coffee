@@ -17,3 +17,6 @@ Temel özellikler
 - Cihaz senkronizasyonu: tarifleri, çekirdekleri ve kayıtları tüm cihazlarınızda senkronize edin.
 - 22 dil: küresel bir kitle için tam yerelleştirme.
 - Karanlık mod: günün her saatinde göz dostu.
+
+Kullanım Koşulları (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

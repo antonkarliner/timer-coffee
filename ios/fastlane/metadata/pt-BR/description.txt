@@ -17,3 +17,6 @@ Recursos principais
 - Sincronização de dispositivos: receitas, grãos e preparos sincronizados em todos os seus dispositivos.
 - 22 idiomas: totalmente localizado para um público global.
 - Modo escuro: confortável para os olhos a qualquer hora.
+
+Termos de Uso (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

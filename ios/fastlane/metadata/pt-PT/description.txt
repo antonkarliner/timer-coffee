@@ -17,3 +17,6 @@ Funcionalidades principais
 - Sincronização entre dispositivos: receitas, grãos e preparações sincronizados em todos os seus dispositivos.
 - 22 idiomas: totalmente localizado para um público global.
 - Modo escuro: confortável para os olhos a qualquer hora.
+
+Termos de utilização (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

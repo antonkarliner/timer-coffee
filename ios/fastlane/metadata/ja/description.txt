@@ -17,3 +17,6 @@ Timer.Coffeeは、コーヒーの抽出体験を向上させるために設計�
 - デバイス同期：レシピ、豆、抽出記録がすべてのデバイス間で同期されます。
 - 22言語：グローバルなユーザー向けに完全にローカライズされています。
 - ダークモード：どんな時間帯でも目に優しい表示です。
+
+利用規約（EULA）
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

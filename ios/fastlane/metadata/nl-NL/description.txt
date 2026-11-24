@@ -17,3 +17,6 @@ Belangrijkste functies
 - Apparaatsynchronisatie: recepten, bonen en zetwerk gesynchroniseerd op al je apparaten.
 - 22 talen: volledig gelokaliseerd voor een wereldwijd publiek.
 - Donkere modus: aangenaam voor de ogen op elk uur.
+
+Gebruiksvoorwaarden (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

@@ -17,3 +17,6 @@ Hauptfunktionen
 - Gerätesynchronisierung: Rezepte, Bohnen und Brühungen auf all deinen Geräten synchronisiert.
 - 22 Sprachen: Vollständig lokalisiert für ein weltweites Publikum.
 - Dunkelmodus: Schont die Augen zu jeder Tages- und Nachtzeit.
+
+Nutzungsbedingungen (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

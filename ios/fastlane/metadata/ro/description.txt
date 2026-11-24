@@ -17,3 +17,6 @@ Caracteristici cheie
 - Sincronizare între dispozitive: rețete, boabe și preparări sincronizate pe toate dispozitivele dvs.
 - 22 de limbi: complet localizat pentru un public global.
 - Mod întunecat: confortabil pentru ochi la orice oră.
+
+Condiții de utilizare (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

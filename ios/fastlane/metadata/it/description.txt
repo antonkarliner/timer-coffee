@@ -17,3 +17,6 @@ Funzionalità principali
 - Sincronizzazione dispositivi: Ricette, chicchi e preparazioni sincronizzati su tutti i tuoi dispositivi.
 - 22 lingue: Completamente localizzata per un pubblico globale.
 - Modalità scura: Piacevole per gli occhi a qualsiasi ora.
+
+Condizioni d’uso (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
