@@ -228,6 +228,8 @@ class RecipeExpressionService {
     'prewet',
     'pre-wet',
     'eau',
+    // Plural; the short-keyword trailing boundary rejects it inside "eau".
+    'eaux',
     'wasser',
     'acqua',
     'agua',
@@ -239,6 +241,14 @@ class RecipeExpressionService {
     'ماء',
     'آب',
     'su',
+    // Turkish inflects "su" with a buffer "y" (suyu, suya, suyla, suyun,
+    // suyunu, suyundan, suyuyla …). The short-keyword trailing boundary
+    // rejects those inside "su", so the stems are listed; as 4+ rune keywords
+    // they match as prefixes and cover the longer forms. "suda"/"sudan" are
+    // left out: they collide with Indonesian "sudah" and "Sudan" (Rume).
+    'suyu',
+    'suya',
+    'suyla',
     '물',
     'お湯',
     '水',

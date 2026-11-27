@@ -64,6 +64,35 @@ void main() {
         ], '${example.$1} (${example.$4} x <final_${example.$3}_amount>)g');
       });
     }
+    // Turkish inflects "su" (suyla, suyu, suya …) and French pluralises
+    // "eau"; the short-keyword trailing boundary must not drop these forms.
+    for (final text in [
+      '12g suyla',
+      '12g suyu',
+      '12g suya',
+      '12g suyunu',
+      '12g suyundan',
+      'Suyuyla 12g',
+      '12g eaux',
+    ]) {
+      test('inflected short water keyword: $text', () {
+        final amountStart = text.indexOf('12g');
+        check(
+          text,
+          ['waterKeyword'],
+          '${text.substring(0, amountStart)}'
+          '(0.048 x <final_water_amount>)g'
+          '${text.substring(amountStart + 3)}',
+        );
+      });
+    }
+    for (final word in ['sus', 'susam', 'sudah', 'Sudan']) {
+      test('short keyword inflections stay bounded: $word', () {
+        check('$word 12g', [
+          'preparationDoseCoffee',
+        ], '$word (0.8 x <final_coffee_amount>)g');
+      });
+    }
     for (final verb in ['Weigh', 'Wiege']) {
       test('masks converted range placeholders: $verb', () {
         check(
