@@ -484,6 +484,7 @@ class _PreparationScreenState extends State<PreparationScreen> {
             ),
             time: replaceTimePlaceholder(
               step.time,
+              step.timePlaceholder,
               widget.recipe.sweetnessSliderPosition,
               widget.recipe.strengthSliderPosition,
               widget.recipe.coffeeChroniclerSliderPosition,

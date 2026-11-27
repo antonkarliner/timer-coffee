@@ -65,8 +65,13 @@ String _replaceLegacyPlaceholders(
   });
 }
 
+/// Resolves a slider-timed step's duration from its [timePlaceholder]
+/// (e.g. `<t2>`). Steps with a real [time] are returned unchanged; a
+/// placeholder that resolves to 0 s (the "Light" strength steps) stays zero so
+/// callers that filter on positive time skip it.
 Duration replaceTimePlaceholder(
   Duration time,
+  String? timePlaceholder,
   int? sweetnessSliderPosition,
   int? strengthSliderPosition,
   int? coffeeChroniclerSliderPosition,
@@ -111,10 +116,13 @@ Duration replaceTimePlaceholder(
     );
   }
 
+  if (timePlaceholder == null) {
+    return time;
+  }
+
   // Replace time placeholders
   RegExp exp = RegExp(r'<(t\d+)>');
-  String timeString = time.inSeconds.toString();
-  var matches = exp.allMatches(timeString);
+  var matches = exp.allMatches(timePlaceholder);
 
   for (var match in matches) {
     String placeholder = match.group(1)!;
@@ -151,6 +159,7 @@ layoutPreviewStepsFor(RecipeModel recipe) {
           ),
           time: replaceTimePlaceholder(
             step.time,
+            step.timePlaceholder,
             recipe.sweetnessSliderPosition,
             recipe.strengthSliderPosition,
             recipe.coffeeChroniclerSliderPosition,

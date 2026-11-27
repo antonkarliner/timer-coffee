@@ -22,6 +22,7 @@ import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:intl/intl.dart' as intl; // Corrected import statement
 import '../utils/app_logger.dart'; // Import AppLogger
 import '../utils/text_wrapping.dart';
+import '../utils/recipe_step_resolution.dart' show replaceTimePlaceholder;
 import '../services/live_activity_service.dart';
 import '../services/android_live_update_service.dart';
 import '../services/live_activity_sync_service.dart';
@@ -247,69 +248,6 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
       }
       return match.group(0)!;
     });
-  }
-
-  Duration replaceTimePlaceholder(
-    Duration time,
-    String? timeString,
-    int? sweetnessSliderPosition,
-    int? strengthSliderPosition,
-    int? coffeeChroniclerSliderPosition,
-  ) {
-    if (time != Duration.zero) {
-      return time;
-    }
-
-    Map<String, int> allTimeValues = {};
-
-    // Handle sweetness time values if applicable
-    if (sweetnessSliderPosition != null) {
-      List<Map<String, int>> sweetnessTimeValues = [
-        {"t1": 10, "t2": 35}, // Sweetness
-        {"t1": 10, "t2": 35}, // Balance
-        {"t1": 10, "t2": 35}, // Acidity
-      ];
-      allTimeValues.addAll(sweetnessTimeValues[sweetnessSliderPosition]);
-    }
-
-    // Handle strength time values if applicable
-    if (strengthSliderPosition != null) {
-      List<Map<String, int>> strengthTimeValues = [
-        {"t3": 0, "t4": 0, "t5": 0, "t6": 0}, // Light
-        {"t3": 10, "t4": 35, "t5": 0, "t6": 0}, // Balanced
-        {"t3": 10, "t4": 35, "t5": 10, "t6": 35}, // Strong
-      ];
-      allTimeValues.addAll(strengthTimeValues[strengthSliderPosition]);
-    }
-
-    // Handle coffeeChroniclerSwitchSlider time values if applicable
-    if (coffeeChroniclerSliderPosition != null) {
-      List<Map<String, int>> coffeeChroniclerTimeValues = [
-        {'t7': 30, 't8': 55}, // Standard
-        {'t7': 45, 't8': 70}, // Medium
-        {'t7': 75, 't8': 55}, // XL
-      ];
-      allTimeValues.addAll(
-        coffeeChroniclerTimeValues[coffeeChroniclerSliderPosition],
-      );
-    }
-
-    // Replace time placeholders
-    if (timeString != null) {
-      RegExp exp = RegExp(r'<(t\d+)>');
-      var matches = exp.allMatches(timeString);
-
-      for (var match in matches) {
-        String placeholder = match.group(1)!;
-        int? replacementTime = allTimeValues[placeholder];
-
-        if (replacementTime != null && replacementTime > 0) {
-          time = Duration(seconds: replacementTime);
-        }
-      }
-    }
-
-    return time;
   }
 
   @override
