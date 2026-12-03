@@ -1768,5 +1768,12 @@
   "tasteRoastMedium": "متوسط",
   "tasteRoastMediumDark": "متوسط تیره",
   "tasteRoastDark": "تیره",
-  "tasteProcessOther": "فرآوری دیگر"
+  "tasteProcessOther": "فرآوری دیگر",
+  "supportReportTitle": "گزارش پشتیبانی",
+  "supportReportIntro": "پیش از ارسال، اطلاعات دستگاه، همگام‌سازی، تنظیمات تحلیل و تعداد موارد کتابخانه را بررسی کنید. همهٔ فیلدها اختیاری هستند.",
+  "supportReportIssue": "چه اتفاقی افتاد؟",
+  "supportReportRun": "آماده‌سازی گزارش",
+  "supportReportCopy": "کپی گزارش",
+  "supportReportCopied": "گزارش کپی شد",
+  "supportReportMailError": "ایمیل باز نشد. گزارش را کپی کنید و به support@timer.coffee بفرستید."
 }

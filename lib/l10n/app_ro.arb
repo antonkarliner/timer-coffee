@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Mediu",
   "tasteRoastMediumDark": "Mediu-închis",
   "tasteRoastDark": "Închis",
-  "tasteProcessOther": "Altă procesare"
+  "tasteProcessOther": "Altă procesare",
+  "supportReportTitle": "Raport pentru asistență",
+  "supportReportIntro": "Înainte de trimitere, verifică informațiile despre dispozitiv, sincronizare, setările de analiză și numărul de elemente din bibliotecă. Toate câmpurile sunt opționale.",
+  "supportReportIssue": "Ce s-a întâmplat?",
+  "supportReportRun": "Pregătește raportul",
+  "supportReportCopy": "Copiază raportul",
+  "supportReportCopied": "Raport copiat",
+  "supportReportMailError": "Aplicația de e-mail nu s-a putut deschide. Copiază raportul și trimite-l la support@timer.coffee."
 }

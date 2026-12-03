@@ -81,7 +81,8 @@ class DatabaseProvider {
 
   // --- SharedPreferences Helpers ---
 
-  Future<DateTime?> _getLastSyncTimestamp() async {
+  /// Last completed private recipe sync for this partition.
+  Future<DateTime?> getLastRecipeSyncTimestamp() async {
     final prefs = await SharedPreferences.getInstance();
     final timestampString = prefs.getString(
       _accountSyncKey(_lastSyncTimestampKey),
@@ -701,7 +702,7 @@ class DatabaseProvider {
     Map<String, DateTime> localRecipeIds,
   ) async {
     final DateTime syncStartTime = DateTime.now().toUtc();
-    final DateTime? lastSyncTime = await _getLastSyncTimestamp();
+    final DateTime? lastSyncTime = await getLastRecipeSyncTimestamp();
     AppLogger.debug(
       'Starting user recipe sync. Last sync: ${lastSyncTime?.toIso8601String() ?? 'Never'}',
       errorObject: {'userId': AppLogger.sanitize(userId)},

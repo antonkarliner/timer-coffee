@@ -3532,5 +3532,33 @@
   "tasteProcessOther": "Other process",
   "@tasteProcessOther": {
     "description": "Label for the catch-all processing method on the taste profile screen; coffee-trade term."
+  },
+  "supportReportTitle": "Support report",
+  "supportReportIntro": "Preview device, sync, analytics settings and library counts before sharing. All fields are optional.",
+  "supportReportIssue": "What happened?",
+  "supportReportRun": "Prepare report",
+  "supportReportCopy": "Copy report",
+  "supportReportCopied": "Report copied",
+  "supportReportMailError": "Couldn’t open email. Copy the report and email support@timer.coffee.",
+  "@supportReportTitle": {
+    "description": "Android support report — Title"
+  },
+  "@supportReportIntro": {
+    "description": "Android support report — Intro"
+  },
+  "@supportReportIssue": {
+    "description": "Android support report — Issue"
+  },
+  "@supportReportRun": {
+    "description": "Android support report — Run"
+  },
+  "@supportReportCopy": {
+    "description": "Android support report — Copy"
+  },
+  "@supportReportCopied": {
+    "description": "Android support report — Copied"
+  },
+  "@supportReportMailError": {
+    "description": "Android support report — MailError"
   }
 }

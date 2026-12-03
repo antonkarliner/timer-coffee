@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "中煎り",
   "tasteRoastMediumDark": "中深煎り",
   "tasteRoastDark": "深煎り",
-  "tasteProcessOther": "その他のプロセス"
+  "tasteProcessOther": "その他のプロセス",
+  "supportReportTitle": "サポートレポート",
+  "supportReportIntro": "共有する前に、端末情報、同期状況、分析設定、ライブラリの件数を確認できます。すべての項目は任意です。",
+  "supportReportIssue": "何が起きましたか？",
+  "supportReportRun": "レポートを作成",
+  "supportReportCopy": "レポートをコピー",
+  "supportReportCopied": "レポートをコピーしました",
+  "supportReportMailError": "メールを開けませんでした。レポートをコピーして support@timer.coffee に送信してください。"
 }

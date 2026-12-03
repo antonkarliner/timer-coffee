@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Orta",
   "tasteRoastMediumDark": "Orta-koyu",
   "tasteRoastDark": "Koyu",
-  "tasteProcessOther": "Diğer işleme"
+  "tasteProcessOther": "Diğer işleme",
+  "supportReportTitle": "Destek raporu",
+  "supportReportIntro": "Paylaşmadan önce cihaz bilgilerini, eşitleme durumunu, analiz ayarlarını ve kitaplıktaki öğe sayılarını inceleyin. Tüm alanlar isteğe bağlıdır.",
+  "supportReportIssue": "Ne oldu?",
+  "supportReportRun": "Rapor hazırla",
+  "supportReportCopy": "Raporu kopyala",
+  "supportReportCopied": "Rapor kopyalandı",
+  "supportReportMailError": "E-posta açılamadı. Raporu kopyalayıp support@timer.coffee adresine gönderin."
 }

@@ -1498,5 +1498,12 @@
   "tasteRoastMedium": "Keskipaahdettu",
   "tasteRoastMediumDark": "Keskitumma",
   "tasteRoastDark": "Tumma",
-  "tasteProcessOther": "Muu käsittely"
+  "tasteProcessOther": "Muu käsittely",
+  "supportReportTitle": "Tukiraportti",
+  "supportReportIntro": "Tarkista laitteen tiedot, synkronointi, analytiikka-asetukset ja kirjaston kohteiden määrät ennen jakamista. Kaikki kentät ovat valinnaisia.",
+  "supportReportIssue": "Mitä tapahtui?",
+  "supportReportRun": "Luo raportti",
+  "supportReportCopy": "Kopioi raportti",
+  "supportReportCopied": "Raportti kopioitu",
+  "supportReportMailError": "Sähköpostia ei voitu avata. Kopioi raportti ja lähetä se osoitteeseen support@timer.coffee."
 }

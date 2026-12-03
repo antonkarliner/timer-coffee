@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Moyenne",
   "tasteRoastMediumDark": "Moyenne-foncée",
   "tasteRoastDark": "Foncée",
-  "tasteProcessOther": "Autre procédé"
+  "tasteProcessOther": "Autre procédé",
+  "supportReportTitle": "Rapport d’assistance",
+  "supportReportIntro": "Vérifiez les informations sur l’appareil, la synchronisation, les réglages d’analyse et le contenu de la bibliothèque avant l’envoi. Tous les champs sont facultatifs.",
+  "supportReportIssue": "Que s’est-il passé ?",
+  "supportReportRun": "Préparer le rapport",
+  "supportReportCopy": "Copier le rapport",
+  "supportReportCopied": "Rapport copié",
+  "supportReportMailError": "Impossible d’ouvrir la messagerie. Copiez le rapport et envoyez-le à support@timer.coffee."
 }

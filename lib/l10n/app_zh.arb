@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "中烘焙",
   "tasteRoastMediumDark": "中深烘焙",
   "tasteRoastDark": "深烘焙",
-  "tasteProcessOther": "其他处理法"
+  "tasteProcessOther": "其他处理法",
+  "supportReportTitle": "支持报告",
+  "supportReportIntro": "分享前可查看设备信息、同步状态、分析设置和资料库条目数量。所有字段均为选填。",
+  "supportReportIssue": "发生了什么问题？",
+  "supportReportRun": "生成报告",
+  "supportReportCopy": "复制报告",
+  "supportReportCopied": "报告已复制",
+  "supportReportMailError": "无法打开邮件应用。请复制报告并发送至 support@timer.coffee。"
 }

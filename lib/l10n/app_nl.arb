@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Medium",
   "tasteRoastMediumDark": "Medium-donker",
   "tasteRoastDark": "Donker",
-  "tasteProcessOther": "Andere verwerking"
+  "tasteProcessOther": "Andere verwerking",
+  "supportReportTitle": "Ondersteuningsrapport",
+  "supportReportIntro": "Bekijk de apparaatgegevens, synchronisatie, analyse-instellingen en aantallen in je bibliotheek voordat je het rapport deelt. Alle velden zijn optioneel.",
+  "supportReportIssue": "Wat is er gebeurd?",
+  "supportReportRun": "Rapport opstellen",
+  "supportReportCopy": "Rapport kopiëren",
+  "supportReportCopied": "Rapport gekopieerd",
+  "supportReportMailError": "E-mail openen is mislukt. Kopieer het rapport en mail het naar support@timer.coffee."
 }

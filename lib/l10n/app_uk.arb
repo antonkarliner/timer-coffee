@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Середня",
   "tasteRoastMediumDark": "Середньо-темна",
   "tasteRoastDark": "Темна",
-  "tasteProcessOther": "Інша обробка"
+  "tasteProcessOther": "Інша обробка",
+  "supportReportTitle": "Звіт для підтримки",
+  "supportReportIntro": "Перед надсиланням перевірте дані про пристрій, синхронізацію, налаштування аналітики й кількість записів у бібліотеці. Усі поля необов’язкові.",
+  "supportReportIssue": "Що сталося?",
+  "supportReportRun": "Підготувати звіт",
+  "supportReportCopy": "Скопіювати звіт",
+  "supportReportCopied": "Звіт скопійовано",
+  "supportReportMailError": "Не вдалося відкрити пошту. Скопіюйте звіт і надішліть на support@timer.coffee."
 }

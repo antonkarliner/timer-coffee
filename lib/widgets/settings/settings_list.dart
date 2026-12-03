@@ -90,11 +90,13 @@ class SettingsSection extends StatelessWidget {
   const SettingsSection({
     super.key,
     this.header,
+    this.headerWidget,
     required this.children,
     this.footer,
   });
 
   final String? header;
+  final Widget? headerWidget;
   final List<Widget> children;
   final String? footer;
 
@@ -108,7 +110,9 @@ class SettingsSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (header != null)
+          if (headerWidget != null)
+            headerWidget!
+          else if (header != null)
             SettingsSectionHeader(title: header!)
           else
             const SizedBox(height: AppSpacing.sm),

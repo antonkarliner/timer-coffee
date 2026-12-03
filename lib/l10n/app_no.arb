@@ -1876,5 +1876,12 @@
   "tasteRoastMedium": "Middels",
   "tasteRoastMediumDark": "Middels mørk",
   "tasteRoastDark": "Mørk",
-  "tasteProcessOther": "Annen prosess"
+  "tasteProcessOther": "Annen prosess",
+  "supportReportTitle": "Supportrapport",
+  "supportReportIntro": "Se gjennom enhetsinformasjon, synkronisering, analyseinnstillinger og antall oppføringer i biblioteket før du deler. Alle felt er valgfrie.",
+  "supportReportIssue": "Hva skjedde?",
+  "supportReportRun": "Lag rapport",
+  "supportReportCopy": "Kopier rapport",
+  "supportReportCopied": "Rapporten er kopiert",
+  "supportReportMailError": "Kunne ikke åpne e-postappen. Kopier rapporten og send den til support@timer.coffee."
 }

@@ -1916,5 +1916,12 @@
   "tasteRoastMedium": "Μέτριο",
   "tasteRoastMediumDark": "Μέτριο-σκούρο",
   "tasteRoastDark": "Σκούρο",
-  "tasteProcessOther": "Άλλη επεξεργασία"
+  "tasteProcessOther": "Άλλη επεξεργασία",
+  "supportReportTitle": "Αναφορά υποστήριξης",
+  "supportReportIntro": "Πριν από την αποστολή, ελέγξτε τα στοιχεία της συσκευής, τον συγχρονισμό, τις ρυθμίσεις αναλυτικών στοιχείων και το πλήθος εγγραφών στη βιβλιοθήκη. Όλα τα πεδία είναι προαιρετικά.",
+  "supportReportIssue": "Τι συνέβη;",
+  "supportReportRun": "Δημιουργία αναφοράς",
+  "supportReportCopy": "Αντιγραφή αναφοράς",
+  "supportReportCopied": "Η αναφορά αντιγράφηκε",
+  "supportReportMailError": "Δεν ήταν δυνατό το άνοιγμα του email. Αντιγράψτε την αναφορά και στείλτε τη στο support@timer.coffee."
 }

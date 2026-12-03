@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Średnie",
   "tasteRoastMediumDark": "Średnio ciemne",
   "tasteRoastDark": "Ciemne",
-  "tasteProcessOther": "Inna obróbka"
+  "tasteProcessOther": "Inna obróbka",
+  "supportReportTitle": "Raport dla pomocy technicznej",
+  "supportReportIntro": "Przed wysłaniem sprawdź dane urządzenia, synchronizację, ustawienia analityki i liczbę pozycji w bibliotece. Wszystkie pola są opcjonalne.",
+  "supportReportIssue": "Co się stało?",
+  "supportReportRun": "Przygotuj raport",
+  "supportReportCopy": "Kopiuj raport",
+  "supportReportCopied": "Skopiowano raport",
+  "supportReportMailError": "Nie udało się otworzyć poczty. Skopiuj raport i wyślij go na support@timer.coffee."
 }

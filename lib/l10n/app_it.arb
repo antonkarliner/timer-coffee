@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Medio",
   "tasteRoastMediumDark": "Medio-scuro",
   "tasteRoastDark": "Scuro",
-  "tasteProcessOther": "Altro processo"
+  "tasteProcessOther": "Altro processo",
+  "supportReportTitle": "Rapporto per l’assistenza",
+  "supportReportIntro": "Prima di condividere il rapporto, controlla i dati del dispositivo, la sincronizzazione, le impostazioni di analisi e i conteggi della libreria. Tutti i campi sono facoltativi.",
+  "supportReportIssue": "Cosa è successo?",
+  "supportReportRun": "Prepara rapporto",
+  "supportReportCopy": "Copia rapporto",
+  "supportReportCopied": "Rapporto copiato",
+  "supportReportMailError": "Impossibile aprire la posta. Copia il rapporto e invialo a support@timer.coffee."
 }

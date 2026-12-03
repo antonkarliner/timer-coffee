@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "Mittel",
   "tasteRoastMediumDark": "Mittel-dunkel",
   "tasteRoastDark": "Dunkel",
-  "tasteProcessOther": "Andere Aufbereitung"
+  "tasteProcessOther": "Andere Aufbereitung",
+  "supportReportTitle": "Supportbericht",
+  "supportReportIntro": "Prüfe Geräteinformationen, Synchronisierung, Analyseeinstellungen und Bibliotheksstatistik vor dem Teilen. Alle Felder sind optional.",
+  "supportReportIssue": "Was ist passiert?",
+  "supportReportRun": "Bericht erstellen",
+  "supportReportCopy": "Bericht kopieren",
+  "supportReportCopied": "Bericht kopiert",
+  "supportReportMailError": "Die E-Mail-App konnte nicht geöffnet werden. Kopiere den Bericht und sende ihn an support@timer.coffee."
 }

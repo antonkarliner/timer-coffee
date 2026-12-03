@@ -1646,5 +1646,12 @@
   "tasteRoastMedium": "متوسط",
   "tasteRoastMediumDark": "متوسط داكن",
   "tasteRoastDark": "داكن",
-  "tasteProcessOther": "معالجة أخرى"
+  "tasteProcessOther": "معالجة أخرى",
+  "supportReportTitle": "تقرير للدعم",
+  "supportReportIntro": "راجع معلومات الجهاز والمزامنة وإعدادات التحليلات وعدد عناصر المكتبة قبل المشاركة. جميع الحقول اختيارية.",
+  "supportReportIssue": "ماذا حدث؟",
+  "supportReportRun": "إعداد التقرير",
+  "supportReportCopy": "نسخ التقرير",
+  "supportReportCopied": "تم نسخ التقرير",
+  "supportReportMailError": "تعذّر فتح البريد. انسخ التقرير وأرسله إلى support@timer.coffee."
 }

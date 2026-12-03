@@ -1766,5 +1766,12 @@
   "tasteRoastMedium": "Srednje",
   "tasteRoastMediumDark": "Srednje tamno",
   "tasteRoastDark": "Tamno",
-  "tasteProcessOther": "Druga obrada"
+  "tasteProcessOther": "Druga obrada",
+  "supportReportTitle": "Izvješće za podršku",
+  "supportReportIntro": "Prije slanja pregledajte podatke o uređaju, sinkronizaciji, postavkama analitike i broju stavki u zbirci. Sva su polja neobavezna.",
+  "supportReportIssue": "Što se dogodilo?",
+  "supportReportRun": "Pripremi izvješće",
+  "supportReportCopy": "Kopiraj izvješće",
+  "supportReportCopied": "Izvješće je kopirano",
+  "supportReportMailError": "Nije moguće otvoriti e-poštu. Kopirajte izvješće i pošaljite ga na support@timer.coffee."
 }
