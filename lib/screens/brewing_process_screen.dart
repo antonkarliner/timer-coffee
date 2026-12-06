@@ -716,6 +716,10 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     timer = Timer.periodic(const Duration(seconds: 1), (timer) async {
       final stepDuration = brewingSteps[currentStepIndex].time.inSeconds;
       final last5Start = stepDuration - 5;
+      // Count this tick before checking whether the step is complete.
+      setState(() {
+        currentStepTime++;
+      });
       if (currentStepTime >= stepDuration) {
         if (currentStepIndex < brewingSteps.length - 1) {
           _playStepNotification();
@@ -756,9 +760,6 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
           _endBrewAnimationController.forward(from: 0.0);
         }
       } else {
-        setState(() {
-          currentStepTime++;
-        });
         _updateLiveActivity(isTimerTick: true);
         // Pulse logic: last 5 seconds of the step
         if (!_isEndBrewAnimating &&
@@ -1482,6 +1483,12 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         !_isEndBrewAnimating;
   }
 
+  // Show seconds 1 through N while elapsed time still starts at zero.
+  int get _displayedStepTime => math.min(
+    currentStepTime + 1,
+    brewingSteps[currentStepIndex].time.inSeconds,
+  );
+
   /// The arc fraction the ring shows in the normal state — full once the
   /// step time is up (or the end sequence is running), otherwise
   /// elapsed/total. Mirrors the value logic of the CircularProgressIndicator
@@ -1839,24 +1846,17 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         final double rise = _pourRise(t);
         final PourSurfaceFrame frame = _pourSurface!.frame;
 
-        // The countdown runs on to its total as the ending plays (operator's
-        // idea, 2026-09-18). Finishing early — skip, or manual next — used to
-        // freeze it wherever it stood ("26/35"), a number that said "not
-        // done" over a screen saying "done". Now it counts up alongside the
-        // rising liquid and lands on the total with it. currentStepTime is
-        // itself frozen at the trigger value (the brew timer is cancelled at
-        // every end trigger), so it is the start of the count as-is. A brew
-        // that ran out is already at its total; reduced motion snaps there.
+        // Continue from the displayed second when finishing early.
         final int stepTotal = brewingSteps[currentStepIndex].time.inSeconds;
+        final int displayStart = _displayedStepTime;
         final int shownStepTime;
         if (!_isEndBrewAnimating) {
-          shownStepTime = currentStepTime;
+          shownStepTime = displayStart;
         } else if (_reduceMotion) {
           shownStepTime = stepTotal;
         } else {
           shownStepTime =
-              currentStepTime +
-              ((stepTotal - currentStepTime) * rise).round();
+              displayStart + ((stepTotal - displayStart) * rise).round();
         }
 
         // Whole-view fade at the very end. There is no separate countdown
@@ -2076,7 +2076,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
                                               children: [
                                                 LocalizedNumberText(
                                                   currentNumber:
-                                                      currentStepTime,
+                                                      _displayedStepTime,
                                                   totalNumber:
                                                       brewingSteps[currentStepIndex]
                                                           .time
