@@ -699,6 +699,17 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     );
   }
 
+  void _pulseIfInFinalFiveSeconds() {
+    if (_pourLayout || brewingSteps.isEmpty) return;
+    final remaining =
+        brewingSteps[currentStepIndex].time.inSeconds - currentStepTime;
+    if (remaining > 0 && remaining <= 5) {
+      _pulseController
+          .forward(from: 0.0)
+          .then((_) => _pulseController.reverse());
+    }
+  }
+
   void startTimer() {
     // Set wall-clock anchor for the current step
     _currentStepStartedAtUtc = DateTime.now().toUtc().subtract(
@@ -713,9 +724,10 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
       );
     }
 
+    // Short phases enter the countdown before their first timer tick.
+    if (currentStepTime == 0) _pulseIfInFinalFiveSeconds();
     timer = Timer.periodic(const Duration(seconds: 1), (timer) async {
       final stepDuration = brewingSteps[currentStepIndex].time.inSeconds;
-      final last5Start = stepDuration - 5;
       // Count this tick before checking whether the step is complete.
       setState(() {
         currentStepTime++;
@@ -728,6 +740,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
             currentStepIndex++;
             currentStepTime = 0;
           });
+          _pulseIfInFinalFiveSeconds();
           // Pour-only step-transition haptic (plan 066 phase 2). Classic
           // stays untouched so any behavioural delta in the analytics stays
           // attributable to the layout. No end-of-brew haptic is added
@@ -761,14 +774,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         }
       } else {
         _updateLiveActivity(isTimerTick: true);
-        // Pulse logic: last 5 seconds of the step
-        if (!_isEndBrewAnimating &&
-            currentStepTime > last5Start &&
-            currentStepTime <= stepDuration) {
-          _pulseController
-              .forward(from: 0.0)
-              .then((_) => _pulseController.reverse());
-        }
+        _pulseIfInFinalFiveSeconds();
       }
     });
   }

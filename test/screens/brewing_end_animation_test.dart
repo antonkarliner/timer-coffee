@@ -415,6 +415,44 @@ void main() {
     });
   }
 
+  for (final duration in [5, 10]) {
+    testWidgets(
+      'classic ring pulses in the last five seconds of each ${duration}s phase',
+      (tester) async {
+        await _pumpScreen(
+          tester,
+          stepCount: 2,
+          stepDuration: Duration(seconds: duration),
+        );
+        final ringTransform = find.byWidgetPredicate(
+          (widget) => widget is Transform && widget.child is BrewTimerRing,
+        );
+        double ringScale() =>
+            tester.widget<Transform>(ringTransform).transform.entry(0, 0);
+
+        for (var phase = 1; phase <= 2; phase++) {
+          expect(find.text('Step $phase/2'), findsOneWidget);
+          for (var remaining = duration; remaining > 0; remaining--) {
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(
+              ringScale(),
+              remaining <= 5 ? greaterThan(1.0) : equals(1.0),
+              reason: 'phase $phase, $remaining seconds remaining',
+            );
+            // Let both halves of the pulse finish before the next timer tick.
+            await tester.pump(const Duration(milliseconds: 200));
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(ringScale(), 1.0);
+            expect(_brewFinishedEvents(), isEmpty);
+            await tester.pump(const Duration(milliseconds: 400));
+          }
+        }
+        expect(_brewFinishedEvents(), hasLength(1));
+        await _teardownTree(tester);
+      },
+    );
+  }
+
   group('brewing end animation — B1 ring swap', () {
     testWidgets(
       'mid-brew the BrewTimerRing replaces the CircularProgressIndicator and '
@@ -773,7 +811,7 @@ void main() {
         expect(appBarTitle().data, 'Step 1/2');
         expect(stepDescription().data, 'Step 1');
 
-        // One minute plus a tick: the first step completes and the title
+        // At one minute the first step completes and the title
         // advances with it.
         await tester.pump(const Duration(seconds: 60));
         expect(appBarTitle().data, 'Step 2/2');
