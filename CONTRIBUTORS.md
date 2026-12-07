@@ -11,3 +11,5 @@ New recipes added by [@Fplas](https://github.com/Fplas), [@trommelaere](https://
 [@navdra](https://github.com/navdra) – translated app to Croatian!  
 [@thisislola](https://github.com/thisislola) – translated app to Norwegian!  
 [@llibra](https://github.com/llibra) – improved Japanese translation.
+
+[@patch-lamp](https://github.com/patch-lamp) fixed the brew timer so each phase ends at its scheduled time.

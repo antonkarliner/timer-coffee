@@ -9,3 +9,5 @@ New recipes added by [@Fplas](https://github.com/Fplas), [@trommelaere](https://
 [@Mearman](https://github.com/Mearman) - fixed Github README
 
 [@typomanka](https://github.com/typomanka) – my dear friend Julia created awesome icons for coffee brewing methods. Check her [Instagram](https://www.instagram.com/typomanka/) too!
+
+[@patch-lamp](https://github.com/patch-lamp) fixed the brew timer so each phase ends at its scheduled time.
