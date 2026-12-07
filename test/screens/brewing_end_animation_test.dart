@@ -106,7 +106,10 @@ class _RouteRecorder extends NavigatorObserver {
   }
 }
 
-RecipeModel _recipe({required int stepCount}) => RecipeModel(
+RecipeModel _recipe({
+  required int stepCount,
+  Duration stepDuration = const Duration(minutes: 1),
+}) => RecipeModel(
       id: 'recipe-1',
       name: 'Test recipe',
       brewingMethodId: 'v60',
@@ -122,22 +125,19 @@ RecipeModel _recipe({required int stepCount}) => RecipeModel(
           id: 'step-$i',
           order: i,
           description: 'Step ${i + 1}',
-          // One minute per step: far from any step-transition or
-          // end-of-brew path during the pumped seconds, and short enough
-          // that the "0/60 s" counter fits the ring with the wide-glyph
-          // FlutterTest font.
-          time: const Duration(minutes: 1),
+          time: stepDuration,
         ),
       ),
     );
 
 Widget _screen({
   required int stepCount,
+  Duration stepDuration = const Duration(minutes: 1),
   bool reduceMotion = false,
   TextScaler? textScaler,
 }) {
   Widget screen = BrewingProcessScreen(
-    recipe: _recipe(stepCount: stepCount),
+    recipe: _recipe(stepCount: stepCount, stepDuration: stepDuration),
     coffeeAmount: 15,
     waterAmount: 250,
     notificationMode: NotificationMode.none,
@@ -219,6 +219,7 @@ Widget _harness(
 Future<void> _pumpScreen(
   WidgetTester tester, {
   required int stepCount,
+  Duration stepDuration = const Duration(minutes: 1),
   bool reduceMotion = false,
   bool pourLayout = false,
   Size? physicalSize,
@@ -309,6 +310,7 @@ Future<void> _pumpScreen(
       routeRecorder: routeRecorder,
       child: _screen(
         stepCount: stepCount,
+        stepDuration: stepDuration,
         reduceMotion: reduceMotion,
         textScaler: textScaler,
       ),
@@ -347,13 +349,9 @@ List<Map<String, dynamic>> _brewFinishedEvents() => AnalyticsService
     .where((e) => e['event_name'] == 'brew_finished')
     .toList();
 
-/// Pumps a 1-step brew past its 60-second step, driving the timer-expiry end
-/// trigger (the tick that sees elapsed == total starts the end sequence),
-/// then pumps the longer of the two end sequences — classic's 2650 ms or
-/// Pour's 3200 ms "last drop" — plus settle frames. Waiting past classic's
-/// end is harmless: it has already navigated.
+/// Completes a one-minute brew and settles the ending animation.
 Future<void> _pumpToFinishViaTimer(WidgetTester tester) async {
-  await tester.pump(const Duration(seconds: 61));
+  await tester.pump(const Duration(seconds: 60));
   await tester.pump(const Duration(milliseconds: 3600));
   await tester.pump(const Duration(milliseconds: 100));
 }
@@ -386,6 +384,74 @@ void main() {
       anonKey: 'test-anon-key',
     );
   });
+
+  for (final pourLayout in [false, true]) {
+    testWidgets('counts 1–10 per phase without extra time (pour: $pourLayout)', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        stepCount: 2,
+        stepDuration: const Duration(seconds: 10),
+        pourLayout: pourLayout,
+      );
+
+      for (var step = 1; step <= 2; step++) {
+        expect(find.text('Step $step/2'), findsOneWidget);
+        for (var second = 1; second <= 10; second++) {
+          expect(
+            find.descendant(
+              of: _semanticsWithId('stepTimeCounter'),
+              matching: find.text('$second/10'),
+            ),
+            findsOneWidget,
+          );
+          expect(_brewFinishedEvents(), isEmpty);
+          await tester.pump(const Duration(seconds: 1));
+        }
+      }
+      expect(_brewFinishedEvents(), hasLength(1));
+      await _teardownTree(tester);
+    });
+  }
+
+  for (final duration in [5, 10]) {
+    testWidgets(
+      'classic ring pulses in the last five seconds of each ${duration}s phase',
+      (tester) async {
+        await _pumpScreen(
+          tester,
+          stepCount: 2,
+          stepDuration: Duration(seconds: duration),
+        );
+        final ringTransform = find.byWidgetPredicate(
+          (widget) => widget is Transform && widget.child is BrewTimerRing,
+        );
+        double ringScale() =>
+            tester.widget<Transform>(ringTransform).transform.entry(0, 0);
+
+        for (var phase = 1; phase <= 2; phase++) {
+          expect(find.text('Step $phase/2'), findsOneWidget);
+          for (var remaining = duration; remaining > 0; remaining--) {
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(
+              ringScale(),
+              remaining <= 5 ? greaterThan(1.0) : equals(1.0),
+              reason: 'phase $phase, $remaining seconds remaining',
+            );
+            // Let both halves of the pulse finish before the next timer tick.
+            await tester.pump(const Duration(milliseconds: 200));
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(ringScale(), 1.0);
+            expect(_brewFinishedEvents(), isEmpty);
+            await tester.pump(const Duration(milliseconds: 400));
+          }
+        }
+        expect(_brewFinishedEvents(), hasLength(1));
+        await _teardownTree(tester);
+      },
+    );
+  }
 
   group('brewing end animation — B1 ring swap', () {
     testWidgets(
@@ -608,7 +674,7 @@ void main() {
       (tester) async {
         final recorder = _RouteRecorder();
         await _pumpScreen(tester, stepCount: 1, routeRecorder: recorder);
-        await tester.pump(const Duration(seconds: 61)); // timer expiry
+        await tester.pump(const Duration(seconds: 60)); // timer expiry
         // 400 ms into the 2650 ms sequence.
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(FinishScreen), findsNothing);
@@ -636,7 +702,7 @@ void main() {
           reduceMotion: true,
           routeRecorder: recorder,
         );
-        await tester.pump(const Duration(seconds: 61)); // timer expiry
+        await tester.pump(const Duration(seconds: 60)); // timer expiry
         // Reduced motion holds the settled end state for only 250 ms.
         await tester.pump(const Duration(milliseconds: 250));
         await tester.pump(const Duration(milliseconds: 100));
@@ -745,9 +811,9 @@ void main() {
         expect(appBarTitle().data, 'Step 1/2');
         expect(stepDescription().data, 'Step 1');
 
-        // One minute plus a tick: the first step completes and the title
+        // At one minute the first step completes and the title
         // advances with it.
-        await tester.pump(const Duration(seconds: 61));
+        await tester.pump(const Duration(seconds: 60));
         expect(appBarTitle().data, 'Step 2/2');
         expect(stepDescription().data, 'Step 2');
 
@@ -889,8 +955,8 @@ void main() {
         // Three 60s steps, skipped 2s into the last one, so the brew is
         // partway done and the level has real distance to travel.
         await _pumpScreen(tester, stepCount: 3, pourLayout: true);
-        await tester.pump(const Duration(seconds: 61));
-        await tester.pump(const Duration(seconds: 61));
+        await tester.pump(const Duration(seconds: 60));
+        await tester.pump(const Duration(seconds: 60));
         await tester.pump(const Duration(seconds: 2));
 
         PourBrewingView view() =>
@@ -950,10 +1016,8 @@ void main() {
           reason: 'the liquid should rise to a full cup — the view\'s '
               'headroom, not the level, keeps room for the last drop',
         );
-        // The countdown runs on from where the skip stopped it (2 s into the
-        // 60 s step) to the step total, never going backwards — instead of
-        // freezing on a "not done" number over a finished screen.
-        expect(shownTimes.first, 2);
+        // Finishing early continues from the displayed second to the total.
+        expect(shownTimes.first, 3);
         expect(shownTimes.last, 60);
         for (var i = 1; i < shownTimes.length; i++) {
           expect(
