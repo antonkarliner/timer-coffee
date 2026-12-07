@@ -175,6 +175,11 @@ class _NewBeansScreenState extends State<NewBeansScreen> {
   DateTime? _initialRoastDate;
   double? _initialPackageWeightGrams;
 
+  // The bean as loaded from the database in edit mode (null for new beans).
+  // Carries fields the form does not edit (isFavorite,
+  // reviewNudgeScheduledAt) into the saved model so an edit cannot reset them.
+  CoffeeBeansModel? _loadedBean;
+
   /// Updates the unsaved changes state without performing validation
   void _updateUnsavedChanges() {
     final bool hadUnsavedChanges = _hasUnsavedChanges;
@@ -458,6 +463,7 @@ class _NewBeansScreenState extends State<NewBeansScreen> {
         _initialHarvestDate = bean.harvestDate;
         _initialRoastDate = bean.roastDate;
         _initialPackageWeightGrams = bean.packageWeightGrams;
+        _loadedBean = bean;
         _photoUrl = bean.photoUrl;
 
         // Trigger validation after loading bean details
@@ -532,7 +538,7 @@ class _NewBeansScreenState extends State<NewBeansScreen> {
             ? _grindSizeController.text.trim()
             : null,
         packageWeightGrams: packageWeightGrams,
-        isFavorite: false,
+        isFavorite: _loadedBean?.isFavorite ?? false,
         versionVector: isEditMode
             ? (await coffeeBeansProvider.fetchCoffeeBeansByUuid(
                     widget.uuid!,
@@ -540,6 +546,7 @@ class _NewBeansScreenState extends State<NewBeansScreen> {
                   VersionVector.initial(coffeeBeansProvider.deviceId).toString()
             : VersionVector.initial(coffeeBeansProvider.deviceId).toString(),
         photoUrl: resolvedPhotoUrl,
+        reviewNudgeScheduledAt: _loadedBean?.reviewNudgeScheduledAt,
       );
 
       String resultUuid;
