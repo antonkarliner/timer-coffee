@@ -439,6 +439,15 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         },
       );
     }
+    // A brew that stops because this screen goes away takes its Live Activity
+    // with it: nothing else can end it, so it would keep counting down on the
+    // Lock Screen with its push session open. Keyed on _hasEndedLiveActivity,
+    // not _navigatedToFinish: every completion path ends the activity when
+    // the end sequence starts and navigates 2.65 s later, so leaving during
+    // that sequence arrives here with the brew already ended as completed.
+    if (!_hasEndedLiveActivity) {
+      _endLiveActivity(reason: 'abandoned');
+    }
     timer.cancel();
     unawaited(IosBackgroundTaskService.instance.stopBrewingTask());
     _stopLiveActivityBackendSessionRetryLoop();
@@ -1407,6 +1416,10 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     _emitBrewFinished('skip');
 
     timer.cancel();
+    // Ends the activity now, like the timer path above, and not when the end
+    // sequence navigates (plan 061 R2): the brew is over, and a user who
+    // leaves during the sequence would otherwise never end it.
+    _endLiveActivity(reason: 'completed');
     _playStepNotification();
 
     setState(() {
