@@ -36,6 +36,13 @@ class LiveActivityService {
   String? _currentActivityId;
   bool _initialized = false;
 
+  /// The last start begun, and the start whose activity an end arrived too
+  /// early for. [endBrewingActivity] can run while [startBrewingActivity] is
+  /// still awaiting `createActivity` (the brew is abandoned straight after it
+  /// starts) and then has nothing to end.
+  int _lastStartNumber = 0;
+  int? _endBeforeCreatedForStart;
+
   String? get currentActivityId => _currentActivityId;
   Stream<LiveActivityPushTokenUpdate> get pushTokenUpdates =>
       _pushTokenUpdatesController.stream;
@@ -90,6 +97,7 @@ class LiveActivityService {
     Duration? staleIn,
   }) async {
     if (!_initialized) return null;
+    final startNumber = ++_lastStartNumber;
     if (!await isSupported) return null;
 
     // End any existing activity first
@@ -119,6 +127,14 @@ class LiveActivityService {
         removeWhenAppIsKilled: removeWhenAppIsKilled,
         staleIn: staleIn,
       );
+      if (_endBeforeCreatedForStart == startNumber) {
+        // The brew this activity belongs to ended while it was being created.
+        // Ended here, where it is certain to be this activity and not a newer
+        // brew's.
+        AppLogger.debug('Live Activity ended on arrival: $_currentActivityId');
+        await _endExistingActivity();
+        return null;
+      }
       AppLogger.debug('Live Activity started: $_currentActivityId');
 
       final activityId = _currentActivityId;
@@ -249,8 +265,13 @@ class LiveActivityService {
   }
 
   /// End the Live Activity (call when brewing completes or is cancelled).
+  ///
+  /// If it is still being created, it is ended as soon as it exists.
   Future<void> endBrewingActivity() async {
-    if (_currentActivityId == null) return;
+    if (_currentActivityId == null) {
+      _endBeforeCreatedForStart = _lastStartNumber;
+      return;
+    }
 
     try {
       await _plugin.endActivity(_currentActivityId!);
