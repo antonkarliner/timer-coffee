@@ -75,6 +75,11 @@ class _SignInSession {
   final CoffeeBeansProvider? coffeeBeansProvider;
   final OnboardingService? onboardingService;
   final AppDatabase? database;
+
+  Future<void> prepareOfflineSignIn() async => accountDataStore
+      ?.prepareOfflineSignIn(database?.accountScope?.partitionId);
+  Future<void> cancelOfflineSignIn() async => accountDataStore
+      ?.cancelOfflineSignIn(database?.accountScope?.partitionId);
 }
 
 class _SignInContext {
@@ -161,10 +166,13 @@ class AuthenticationService {
     switch (chosenMethod) {
       case SignInMethod.apple:
         try {
+          await session.prepareOfflineSignIn();
           if (kIsWeb) {
             await PendingWebSignIn(
               oldUserId: session.oldUserId,
               oldAccessToken: session.oldAccessToken,
+              previousSessionUserId:
+                  Supabase.instance.client.auth.currentUser?.id,
               source: source,
               method: method,
               createdAtMs: DateTime.now().millisecondsSinceEpoch,
@@ -172,6 +180,7 @@ class AuthenticationService {
           }
           await signInWithApple();
         } catch (error) {
+          await session.cancelOfflineSignIn();
           if (kIsWeb) await PendingWebSignIn.clear();
           final cancelled =
               error is SignInWithAppleAuthorizationException &&
@@ -191,10 +200,13 @@ class AuthenticationService {
         break;
       case SignInMethod.google:
         try {
+          await session.prepareOfflineSignIn();
           if (kIsWeb) {
             await PendingWebSignIn(
               oldUserId: session.oldUserId,
               oldAccessToken: session.oldAccessToken,
+              previousSessionUserId:
+                  Supabase.instance.client.auth.currentUser?.id,
               source: source,
               method: method,
               createdAtMs: DateTime.now().millisecondsSinceEpoch,
@@ -202,6 +214,7 @@ class AuthenticationService {
           }
           final didSignIn = await signInWithGoogle();
           if (!didSignIn) {
+            await session.cancelOfflineSignIn();
             _trackSignInFailed(
               session,
               method: method,
@@ -211,6 +224,7 @@ class AuthenticationService {
             return false;
           }
         } catch (error) {
+          await session.cancelOfflineSignIn();
           if (kIsWeb) await PendingWebSignIn.clear();
           _trackSignInFailed(
             session,
@@ -282,6 +296,9 @@ class AuthenticationService {
           return;
         case PendingWebSignInAction.expired:
           await PendingWebSignIn.clear();
+          await signInContext.accountDataStore?.cancelOfflineSignIn(
+            signInContext.database?.accountScope?.partitionId,
+          );
           return;
         case PendingWebSignInAction.cancelled:
           // Still anonymous with an OAuth code in the URL: the exchange has
@@ -289,6 +306,9 @@ class AuthenticationService {
           // the record for the signedIn event; the TTL clears it otherwise.
           if (Uri.base.queryParameters.containsKey('code')) return;
           await PendingWebSignIn.clear();
+          await signInContext.accountDataStore?.cancelOfflineSignIn(
+            signInContext.database?.accountScope?.partitionId,
+          );
           _track('sign_in_failed', {
             'source': pending!.source,
             'method': pending.method,
@@ -479,12 +499,14 @@ class AuthenticationService {
   ) async {
     final sanitizedEmail = InputValidator.sanitizeInput(email);
     try {
+      await session.prepareOfflineSignIn();
       final response = await Supabase.instance.client.auth.verifyOTP(
         email: sanitizedEmail,
         token: token,
         type: OtpType.email,
       );
       if (response.session == null) {
+        await session.cancelOfflineSignIn();
         _trackSignInFailed(
           session,
           method: 'email',
@@ -497,6 +519,7 @@ class AuthenticationService {
       unawaited(_completeSignIn(session, 'email', response.session!.user.id));
       return null;
     } on AuthException catch (error) {
+      await session.cancelOfflineSignIn();
       AppLogger.error('Error verifying OTP', errorObject: error);
       final invalidCode = _isInvalidOrExpiredOtp(error);
       _trackSignInFailed(
@@ -509,6 +532,7 @@ class AuthenticationService {
           ? session.l10n.invalidOTP
           : session.l10n.otpVerificationError;
     } catch (error) {
+      await session.cancelOfflineSignIn();
       AppLogger.error('Error verifying OTP', errorObject: error);
       _trackSignInFailed(
         session,
@@ -537,6 +561,8 @@ class AuthenticationService {
     final user = Supabase.instance.client.auth.currentUser;
     final store = session.accountDataStore;
     if (user == null || user.id != newUserId || store == null) return;
+    await store.completeOfflineSignIn(newUserId);
+    if (store.currentUserId != newUserId) return;
     final database = store.openAccount(newUserId);
     final samePartition = identical(session.database, database);
     final databaseProvider = samePartition && session.databaseProvider != null
@@ -574,16 +600,14 @@ class AuthenticationService {
         if (store.currentUserId != newUserId) return;
         // Local guest data was copied only after the guest proof was accepted.
         // Sync through the destination database and its own credentials.
-        if (await databaseProvider.uploadUserPreferencesToSupabase()) {
-          await databaseProvider.fetchAndInsertUserPreferencesFromSupabase();
-        }
         await databaseProvider.syncUserRecipes(newUserId);
         await databaseProvider.syncImportedRecipes(newUserId);
+        await databaseProvider.reconcileUserPreferences();
         if (samePartition && session.navigator.mounted) {
           await session.recipeProvider?.fetchAllRecipes();
         }
-        await userStatProvider.syncUserStats();
         await coffeeBeansProvider.syncCoffeeBeans();
+        await userStatProvider.syncUserStats();
       },
       registerFcmToken: () async {
         if (store.currentUserId == newUserId) {

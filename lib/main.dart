@@ -5,6 +5,8 @@ import 'utils/notification_tap_links.dart';
 import 'package:coffee_timer/config/network_timeouts.dart';
 import 'package:coffee_timer/config/supabase_endpoint_resolver.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
+import 'package:coffee_timer/database/device_library_removal.dart';
+import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/env/env.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
@@ -192,6 +194,7 @@ Future<StreamSubscription<bool>?> _syncNotificationMilestone(
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  usePathUrlStrategy();
   FlutterNativeSplash.preserve(widgetsBinding: WidgetsBinding.instance);
   configureDateDigits();
   await SystemChrome.setEnabledSystemUIMode(
@@ -290,29 +293,64 @@ void main() async {
     supabaseUrl = SupabaseEndpointResolver.directUrl;
   }
 
-  // Initialize Supabase with timeout protection
+  await _startWithSessionStorage(supabaseUrl);
+}
+
+Future<void> _startWithSessionStorage(String supabaseUrl) async {
+  // Session storage is local. Finish restoring it before deciding whether this
+  // installation needs a new guest. The SDK refreshes remote credentials lazily.
+  late final SharedPreferences prefs;
+  late final LocalStorage storage;
   try {
-    await Supabase.initialize(url: supabaseUrl, anonKey: Env.supaKey).timeout(
-      NetworkTimeouts.handshake,
-      onTimeout: () {
-        AppLogger.warning('Supabase initialization timed out');
-        throw TimeoutException(
-          'Supabase initialization timed out',
-          NetworkTimeouts.handshake,
-        );
-      },
+    prefs = await SharedPreferences.getInstance();
+    storage = await ProjectSessionStorage.prepare(
+      directUrl: SupabaseEndpointResolver.directUrl,
+      proxyUrl: SupabaseEndpointResolver.proxyUrl,
+      prefs: prefs,
     );
-    AppLogger.debug('Supabase initialized successfully');
-  } catch (e) {
-    AppLogger.error('Failed to initialize Supabase', errorObject: e);
-    // Continue app startup even if Supabase init times out. Supabase.initialize sets up
-    // the client synchronously before the only awaited call (recoverSession is
-    // fire-and-forget), so Supabase.instance.client stays usable; remote data fetches are
-    // individually guarded and degrade to a local-only DB rather than crashing startup.
-    // This matters in regions where Cloudflare (Supabase's edge) is throttled/blocked.
+  } catch (error) {
+    // Never open a fallback credential namespace if the durable change failed.
+    // Leave migration retryable and remove the splash so the user can recover.
+    AppLogger.warning('Could not open session storage', errorObject: error);
+    FlutterNativeSplash.remove();
+    var retrying = false;
+    runApp(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: Builder(
+              builder: (context) => AppElevatedButton(
+                label: AppLocalizations.of(context)!.retry,
+                onPressed: () {
+                  if (retrying) return;
+                  retrying = true;
+                  unawaited(_startWithSessionStorage(supabaseUrl));
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+  final initialization = Supabase.initialize(
+    url: supabaseUrl,
+    anonKey: Env.supaKey,
+    authOptions: FlutterAuthClientOptions(localStorage: storage),
+  );
+  var authInitialized = false;
+  try {
+    // A web OAuth callback may still be exchanging a code on a slow network.
+    // Keep the offline startup bound, but never race that exchange with a guest.
+    await initialization.timeout(NetworkTimeouts.handshake);
+    authInitialized = true;
+  } on TimeoutException catch (error) {
+    AppLogger.warning('Auth restoration still pending', errorObject: error);
   }
 
-  final prefs = await SharedPreferences.getInstance();
   final accountDataStore = AccountDataStore(
     auth: Supabase.instance.client.auth,
     prefs: prefs,
@@ -320,9 +358,15 @@ void main() async {
     supabaseKey: Env.supaKey,
   );
 
+  await accountDataStore.observeAuthState();
+  await accountDataStore.resumePendingLibraryRemovals();
+
   // Check if there is an existing session or logged-in user
   final session = Supabase.instance.client.auth.currentSession;
-  if (session == null) {
+  if (authInitialized &&
+      session == null &&
+      accountDataStore.localOwnerId == null &&
+      !accountDataStore.needsAccountSelection) {
     // No session found, proceed with anonymous sign-in.
     // Bounded with a timeout: on a fresh install with no network (e.g. airplane
     // mode), this network call would otherwise block startup indefinitely and
@@ -388,7 +432,6 @@ void main() async {
     refreshFlags.then((_) => ConnectionAnalyticsService.reportConnectionType()),
   );
 
-  usePathUrlStrategy();
   runApp(
     _AccountPartitionApp(
       store: accountDataStore,
@@ -417,7 +460,7 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   bool _reportedOpen = false;
 
   void _prepare() {
-    _owner = widget.store.currentUserId;
+    _owner = widget.store.localOwnerId;
     final generation = ++_generation;
     _app = _prepareAccountApp(
       widget.store,
@@ -425,7 +468,7 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
       () =>
           mounted &&
           generation == _generation &&
-          _owner == widget.store.currentUserId,
+          _owner == widget.store.localOwnerId,
       () {
         if (_reportedOpen) return false;
         _reportedOpen = true;
@@ -437,10 +480,21 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   @override
   void initState() {
     super.initState();
+    widget.store.addListener(_libraryChanged);
     _prepare();
     _authSubscription = widget.store.auth.onAuthStateChange.listen(
       (_) {
-        if (_owner != widget.store.currentUserId) setState(_prepare);
+        // Only changing libraries resets the navigator. A lost token for the
+        // currently mounted owner should leave a running brew intact.
+        unawaited(
+          widget.store.observeAuthState().catchError((Object error) {
+            AppLogger.warning(
+              'Could not persist the local library owner',
+              errorObject: error,
+            );
+          }),
+        );
+        _libraryChanged();
       },
       onError: (Object e) {
         AppLogger.warning('Could not observe auth state', errorObject: e);
@@ -448,8 +502,13 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
     );
   }
 
+  void _libraryChanged() {
+    if (mounted && _owner != widget.store.localOwnerId) setState(_prepare);
+  }
+
   @override
   void dispose() {
+    widget.store.removeListener(_libraryChanged);
     _authSubscription?.cancel();
     widget.featureFlags.dispose();
     super.dispose();
@@ -460,7 +519,7 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
     future: _app,
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.done &&
-          _owner == widget.store.currentUserId &&
+          _owner == widget.store.localOwnerId &&
           snapshot.data != null) {
         return snapshot.data!;
       }
@@ -1221,7 +1280,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        Provider<AccountDataStore>.value(value: widget.accountDataStore),
+        ChangeNotifierProvider<AccountDataStore>.value(
+          value: widget.accountDataStore,
+        ),
         Provider<AppDatabase>.value(value: widget.database),
         ChangeNotifierProvider<RecipeProvider>(
           create: (_) => RecipeProvider(

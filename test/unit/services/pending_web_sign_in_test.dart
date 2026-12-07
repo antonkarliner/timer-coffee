@@ -8,10 +8,12 @@ void main() {
   PendingWebSignIn pending({
     String? oldUserId = 'anonymous-user',
     Duration age = Duration.zero,
+    String? previousSessionUserId,
   }) {
     return PendingWebSignIn(
       oldUserId: oldUserId,
-      oldAccessToken: 'anonymous-token',
+      oldAccessToken: oldUserId == null ? null : 'anonymous-token',
+      previousSessionUserId: previousSessionUserId,
       source: 'settings',
       method: 'google',
       createdAtMs: baseTime.subtract(age).millisecondsSinceEpoch,
@@ -93,6 +95,30 @@ void main() {
         ),
         PendingWebSignInAction.cancelled,
       );
+    });
+
+    test('registered switch resumes only once the active account changes', () {
+      final record = pending(
+        oldUserId: null,
+        previousSessionUserId: 'registered-b',
+      );
+      final saved = PendingWebSignIn.fromJson(record.toJson())!;
+      expect(saved.oldUserId, isNull);
+      expect(saved.oldAccessToken, isNull);
+      for (final (id, action) in [
+        ('registered-b', PendingWebSignInAction.cancelled),
+        ('registered-a', PendingWebSignInAction.resume),
+      ]) {
+        expect(
+          decidePendingWebSignIn(
+            pending: saved,
+            currentUserId: id,
+            currentUserIsAnonymous: false,
+            now: baseTime,
+          ),
+          action,
+        );
+      }
     });
 
     test('returns cancelled without a current user', () {

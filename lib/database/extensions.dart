@@ -2,6 +2,12 @@
 import 'package:coffee_timer/database/database.dart';
 import 'package:drift/drift.dart';
 
+/// Mobile clients write UTC to Supabase's timestamp-without-time-zone columns.
+DateTime parseCloudTimestamp(String timestamp) {
+  final parsed = DateTime.parse(timestamp);
+  return parsed.isUtc ? parsed : DateTime.parse('${timestamp}Z');
+}
+
 extension RecipesCompanionExtension on RecipesCompanion {
   static RecipesCompanion fromJson(Map<String, dynamic> json) {
     return RecipesCompanion(
@@ -19,7 +25,7 @@ extension RecipesCompanionExtension on RecipesCompanion {
       brewTime: Value(json['brew_time']),
       vendorId: Value(json['vendor_id']),
       lastModified: json['last_modified'] != null
-          ? Value(DateTime.parse(json['last_modified']))
+          ? Value(parseCloudTimestamp(json['last_modified']))
           : const Value.absent(),
       importId: json['import_id'] != null
           ? Value(json['import_id'])
@@ -43,7 +49,7 @@ extension RecipesCompanionExtension on RecipesCompanion {
       brewTime: Value(json['brew_time']),
       vendorId: Value(json['vendor_id']),
       lastModified: json['last_modified'] != null
-          ? Value(DateTime.parse(json['last_modified']))
+          ? Value(parseCloudTimestamp(json['last_modified']))
           : const Value.absent(),
       importId: json['import_id'] != null
           ? Value(json['import_id'])
@@ -220,10 +226,12 @@ extension HelpArticlesCompanionExtension on HelpArticlesCompanion {
 extension UserRecipePreferencesCompanionExtension
     on UserRecipePreferencesCompanion {
   static UserRecipePreferencesCompanion fromJson(Map<String, dynamic> json) {
+    final timestamp = json['last_used'] as String?;
+    final lastUsed = timestamp == null ? null : parseCloudTimestamp(timestamp);
     return UserRecipePreferencesCompanion(
       recipeId: Value(json['recipe_id']),
-      lastUsed: json['last_used'] != null
-          ? Value(DateTime.parse(json['last_used']))
+      lastUsed: json.containsKey('last_used')
+          ? Value(lastUsed)
           : const Value.absent(),
       isFavorite: Value(json['is_favorite'] ?? false),
       sweetnessSliderPosition: json['sweetness_slider_position'] != null
@@ -236,22 +244,15 @@ extension UserRecipePreferencesCompanionExtension
           json['coffee_chronicler_slider_position'] != null
           ? Value(json['coffee_chronicler_slider_position'] as int)
           : const Value.absent(),
-      customCoffeeAmount: json['custom_coffee_amount'] != null
-          ? Value(_parseDouble(json['custom_coffee_amount']))
-          : const Value.absent(),
-      customWaterAmount: json['custom_water_amount'] != null
-          ? Value(_parseDouble(json['custom_water_amount']))
-          : const Value.absent(),
-      customGrindSize: json['custom_grind_size'] != null
-          ? Value(json['custom_grind_size'] as String)
-          : const Value.absent(),
-      customWaterTemp: json['custom_water_temp'] != null
-          ? Value(_parseDouble(json['custom_water_temp']))
-          : const Value.absent(),
+      customCoffeeAmount: Value(_parseDouble(json['custom_coffee_amount'])),
+      customWaterAmount: Value(_parseDouble(json['custom_water_amount'])),
+      customGrindSize: Value(json['custom_grind_size'] as String?),
+      customWaterTemp: Value(_parseDouble(json['custom_water_temp'])),
     );
   }
 
-  static double _parseDouble(dynamic value) {
+  static double? _parseDouble(dynamic value) {
+    if (value == null) return null;
     if (value is int) {
       return value.toDouble();
     } else if (value is double) {

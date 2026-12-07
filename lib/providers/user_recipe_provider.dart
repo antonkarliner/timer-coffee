@@ -349,6 +349,7 @@ class UserRecipeProvider with ChangeNotifier {
     // user_stats rows survive (a hard delete would cascade through
     // user_stats.recipe_id and destroy the brew history).
     await _database.transaction(() async {
+      await queueOfflineRecipeDeletion(_database, recipeRow, true);
       await _database.recipesDao.softDeleteRecipe(recipeId);
       await _database.recipesDao.updateRecipe(
         recipeId,
@@ -389,7 +390,10 @@ class UserRecipeProvider with ChangeNotifier {
     // Local commit first — same as the stat/bean restores. Remote leg is
     // best-effort and fire-and-forget: never block the caller on the network,
     // never let a failed call throw out of the method.
-    await _database.recipesDao.restoreRecipe(recipeId);
+    await _database.transaction(() async {
+      await queueOfflineRecipeDeletion(_database, row, false);
+      await _database.recipesDao.restoreRecipe(recipeId);
+    });
 
     if (recipeId.startsWith('usr-')) {
       final user = _currentUser;
@@ -465,10 +469,9 @@ class UserRecipeProvider with ChangeNotifier {
     validateRecipeSchedule(
       originalRecipe.steps.map((step) => step.time.inSeconds),
     );
-    // Get current user and locale
-    final user = _currentUser;
-    if (user == null) {
-      throw Exception("User not logged in, cannot copy recipe.");
+    final owner = localRecipeOwner(_database, _currentUser?.id);
+    if (owner == null) {
+      throw StateError('The local recipe library is no longer active');
     }
     // Locale-agnostic policy for user recipes: canonicalize to 'en' on write
     const String effectiveLocale = 'en';
@@ -478,9 +481,9 @@ class UserRecipeProvider with ChangeNotifier {
     final nowUtc = now.toUtc(); // Get UTC time for database storage
     final timestamp =
         '${now.year.toString().substring(2)}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
-    final newRecipeId = 'usr-${user.id}-$timestamp';
+    final newRecipeId = 'usr-$owner-$timestamp';
     // Make sure to use the full user ID to match the RLS policy
-    final newVendorId = 'usr-${user.id}';
+    final newVendorId = 'usr-$owner';
 
     try {
       await _database.transaction(() async {

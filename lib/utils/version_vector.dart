@@ -53,6 +53,7 @@ class VersionVector {
   }
 
   static VersionVector fromString(String str) {
+    if (str.isEmpty) return VersionVector.legacy();
     return VersionVector.fromJson(json.decode(str));
   }
 

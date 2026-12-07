@@ -512,8 +512,6 @@
   "signInErrorGoogle": "Error signing in with Google",
   "signInWithGoogle": "Sign in with Google",
   "signOutSuccessful": "Successfully signed out",
-  "signOutConfirmationTitle": "Are you sure you want to sign out?",
-  "signOutConfirmationMessage": "Cloud sync will stop working, sign-in again to resume.",
   "signInSuccessfulGoogle": "Successfully signed in with Google",
   "signInWithEmail": "Sign in with Email",
   "enterEmail": "Enter your email",
@@ -3532,5 +3530,49 @@
   "tasteProcessOther": "Other process",
   "@tasteProcessOther": {
     "description": "Label for the catch-all processing method on the taste profile screen; coffee-trade term."
+  },
+  "libraryContinueHere": "Keep using this account",
+  "libraryOpenGuest": "Open guest library",
+  "libraryChooseAccount": "Choose the account you want to use on this device.",
+  "librarySignInAgain": "Sign in again to sync",
+  "librarySavedHere": "Changes are saved on this device.",
+  "librarySavedLocally": "You can keep brewing. Your changes are saved on this device until you sign back in to the same account.",
+  "libraryOtherAccount": "Your previous library is still on this device",
+  "libraryOtherAccountOptions": "You can keep using this account or sign back in to sync your previous library. Sync any changes saved only on this device before requesting a transfer. To combine your libraries, ask support to verify both accounts and help with the transfer.",
+  "libraryPreviousSignIn": "Sign in to previous account",
+  "libraryRequestTransfer": "Request a library transfer",
+  "libraryTransferRequestBody": "Please help me copy my full Timer.Coffee library from account {source} to account {destination}.",
+  "@libraryTransferRequestBody": {
+    "description": "Draft support email, containing only the two account IDs.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryKeepOnSignOut": "Your library will be here when you sign back in.",
+  "libraryRemoveOnSignOut": "Remove library from this device",
+  "libraryRemoveWarning": "The local library for this account will be removed. Records on this device: {count}. Anything saved only on this device will be lost. Synced data stays in your account.",
+  "@libraryRemoveWarning": {
+    "description": "Second confirmation before removing this account’s local library.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryCloudUnconfirmed": "Records with an unconfirmed cloud copy: {count}.",
+  "@libraryCloudUnconfirmed": {
+    "description": "The number of records without a confirmed cloud copy in the local removal warning.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
   }
 }

@@ -12,8 +12,10 @@ class AccountDatabaseScope {
     required String supabaseUrl,
     required String supabaseKey,
     required Session? Function() currentSession,
+    bool Function()? localPartitionIsActive,
     http.Client? httpClient,
-  }) : _currentSession = currentSession {
+  }) : _currentSession = currentSession,
+       _localPartitionIsActive = localPartitionIsActive {
     client = SupabaseClient(
       supabaseUrl,
       supabaseKey,
@@ -32,12 +34,15 @@ class AccountDatabaseScope {
   final String? userId;
   final String partitionId;
   final Session? Function() _currentSession;
+  final bool Function()? _localPartitionIsActive;
   late final SupabaseClient client;
 
   String get databaseName {
     final encodedId = base64Url.encode(utf8.encode(partitionId));
     return 'account-$encodedId.sqlite';
   }
+
+  bool get isLocalLibraryActive => _localPartitionIsActive?.call() ?? isActive;
 
   bool get isActive => _currentSession()?.user.id == userId;
 

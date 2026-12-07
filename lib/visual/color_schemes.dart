@@ -104,6 +104,12 @@ class AppSemanticColors {
     };
   }
 
+  /// Informational background and ink for a library waiting to sync.
+  static AppSemanticColorPair libraryStatus(Brightness brightness) =>
+      brightness == Brightness.light
+          ? _pair(const Color(0xFFEAF1F5), const Color(0xFF294554))
+          : _pair(const Color(0xFF263641), const Color(0xFFD8E8F1));
+
   static AppSemanticColorPair neutralChip(Brightness brightness) {
     final scheme = _scheme(brightness);
     return _pair(scheme.surfaceContainerHighest, scheme.onSurface);

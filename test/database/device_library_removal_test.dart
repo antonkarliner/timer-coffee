@@ -1,0 +1,212 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:coffee_timer/database/account_data_store.dart';
+import 'package:coffee_timer/database/account_database_scope.dart';
+import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/database/device_library_removal.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _Auth extends Fake implements GoTrueClient {
+  @override
+  Session? currentSession;
+
+  @override
+  User? get currentUser => currentSession?.user;
+
+  void signIn(String id, {bool guest = false}) {
+    currentSession = Session(
+      accessToken: 'test',
+      tokenType: 'bearer',
+      user: User(
+        id: id,
+        appMetadata: {},
+        userMetadata: {},
+        aud: 'authenticated',
+        createdAt: '',
+        isAnonymous: guest,
+      ),
+    );
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
+  late SharedPreferences prefs;
+  late _Auth auth;
+  final handles = <AppDatabase>[];
+  AccountDataStore open({http.Client? cloud}) => AccountDataStore(
+    auth: auth,
+    prefs: prefs,
+    supabaseUrl: 'https://example.test',
+    supabaseKey: 'test',
+    databaseFactory: (scope) {
+      final testScope = cloud == null
+          ? scope
+          : AccountDatabaseScope(
+              userId: scope.userId,
+              partitionId: scope.partitionId,
+              supabaseUrl: 'https://example.test',
+              supabaseKey: 'test',
+              currentSession: () => auth.currentSession,
+              httpClient: cloud,
+            );
+      final db = AppDatabase(
+        NativeDatabase(File('${dir.path}/${scope.databaseName}')),
+        accountScope: testScope,
+      );
+      handles.add(db);
+      return db;
+    },
+  );
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      'lastUserRecipeSyncTimestamp.user:a': 'old',
+      'lastUserRecipeSyncTimestamp.user:b': 'keep',
+    });
+    prefs = await SharedPreferences.getInstance();
+    dir = await Directory.systemTemp.createTemp('library-removal-');
+    auth = _Auth()..signIn('a');
+  });
+  tearDown(() async {
+    for (final db in handles) {
+      await db.close();
+    }
+    handles.clear();
+    await dir.delete(recursive: true);
+  });
+
+  Future<void> stock(AppDatabase db) => db
+      .into(db.coffeeBeans)
+      .insert(
+        CoffeeBeansCompanion.insert(
+          beansUuid: 'same-uuid',
+          roaster: 'R',
+          name: 'private name',
+          origin: 'O',
+          versionVector: '',
+        ),
+      );
+
+  test(
+    'a confirmed removal resumes after restart for precisely one owner',
+    () async {
+      final store = open();
+      await stock(store.openAccount('a'));
+      await stock(store.openAccount('b'));
+      expect(await store.libraryRemovalSummary('a'), 1);
+      await store.prepareLibraryRemoval('a');
+      await expectLater(store.removeLibraryFromDevice('a'), throwsStateError);
+      await Future.wait(handles.map((db) => db.close()));
+      handles.clear();
+      auth.signIn('b');
+      final restarted = open();
+      await Future.wait([
+        restarted.resumePendingLibraryRemovals(),
+        restarted.removeLibraryFromDevice('a'),
+      ]);
+      await restarted.resumePendingLibraryRemovals();
+      final a = restarted.openAccount('a');
+      expect(await a.select(a.coffeeBeans).get(), isEmpty);
+      expect(await restarted.libraryRemovalSummary('b'), 1);
+      expect(prefs.getString('lastUserRecipeSyncTimestamp.user:b'), 'keep');
+      expect(prefs.containsKey('lastUserRecipeSyncTimestamp.user:a'), isFalse);
+      expect(prefs.getBool('legacyRecipesRecovered.a'), true);
+    },
+  );
+
+  test(
+    'guest, wrong account, and cancelled sign-out preserve local records',
+    () async {
+      final store = open();
+      await stock(store.openAccount('a'));
+      await expectLater(store.prepareLibraryRemoval('b'), throwsStateError);
+      await store.prepareLibraryRemoval('a');
+      await store.cancelLibraryRemoval('a');
+      auth.signIn('guest', guest: true);
+      await expectLater(store.prepareLibraryRemoval('guest'), throwsStateError);
+      await store.removeLibraryFromDevice('a');
+      await store.resumePendingLibraryRemovals();
+      auth.signIn('a');
+      expect(await store.libraryRemovalSummary('a'), 1);
+    },
+  );
+  test(
+    'cloud preflight compares bag weight and flags unavailable checks',
+    () async {
+      var available = true;
+      double? cloudWeight = 460;
+      final store = open(
+        cloud: MockClient((request) async {
+          expect(request.method, 'GET');
+          expect(request.url.queryParameters['user_id'], 'eq.a');
+          if (!available) return http.Response('offline', 503);
+          return http.Response(
+            jsonEncode([
+              {
+                'beans_uuid': 'same-uuid',
+                'version_vector': '',
+                'is_deleted': false,
+                'package_weight_grams': cloudWeight,
+                'is_favorite': false,
+              },
+            ]),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      await stock(store.openAccount('a'));
+      expect(await store.unconfirmedLibraryRecords('a'), 1);
+      cloudWeight = null;
+      expect(await store.unconfirmedLibraryRecords('a'), 0);
+      available = false;
+      expect(await store.unconfirmedLibraryRecords('a'), isNull);
+      expect(await store.libraryRemovalSummary('a'), 1);
+    },
+  );
+
+  // Fails on a machine outside UTC if the zone-less value is read as local.
+  test('cloud preflight reads zone-less cloud timestamps as UTC', () async {
+    final pref = {
+      'recipe_id': 'usr-a-1',
+      'last_used': '2026-11-24T11:07:59',
+      'is_favorite': true,
+      'sweetness_slider_position': 1,
+      'strength_slider_position': 2,
+      'coffee_chronicler_slider_position': 0,
+      'custom_coffee_amount': null,
+      'custom_water_amount': null,
+      'custom_grind_size': null,
+      'custom_water_temp': null,
+    };
+    final store = open(
+      cloud: MockClient(
+        (request) async => http.Response(
+          jsonEncode(
+            request.url.path.endsWith('/user_recipe_preferences') ? [pref] : [],
+          ),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
+    );
+    final db = store.openAccount('a');
+    final used = DateTime.utc(2026, 11, 24, 11, 7, 59);
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+    await db.customStatement(
+      'INSERT INTO user_recipe_preferences (recipe_id, last_used, is_favorite) '
+      "VALUES ('usr-a-1', ${used.millisecondsSinceEpoch ~/ 1000}, 1)",
+    );
+    expect(await store.unconfirmedLibraryRecords('a'), 0);
+  });
+}

@@ -1,15 +1,18 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../utils/app_logger.dart';
+import '../services/auth/project_session_storage.dart';
+import 'device_library_removal.dart';
 import 'account_database_scope.dart';
 import 'database.dart';
 
 /// Owns the databases for this running installation. A database and its
 /// providers stay bound to their original account even during an auth change.
-class AccountDataStore {
+class AccountDataStore extends ChangeNotifier {
   AccountDataStore({
     required this.auth,
     required this.prefs,
@@ -32,16 +35,134 @@ class AccountDataStore {
   static const _offlineKey = 'accountDataGuestPartition';
   static const _offlineHandoffPrefix = 'accountDataGuestHandoff.';
   static const _verifiedHandoffPrefix = 'accountDataVerifiedGuestHandoff.';
+  static const _offlineSignInKey = 'accountOfflineSignIn';
+  static const _interruptedKey = 'accountInterruptedLibrary';
+  static const _dismissedKey = 'accountDismissedSyncBanner';
   Future<void>? _anonymousStartup;
+  bool _observedDeparture = false;
 
   static AppDatabase _openDatabase(AccountDatabaseScope scope) =>
       AppDatabase.withDefault(accountScope: scope);
 
   String? get currentUserId => auth.currentSession?.user.id;
 
+  String? get _rememberedOwner =>
+      prefs.getString(ProjectSessionStorage.ownerKey);
+  String? get _departure =>
+      prefs.getString(ProjectSessionStorage.explicitSignOutKey);
+  bool get needsAccountSelection =>
+      prefs.getBool(ProjectSessionStorage.selectionKey) == true &&
+      currentUserId == null;
+  bool get canRestorePreviousGuest =>
+      needsAccountSelection &&
+      prefs.containsKey(ProjectSessionStorage.previousGuestKey);
+
+  Future<bool> restorePreviousGuest() async {
+    if (!canRestorePreviousGuest) return false;
+    final raw = await ProjectSessionStorage.readPreviousGuest(prefs);
+    if (!canRestorePreviousGuest || raw == null) return false;
+    try {
+      return (await auth.recoverSession(raw)).session?.user.isAnonymous == true;
+    } on AuthException {
+      return false;
+    }
+  }
+
+  String? get localOwnerId =>
+      currentUserId ??
+      (_departure == null && !needsAccountSelection ? _rememberedOwner : null);
+  bool get needsSignIn => currentUserId == null && localOwnerId != null;
+  bool get showInterruptionBanner =>
+      needsSignIn && prefs.getString(_dismissedKey) != localOwnerId;
+
+  Future<void> dismissInterruptionBanner() async {
+    if (!showInterruptionBanner) return;
+    if (!await prefs.setString(_dismissedKey, localOwnerId!)) {
+      throw StateError('Could not save the sync warning preference');
+    }
+    notifyListeners();
+  }
+
+  String? get interruptedOwnerId =>
+      needsSignIn ? localOwnerId : prefs.getString(_interruptedKey);
+
+  /// Run before mounting a new partition, and on a session change even when
+  /// the same library stays mounted (e.g. a brew is in progress).
+  Future<void> observeAuthState() async {
+    final user = auth.currentSession?.user;
+    final writes = <Future<bool>>[];
+    if (user == null) {
+      if (_departure != null) _observedDeparture = true;
+      if (needsSignIn && prefs.getString(_interruptedKey) != localOwnerId) {
+        writes.add(prefs.setString(_interruptedKey, localOwnerId!));
+      }
+    } else if (!_observedDeparture && _departure == user.id) {
+      // SDK sign-out has not finished. A token refresh must not undo intent.
+      return;
+    } else {
+      if (_departure != null) {
+        writes.add(prefs.remove(ProjectSessionStorage.explicitSignOutKey));
+      }
+      _observedDeparture = false;
+      // A successful sign-in ends the interruption. Merely reopening the
+      // offline library or receiving another null-session event does not.
+      if (prefs.containsKey(_dismissedKey)) {
+        writes.add(prefs.remove(_dismissedKey));
+      }
+      if (prefs.containsKey(ProjectSessionStorage.selectionKey)) {
+        writes.add(prefs.remove(ProjectSessionStorage.selectionKey));
+        await ProjectSessionStorage.clearPreviousGuest(prefs);
+        if (user.id != currentUserId) return;
+      }
+      if (user.isAnonymous) {
+        if (_rememberedOwner != null) {
+          writes.add(prefs.remove(ProjectSessionStorage.ownerKey));
+        }
+      } else {
+        if (_rememberedOwner != user.id) {
+          writes.add(prefs.setString(ProjectSessionStorage.ownerKey, user.id));
+        }
+        if (prefs.getString(_interruptedKey) == user.id) {
+          writes.add(prefs.remove(_interruptedKey));
+        }
+      }
+    }
+    if ((await Future.wait(writes)).contains(false)) {
+      throw StateError('Could not persist library selection');
+    }
+    notifyListeners();
+  }
+
+  Future<void> beginExplicitSignOut() async {
+    final owner = localOwnerId;
+    if (owner == null) return;
+    if (!await prefs.setString(
+      ProjectSessionStorage.explicitSignOutKey,
+      owner,
+    )) {
+      throw StateError('Could not persist sign-out intent');
+    }
+    _observedDeparture = false;
+    if ((await Future.wait([
+      prefs.remove(ProjectSessionStorage.ownerKey),
+      prefs.remove(_interruptedKey),
+      prefs.remove(_dismissedKey),
+    ])).contains(false)) {
+      throw StateError('Could not forget the active library');
+    }
+  }
+
+  Future<void> cancelExplicitSignOut() async {
+    if (currentUserId == null || _departure != currentUserId) return;
+    await prefs.remove(ProjectSessionStorage.explicitSignOutKey);
+    await observeAuthState();
+  }
+
   AppDatabase openAccount(String userId) => _open('user:$userId', userId);
 
   Future<AppDatabase> openCurrent() async {
+    await resumePendingLibraryRemovals();
+    await observeAuthState();
     final user = auth.currentSession?.user;
     if (user != null) {
       if (user.isAnonymous) {
@@ -49,7 +170,7 @@ class AccountDataStore {
         // that call to bind the offline partition before mounting the guest.
         await _anonymousStartup;
       }
-      await _restoreOfflinePartition(user.id);
+      await completeOfflineSignIn(user.id);
       for (final key in prefs.getKeys().where(
         (key) => key.startsWith(_verifiedHandoffPrefix),
       )) {
@@ -60,13 +181,20 @@ class AccountDataStore {
             user.id,
           );
         } catch (error) {
-          AppLogger.warning('Could not restore verified guest data', errorObject: error);
+          AppLogger.warning(
+            'Could not restore verified guest data',
+            errorObject: error,
+          );
         }
       }
-      // Never reuse the previous signed-out interval after a sign-in.
-      if (currentUserId == user.id) await prefs.remove(_offlineKey);
+      if (currentUserId == user.id) {
+        await prefs.remove(_offlineKey);
+        await prefs.remove(_offlineSignInKey);
+      }
       return openAccount(user.id);
     }
+    final retained = localOwnerId;
+    if (retained != null) return openAccount(retained);
     var partitionId = prefs.getString(_offlineKey);
     if (partitionId == null || _isClaimedOfflinePartition(partitionId)) {
       partitionId = 'offline:${const Uuid().v4()}';
@@ -85,7 +213,7 @@ class AccountDataStore {
       _claimOfflinePartition().whenComplete(() => _anonymousStartup = null);
 
   Future<void> _claimOfflinePartition() async {
-    if (currentUserId != null) return;
+    if (localOwnerId != null || needsAccountSelection) return;
     final result = await auth.signInAnonymously();
     final user = result.user;
     // The bounded startup wait can expire while guest creation is in flight.
@@ -106,6 +234,58 @@ class AccountDataStore {
       offlinePartition,
     );
     if (!saved) throw StateError('Could not persist the offline handoff');
+  }
+
+  /// Record the exact signed-out interval before handing off to an identity
+  /// provider. The marker survives a redirect or process death.
+  Future<void> prepareOfflineSignIn(String? partition) async {
+    if (partition == null ||
+        !partition.startsWith('offline:') ||
+        localOwnerId != null ||
+        prefs.getString(_offlineKey) != partition) {
+      return;
+    }
+    if (!await prefs.setString(_offlineSignInKey, partition)) {
+      throw StateError('Could not record the source library for sign-in');
+    }
+  }
+
+  Future<void> cancelOfflineSignIn(String? partition) async {
+    if (partition != null &&
+        localOwnerId == null &&
+        prefs.getString(_offlineSignInKey) == partition) {
+      await prefs.remove(_offlineSignInKey);
+    }
+  }
+
+  final _pendingCopies = <String, Future<void>>{};
+
+  /// A registered account can adopt only the offline interval in which the
+  /// sign-in was initiated. This never selects a cached registered library.
+  Future<void> completeOfflineSignIn(String destination) =>
+      _pendingCopies.putIfAbsent(
+        destination,
+        () => _finishOfflineSignIn(destination).whenComplete(() {
+          _pendingCopies.remove(destination);
+        }),
+      );
+
+  Future<void> _finishOfflineSignIn(String destination) async {
+    final partition = prefs.getString(_offlineSignInKey);
+    if (currentUserId != destination) return;
+    if (partition != null &&
+        partition.startsWith('offline:') &&
+        auth.currentSession?.user.isAnonymous == false &&
+        prefs.getString(_offlineKey) == partition &&
+        !_isClaimedOfflinePartition(partition)) {
+      if (!await prefs.setString(
+        '$_offlineHandoffPrefix$destination',
+        partition,
+      )) {
+        throw StateError('Could not persist offline sign-in handoff');
+      }
+    }
+    await _restoreOfflinePartition(destination);
   }
 
   Future<void> _restoreOfflinePartition(String guestUserId) async {
@@ -136,6 +316,10 @@ class AccountDataStore {
             supabaseUrl: supabaseUrl,
             supabaseKey: supabaseKey,
             currentSession: () => auth.currentSession,
+            localPartitionIsActive: () => userId == null
+                ? localOwnerId == null &&
+                      prefs.getString(_offlineKey) == partitionId
+                : localOwnerId == userId,
           ),
         ),
       );
@@ -328,36 +512,52 @@ Future<void> copyAccountData({
     final methods = await source.select(source.brewingMethods).get();
     final locales = await source.select(source.supportedLocales).get();
 
-    await destination.batch((batch) {
-      const mode = InsertMode.insertOrIgnore;
-      batch.insertAll(destination.brewingMethods, methods, mode: mode);
-      batch.insertAll(destination.supportedLocales, locales, mode: mode);
-      batch.insertAll(destination.recipes, recipesToCopy, mode: mode);
-      batch.insertAll(
-        destination.steps,
-        steps.map((step) => step.copyWith(recipeId: ids[step.recipeId]!)),
-        mode: mode,
+    await destination.transaction(() async {
+      await destination.coffeeBeansDao.mergeCoffeeBeans(
+        beans.map((row) => row.toCompanion(false)),
       );
-      batch.insertAll(
-        destination.recipeLocalizations,
-        localizations.map((loc) => loc.copyWith(recipeId: ids[loc.recipeId]!)),
-        mode: mode,
-      );
-      batch.insertAll(destination.coffeeBeans, beans, mode: mode);
-      batch.insertAll(
-        destination.userStats,
-        brews
-            .where((brew) => ids.containsKey(brew.recipeId))
-            .map((brew) => brew.copyWith(recipeId: ids[brew.recipeId]!)),
-        mode: mode,
-      );
-      batch.insertAll(
-        destination.userRecipePreferences,
-        preferences
-            .where((pref) => ids.containsKey(pref.recipeId))
-            .map((pref) => pref.copyWith(recipeId: ids[pref.recipeId]!)),
-        mode: mode,
-      );
+      await destination.batch((batch) {
+        const mode = InsertMode.insertOrIgnore;
+        batch.insertAll(destination.brewingMethods, methods, mode: mode);
+        batch.insertAll(destination.supportedLocales, locales, mode: mode);
+        batch.insertAll(destination.recipes, recipesToCopy, mode: mode);
+        batch.insertAll(
+          destination.steps,
+          steps.map((step) => step.copyWith(recipeId: ids[step.recipeId]!)),
+          mode: mode,
+        );
+        batch.insertAll(
+          destination.recipeLocalizations,
+          localizations.map(
+            (loc) => loc.copyWith(recipeId: ids[loc.recipeId]!),
+          ),
+          mode: mode,
+        );
+        batch.insertAll(
+          destination.userStats,
+          brews
+              .where((brew) => ids.containsKey(brew.recipeId))
+              .map((brew) => brew.copyWith(recipeId: ids[brew.recipeId]!)),
+          mode: mode,
+        );
+        for (final preference in preferences) {
+          final id = ids[preference.recipeId];
+          if (id == null) continue;
+          final row = preference.copyWith(recipeId: id);
+          final modified = row.lastUsed;
+          final lastUsed = destination.userRecipePreferences.lastUsed;
+          batch.insert(
+            destination.userRecipePreferences,
+            row,
+            onConflict: DoUpdate(
+              (_) => row,
+              where: (_) => modified == null
+                  ? const Constant(false)
+                  : lastUsed.isNull() | lastUsed.isSmallerThanValue(modified),
+            ),
+          );
+        }
+      });
     });
   });
 }

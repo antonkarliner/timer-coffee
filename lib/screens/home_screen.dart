@@ -21,6 +21,9 @@ import '../providers/user_recipe_provider.dart'; // Import UserRecipeProvider
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import '../widgets/home_tab_bar.dart';
+import '../widgets/account/library_status_banner.dart';
+import '../database/account_data_store.dart';
+
 // Added import
 import 'package:http/http.dart' as http; // Import http package
 import 'package:coffee_timer/services/feature_flags/feature_flags_repository.dart';
@@ -42,6 +45,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late Locale initialLocale;
+  (String?, String?)? _dismissedLibraryPair;
   bool _showBanner = false; // Banner flag
   bool _yearlyStats25BannerDismissed = false;
   bool _giftBoxBannerDismissed = false;
@@ -376,13 +380,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context); // Get localizations safely
     final flags = context.watch<Map<String, bool>>();
-    final showGiftBanner = flags[FeatureFlagKeys.holidayGiftBox] ?? false;
+    final store = context.watch<AccountDataStore?>();
+    final libraryPair = (store?.interruptedOwnerId, store?.currentUserId);
+    final libraryNotice =
+        LibraryStatusBanner.isVisible(store, onHome: true) &&
+        (store!.needsSignIn ||
+            store.needsAccountSelection ||
+            libraryPair != _dismissedLibraryPair);
+    final showGiftBanner =
+        !libraryNotice && (flags[FeatureFlagKeys.holidayGiftBox] ?? false);
     final showYearlyStats25Banner =
-        flags[FeatureFlagKeys.yearlyStatsStory25Banner] ?? false;
+        !libraryNotice &&
+        (flags[FeatureFlagKeys.yearlyStatsStory25Banner] ?? false);
 
     // Banners must not stack: the acknowledgement banner only gets the slot
     // when neither feature-flagged banner is currently showing above the tabs.
     final showContributionAckBanner =
+        !libraryNotice &&
         !(showYearlyStats25Banner && !_yearlyStats25BannerDismissed) &&
         !(showGiftBanner && !_giftBoxBannerDismissed);
 
@@ -406,6 +420,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             children: [
               // Launch popup trigger (side-effect only, renders nothing)
               LaunchPopupWidget(),
+              if (libraryNotice)
+                LibraryStatusBanner(
+                  onHome: true,
+                  onContinue: () {
+                    if (mounted) {
+                      setState(() => _dismissedLibraryPair = libraryPair);
+                    }
+                  },
+                ),
 
               if (showYearlyStats25Banner && !_yearlyStats25BannerDismissed)
                 FutureBuilder<int>(

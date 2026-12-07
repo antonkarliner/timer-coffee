@@ -150,11 +150,6 @@ class DatabaseProvider {
     }
   }
 
-  Future<void> _clearAllPendingPrefSync() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_accountSyncKey(_pendingPrefSyncKey));
-  }
-
   // --- End SharedPreferences Helpers ---
 
   Future<void> initializeDatabase({
@@ -710,6 +705,7 @@ class DatabaseProvider {
     try {
       if (_currentUser?.id != userId) return;
       final prefs = await SharedPreferences.getInstance();
+      await syncPendingRecipeDeletions(_db, _client, userId, prefs);
       final prefix = pendingRecipeWithdrawalPrefix(userId);
       for (final key in prefs.getKeys().where(
         (key) => key.startsWith(prefix),
@@ -791,9 +787,10 @@ class DatabaseProvider {
         }
 
         final isFirstUploadForImport = recipe.isImported && remoteData == null;
-        final remoteModified = DateTime.tryParse(
-          remoteData?['last_modified'] as String? ?? '',
-        )?.toUtc();
+        final remoteTimestamp = remoteData?['last_modified'] as String?;
+        final remoteModified = remoteTimestamp == null
+            ? null
+            : parseCloudTimestamp(remoteTimestamp);
         final localModified = recipe.lastModified?.toUtc();
         final hasNewerLocalEdit =
             localModified != null &&
@@ -823,30 +820,23 @@ class DatabaseProvider {
           .map((e) => e['id'] as String)
           .toSet();
 
-      // Find which of the remotely deleted IDs exist locally
-      final List<String> idsToDeleteLocally = localRecipeIds.keys
-          .where((localId) => remotelyDeletedIds.contains(localId))
-          .toList();
-
-      // Perform local deletions if necessary
-      if (idsToDeleteLocally.isNotEmpty) {
-        AppLogger.debug(
-          'Found ${idsToDeleteLocally.length} recipes to delete locally based on remote status.',
-        );
-        await _db.transaction(() async {
-          AppLogger.debug(
-            'Deleting ${idsToDeleteLocally.length} recipes locally...',
-          );
-          for (final id in idsToDeleteLocally) {
-            // Pass false for markDeletedInSupabase as the deletion originated from Supabase.
-            await _deleteRecipeFromLocalDb(id, markDeletedInSupabase: false);
-          }
-          AppLogger.debug('Finished deleting recipes locally.');
-        });
-      } else {
-        AppLogger.debug(
-          'No remotely deleted recipes found that need local deletion.',
-        );
+      // Preserve the recipe and its steps so diary entries survive a delete
+      // made on another device; hard deletion cascades through user_stats.
+      if (remotelyDeletedIds.isNotEmpty) {
+        final table = _db.recipes;
+        await (_db.update(table)..where(
+              (r) =>
+                  r.vendorId.equals('usr-$userId') &
+                  r.id.isIn(remotelyDeletedIds) &
+                  r.isDeleted.equals(false),
+            ))
+            .write(
+              RecipesCompanion(
+                isDeleted: const drift.Value(true),
+                isPublic: const drift.Value(false),
+                deletedAt: drift.Value(DateTime.now().toUtc()),
+              ),
+            );
       }
 
       // --- DOWNLOAD UPDATES/INSERTS ---
@@ -899,7 +889,7 @@ class DatabaseProvider {
 
           final remoteLastModifiedStr = recipeJson['last_modified'] as String?;
           final remoteLastModified = remoteLastModifiedStr != null
-              ? DateTime.parse(remoteLastModifiedStr).toUtc()
+              ? parseCloudTimestamp(remoteLastModifiedStr)
               : null;
           final remoteNeedsModerationReview =
               recipeJson['needs_moderation_review'] as bool? ?? false;
@@ -937,6 +927,8 @@ class DatabaseProvider {
             recipesToInsertOrUpdate.add(
               recipeCompanion.copyWith(
                 needsModerationReview: drift.Value(remoteNeedsModerationReview),
+                isDeleted: const drift.Value(false),
+                deletedAt: const drift.Value(null),
               ),
             );
 
@@ -1894,6 +1886,23 @@ class DatabaseProvider {
     _roasterDirectoryCacheGeneration = generation;
   }
 
+  Map<String, dynamic> _preferencePayload(
+    UserRecipePreference pref,
+    String userId,
+  ) => {
+    'user_id': userId,
+    'recipe_id': pref.recipeId,
+    'last_used': pref.lastUsed?.toUtc().toIso8601String(),
+    'is_favorite': pref.isFavorite,
+    'sweetness_slider_position': pref.sweetnessSliderPosition,
+    'strength_slider_position': pref.strengthSliderPosition,
+    'coffee_chronicler_slider_position': pref.coffeeChroniclerSliderPosition,
+    'custom_coffee_amount': pref.customCoffeeAmount,
+    'custom_water_amount': pref.customWaterAmount,
+    'custom_grind_size': pref.customGrindSize,
+    'custom_water_temp': pref.customWaterTemp,
+  };
+
   /// Uploads all local preferences to Supabase. Returns true on success (or when
   /// there is nothing to do, e.g. anonymous user), false when the upload failed —
   /// callers use this to decide whether it is safe to pull remote data down.
@@ -1908,20 +1917,7 @@ class DatabaseProvider {
         .getAllPreferences();
 
     final preferencesData = localPreferences
-        .map(
-          (pref) => {
-            'user_id': user.id,
-            'recipe_id': pref.recipeId,
-            'last_used': pref.lastUsed?.toUtc().toIso8601String(),
-            'is_favorite': pref.isFavorite,
-            'sweetness_slider_position': pref.sweetnessSliderPosition,
-            'strength_slider_position': pref.strengthSliderPosition,
-            'custom_coffee_amount': pref.customCoffeeAmount,
-            'custom_water_amount': pref.customWaterAmount,
-            'custom_grind_size': pref.customGrindSize,
-            'custom_water_temp': pref.customWaterTemp,
-          },
-        )
+        .map((p) => _preferencePayload(p, user.id))
         .toList();
 
     try {
@@ -1963,32 +1959,128 @@ class DatabaseProvider {
     }
   }
 
-  /// Startup preference reconcile. First, for every user, clears grind
-  /// overrides that are really a recipe default and marks those recipes
-  /// pending. If earlier per-edit syncs failed (tracked in the pending set),
-  /// push local prefs up FIRST so the subsequent download can't overwrite
-  /// them with stale remote values. When that upload fails we skip the
-  /// download entirely, preserving the local edits until the next reconcile.
+  /// Reconcile individual preferences, including ones created in a verified
+  /// guest handoff. An unchanged local favorite must not overwrite a newer
+  /// favorite from another device just because this account signed in again.
   Future<void> reconcileUserPreferences() async {
     await _clearDefaultGrindOverrides();
     final user = _currentUser;
     if (user == null || user.isAnonymous) return;
-
-    final pending = await _getPendingPrefSyncIds();
-    if (pending.isNotEmpty) {
-      final uploaded = await uploadUserPreferencesToSupabase();
-      if (!uploaded) {
-        AppLogger.warning(
-          'Pending preference upload failed; skipping download to avoid '
-          'clobbering local edits',
-          errorObject: {'pendingCount': pending.length},
-        );
-        return; // preserve local edits; retry on next launch
-      }
-      await _clearAllPendingPrefSync();
+    try {
+      await _reconcileAccountPreferences(user.id);
+    } catch (error) {
+      // Keep local edits for the next attempt. A preferences failure should
+      // not stop the sign-in flow from reconciling brews and bags.
+      AppLogger.error(
+        'Error reconciling recipe preferences',
+        errorObject: error,
+      );
     }
+  }
 
-    await fetchAndInsertUserPreferencesFromSupabase();
+  Future<void> _reconcileAccountPreferences(String userId) async {
+    final local = {
+      for (final row in await _db.userRecipePreferencesDao.getAllPreferences())
+        row.recipeId: row,
+    };
+    final pending = await _getPendingPrefSyncIds();
+    const pageSize = 200;
+    for (var offset = 0; ; offset += pageSize) {
+      final rows = await _client
+          .from('user_recipe_preferences')
+          .select()
+          .eq('user_id', userId)
+          .order('recipe_id')
+          .range(offset, offset + pageSize - 1)
+          .timeout(NetworkTimeouts.smallSync);
+      for (final row in rows) {
+        final id = row['recipe_id'] as String;
+        final before = local.remove(id);
+        final remote = UserRecipePreferencesCompanionExtension.fromJson(row);
+        final remoteTime = remote.lastUsed.present
+            ? remote.lastUsed.value
+            : null;
+        final timestamp = row['last_used'] as String?;
+        final localTime = before?.lastUsed;
+        final pendingEdit = pending.contains(id);
+        // Drift stores timestamps to seconds. Prefer a known pending edit on
+        // a same-second tie; a strictly newer cloud favorite still wins.
+        final sameSecond = remoteTime == null
+            ? localTime == null
+            : localTime?.millisecondsSinceEpoch ==
+                  (remoteTime.millisecondsSinceEpoch ~/ 1000) * 1000;
+        if (before != null &&
+            ((pendingEdit && sameSecond) ||
+                (localTime != null &&
+                    (remoteTime == null || localTime.isAfter(remoteTime))))) {
+          // Compare-and-set so a concurrent edit to the observed cloud row is
+          // reconsidered next time. A null timestamp is possible on old rows.
+          final update = _client
+              .from('user_recipe_preferences')
+              .update(_preferencePayload(before, userId))
+              .eq('user_id', userId)
+              .eq('recipe_id', id);
+          final result =
+              await (timestamp == null
+                      ? update.isFilter('last_used', null)
+                      : update.eq('last_used', timestamp))
+                  .select('recipe_id')
+                  .timeout(NetworkTimeouts.smallSync);
+          if (result.isNotEmpty &&
+              pendingEdit &&
+              await _db.userRecipePreferencesDao.getPreferencesForRecipe(id) ==
+                  before) {
+            await _clearPendingPrefSync(id);
+          }
+        } else {
+          // Drift's DateTime precision is seconds. Unchanged rows need no I/O.
+          if (!pendingEdit &&
+              before != null &&
+              sameSecond &&
+              before ==
+                  before.copyWithCompanion(
+                    remote.copyWith(lastUsed: drift.Value(localTime)),
+                  )) {
+            continue;
+          }
+          // A user may edit locally while the page is downloading. Only
+          // install the response over the exact local state we read before.
+          await _db.transaction(() async {
+            final dao = _db.userRecipePreferencesDao;
+            if (await dao.getPreferencesForRecipe(id) != before) return;
+            final recipe = await (_db.select(
+              _db.recipes,
+            )..where((t) => t.id.equals(id))).getSingleOrNull();
+            if (recipe == null) return;
+            await dao.insertOrUpdateMultiplePreferences([remote]);
+            if (pendingEdit) await _clearPendingPrefSync(id);
+          });
+        }
+      }
+      if (rows.length < pageSize) break;
+    }
+    // Insert-only protects a concurrently-created row in the destination.
+    final missing = local.values.toList();
+    for (var i = 0; i < missing.length; i += 100) {
+      final chunk = missing.skip(i).take(100);
+      final result = await _client
+          .from('user_recipe_preferences')
+          .upsert(
+            chunk.map((row) => _preferencePayload(row, userId)).toList(),
+            onConflict: 'user_id,recipe_id',
+            ignoreDuplicates: true,
+          )
+          .select('recipe_id')
+          .timeout(NetworkTimeouts.smallSync);
+      for (final row in result) {
+        final id = row['recipe_id'] as String;
+        if (pending.contains(id) &&
+            await _db.userRecipePreferencesDao.getPreferencesForRecipe(id) ==
+                local[id]) {
+          await _clearPendingPrefSync(id);
+        }
+      }
+    }
   }
 
   Future<void> updateUserPreferenceInSupabase(
@@ -2004,7 +2096,11 @@ class DatabaseProvider {
   }) async {
     final user = _currentUser;
     if (user == null || user.isAnonymous) {
-      AppLogger.debug('No user logged in or user is anonymous');
+      if (user == null &&
+          _db.accountScope?.isLocalLibraryActive == true &&
+          _db.accountScope?.userId != null) {
+        await _markPendingPrefSync(recipeId);
+      }
       return;
     }
 
@@ -2050,7 +2146,11 @@ class DatabaseProvider {
   Future<void> clearCustomGrindSizeInSupabase(String recipeId) async {
     final user = _currentUser;
     if (user == null || user.isAnonymous) {
-      AppLogger.debug('No user logged in or user is anonymous');
+      if (user == null &&
+          _db.accountScope?.isLocalLibraryActive == true &&
+          _db.accountScope?.userId != null) {
+        await _markPendingPrefSync(recipeId);
+      }
       return;
     }
 
@@ -2280,55 +2380,6 @@ class DatabaseProvider {
           'No recipe found for id',
           errorObject: {'recipeId': AppLogger.sanitize(recipeId)},
         );
-
-        // Check if recipe exists but isn't public
-        final checkResponse = await _client
-            .from('user_recipes')
-            .select('id, ispublic, is_deleted')
-            .eq('id', recipeId)
-            .maybeSingle()
-            .timeout(NetworkTimeouts.handshake);
-
-        if (checkResponse != null) {
-          AppLogger.debug(
-            'Recipe exists but with flags',
-            errorObject: {
-              'ispublic': checkResponse['ispublic'],
-              'is_deleted': checkResponse['is_deleted'],
-            },
-          );
-
-          // Check if related data exists
-          AppLogger.debug('Checking if localizations exist...');
-          final localizationsResponse = await _client
-              .from('user_recipe_localizations')
-              .select('id, recipe_id')
-              .eq('recipe_id', recipeId)
-              .limit(1)
-              .maybeSingle()
-              .timeout(NetworkTimeouts.handshake);
-
-          AppLogger.debug(
-            'Localizations exist',
-            errorObject: {'exist': localizationsResponse != null},
-          );
-
-          AppLogger.debug('Checking if steps exist...');
-          final stepsResponse = await _client
-              .from('user_steps')
-              .select('id, recipe_id')
-              .eq('recipe_id', recipeId)
-              .limit(1)
-              .maybeSingle()
-              .timeout(NetworkTimeouts.handshake);
-
-          AppLogger.debug(
-            'Steps exist',
-            errorObject: {'exist': stepsResponse != null},
-          );
-        } else {
-          AppLogger.debug('Recipe does not exist at all');
-        }
       }
 
       return response;

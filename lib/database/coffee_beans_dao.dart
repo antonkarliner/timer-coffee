@@ -334,14 +334,42 @@ class CoffeeBeansDao extends DatabaseAccessor<AppDatabase>
 
   Future<void> insertOrUpdateMultipleCoffeeBeans(
     List<CoffeeBeansModel> beansList,
-  ) async {
-    await batch((batch) {
-      for (final beans in beansList) {
-        batch.insert(
-          coffeeBeans,
-          _coffeeBeansToCompanion(beans),
-          mode: InsertMode.insertOrReplace,
-        );
+  ) => mergeCoffeeBeans(
+    beansList.map((bean) => _coffeeBeansToCompanion(bean).copyWith(
+      // Scheduling state belongs to this installation.
+      reviewNudgeScheduledAt: const Value.absent(),
+    )),
+  );
+
+  /// Downloads and verified account handoffs both reconcile by bag UUID. Read
+  /// the destination inside the transaction since the user can brew while a
+  /// network request is in flight. A newer local weight must survive the reply.
+  Future<void> mergeCoffeeBeans(Iterable<CoffeeBeansCompanion> incoming) async {
+    final beans = incoming.toList();
+    if (beans.isEmpty) return;
+    await transaction(() async {
+      // Stay below SQLite's host parameter limit even for a large handoff.
+      for (var i = 0; i < beans.length; i += 200) {
+        final chunk = beans.skip(i).take(200);
+        final ids = chunk.map((bean) => bean.beansUuid.value);
+        final rows = await (select(coffeeBeans)
+              ..where((t) => t.beansUuid.isIn(ids)))
+            .get();
+        final existing = {for (final row in rows) row.beansUuid: row};
+        await batch((batch) {
+          for (final bean in chunk) {
+            final old = existing[bean.beansUuid.value];
+            if (old == null ||
+                beanRevisionWins(bean.versionVector.value, bean.isDeleted.value,
+                    old.versionVector, old.isDeleted)) {
+              batch.insert(
+                coffeeBeans,
+                bean,
+                onConflict: DoUpdate((_) => bean),
+              );
+            }
+          }
+        });
       }
     });
   }

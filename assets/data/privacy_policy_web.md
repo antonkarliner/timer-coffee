@@ -1,6 +1,6 @@
 # Privacy Policy for Timer.Coffee (Web Version)
 
-Last Updated: 21.11.2026
+Last Updated: 07.12.2026
 
 1. INTRODUCTION
 
@@ -21,6 +21,7 @@ We use account data to sign you in, keep you signed in, securely fetch recipe an
 - If Apple or Google provides a profile image and you choose to share it, that image may be used as part of your account profile.
 - If your account has an email sign-in, the Account screen shows that email address. If you change it, you enter a new address, and we send a 6-digit code to your current address and another 6-digit code to the new address; you must enter both to confirm. Until both are confirmed, the requested new address is stored with your account as a pending change. Once confirmed, it becomes your sign-in email and the pending record is cleared; your account keeps the same account ID and all its data (nothing is moved or copied), and the previous address is no longer linked to the account, so signing in with it later would create a separate, new account.
 - If you cannot access your current email address, a "Can't access…?" link opens your own email app with a pre-filled message to support@timer.coffee. The web app does not put any email address in that message, and nothing is sent unless you send it.
+- If the library of an account you were signed in to before is still in this browser, you can request a library transfer to the account you are using now. This opens your own email app with a pre-filled message to support@timer.coffee that contains the account IDs of both accounts. Nothing is sent unless you send it, and support verifies that both accounts are yours before any data is copied.
 - If you are signed in, you can link Google to your existing account as an additional way to sign in; linking Apple is not offered in the web app. Linking keeps the same account ID and no data is moved. When you link, we store Google's account identifier and the profile details Google shares with us at sign-in, such as the email address and name associated with that Google account. If that Google account already belongs to a different Timer.Coffee account, linking is refused and nothing changes on either account; we do not merge accounts.
 - You can remove a linked Google or Apple sign-in from the Account screen, including an Apple sign-in you linked earlier, which deletes that provider's identity record from your account. The email sign-in cannot be removed this way, and an account's last remaining sign-in method can never be removed.
 
@@ -37,6 +38,8 @@ c. Brew, Recipe, Bean, and Preference Data
 This is the core data of the product. We store it so the web app can remember your brewing history, sync your content, and restore it when you sign in somewhere else.
 
 - The app keeps a separate local database for each account. When you first open the version that introduced this, bean and diary entries saved by earlier versions are added to the account signed in on the device at that moment, and from then on they sync and export with that account. Accounts that sign in on the device later start with an empty library.
+- Signing out keeps that account's library in this browser, so it is there when you sign back in. When you sign out from the Account screen, you can instead choose to remove the account's library in this browser. This deletes only the local copies of its brews, beans, recipe preferences and custom recipes in this browser; data that has synced stays in your account. Before removing it, the app compares those records with the copies in your account on our servers and tells you how many could not be confirmed as synced.
+- If the app loses your sign-in, for example when a session expires, it keeps showing the same library and saves your changes in this browser until you sign back in to the same account. Those changes are never moved to a different account automatically.
 - Brew statistics and brew events, such as recipe ID, brewing method, water amount, country of origin (country level only, derived from your IP address at the time of the brew), timestamps, and related identifiers, so your brewing history and aggregate stats work. The country is displayed publicly in the Pulse feed alongside the recipe name; no city or sub-national location is stored or shown.
 - If you use the built-in extraction calculator and choose to save a result, we store the TDS (total dissolved solids) percentage and calculated extraction yield percentage you entered alongside the related brew statistic, so you can review your extraction results later and sync them across your devices. Saving a result is optional and only happens if you take that action.
 - For each brew or diary entry, we may store the water temperature, optional taste feedback (sour, balanced, or bitter), and the entry source (whether the entry came from a timer-guided brew or was entered manually), so you can review and compare your brews later.

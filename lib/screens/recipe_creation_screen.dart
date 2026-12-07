@@ -12,6 +12,7 @@ import '../database/database.dart';
 import '../widgets/recipe_creation/recipe_details_form.dart';
 import '../widgets/recipe_creation/recipe_steps_form.dart';
 import '../services/recipe_expression_service.dart';
+import '../services/recipe_publication.dart';
 import '../services/recipe_save_service.dart';
 import '../services/recipe_navigation_service.dart';
 import '../widgets/unsaved_changes_dialog.dart';
@@ -328,16 +329,15 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
     return true;
   }
 
-  /// Check if the current recipe belongs to the signed-in user
+  String? get _libraryOwner => localRecipeOwner(
+    context.read<AppDatabase?>(),
+    Supabase.instance.client.auth.currentUser?.id,
+  );
+
   bool _isUserOwnedRecipe() {
-    if (widget.recipe == null) return false;
-
-    final currentUser = Supabase.instance.client.auth.currentUser;
-    if (currentUser == null) return false;
-
-    // Check if the recipe's vendorId matches the current user's ID pattern
-    final userVendorId = 'usr-${currentUser.id}';
-    return widget.recipe!.vendorId == userVendorId;
+    final recipe = widget.recipe;
+    return recipe != null &&
+        ownsUserRecipe(recipe.id, recipe.vendorId, _libraryOwner);
   }
 
   /// Returns true when the user chose to save without converting the
@@ -504,7 +504,6 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
     final saveContext = context;
     final l10n = AppLocalizations.of(saveContext)!;
     final scaffoldMessenger = ScaffoldMessenger.of(saveContext);
-    final currentUser = Supabase.instance.client.auth.currentUser;
 
     final totalBrewTime = Duration(
       minutes: _brewMinutes,
@@ -512,10 +511,12 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
     );
 
     try {
+      final owner = _libraryOwner;
+      if (owner == null) throw StateError(l10n.errorUserNotLoggedIn);
       final bool isUpdate = widget.recipe != null;
       final String recipeId = isUpdate
           ? widget.recipe!.id
-          : 'usr-${currentUser?.id ?? 'anonymous'}-${DateTime.now().millisecondsSinceEpoch}';
+          : 'usr-$owner-${DateTime.now().millisecondsSinceEpoch}';
 
       final rawRecipeData = RecipeModel(
         id: recipeId,
@@ -528,9 +529,7 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
         brewTime: totalBrewTime,
         shortDescription: _shortDescriptionController.text,
         steps: _steps,
-        vendorId: isUpdate
-            ? widget.recipe!.vendorId
-            : 'usr-${currentUser?.id ?? 'anonymous'}',
+        vendorId: isUpdate ? widget.recipe!.vendorId : 'usr-$owner',
         importId: isUpdate ? widget.recipe!.importId : null,
         isImported: isUpdate ? widget.recipe!.isImported : false,
         isPublic: isUpdate ? widget.recipe!.isPublic : false,

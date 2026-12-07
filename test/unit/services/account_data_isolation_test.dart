@@ -2,19 +2,30 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:auto_route/auto_route.dart';
+import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/models/brewing_method_model.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
+import 'package:coffee_timer/providers/recipe_provider.dart';
+import 'package:coffee_timer/providers/roaster_profile_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
 import 'package:coffee_timer/services/authentication_service.dart';
 import 'package:coffee_timer/services/data_export_service.dart';
+import 'package:coffee_timer/services/moments_service.dart';
+import 'package:coffee_timer/services/onboarding_service.dart';
+import 'package:coffee_timer/widgets/recipe_detail/recipe_content_builder.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -117,7 +128,7 @@ Future<void> _populate(
   });
 }
 
-Future<void> _restoreSession(GoTrueClient auth, String userId) async {
+Future<void> _restoreSession(GoTrueClient auth, String userId, {bool anonymous = true}) async {
   final expiry = DateTime.now().add(const Duration(hours: 1));
   final claims = base64Url
       .encode(
@@ -139,9 +150,9 @@ Future<void> _restoreSession(GoTrueClient auth, String userId) async {
       'user': {
         'id': userId,
         'aud': 'authenticated',
-        'app_metadata': {'provider': 'anonymous'},
+        'app_metadata': {'provider': anonymous ? 'anonymous' : 'email'},
         'user_metadata': <String, dynamic>{},
-        'is_anonymous': true,
+        'is_anonymous': anonymous,
         'created_at': '2026-01-01T00:00:00Z',
       },
     }),
@@ -150,6 +161,214 @@ Future<void> _restoreSession(GoTrueClient auth, String userId) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Last Recipe after legacy adoption', () {
+    const url = 'https://account.example';
+    const recipeId = 'usr-author-brew';
+    late SharedPreferences prefs;
+    late AccountDataStore store;
+    late List<http.Request> requests;
+
+    setUpAll(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Supabase.initialize(
+        url: url,
+        anonKey: 'test-key',
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
+        authOptions: const FlutterAuthClientOptions(autoRefreshToken: false),
+      );
+      addTearDown(Supabase.instance.dispose);
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      final dir = await Directory.systemTemp.createTemp('recent-recipe');
+      addTearDown(() => dir.delete(recursive: true));
+      AppDatabase openLegacy() =>
+          AppDatabase(NativeDatabase(File('${dir.path}/db.sqlite')));
+      final legacy = openLegacy();
+      await _populate(legacy, 'author');
+      await legacy
+          .update(legacy.userRecipePreferences)
+          .write(
+            UserRecipePreferencesCompanion(lastUsed: Value(DateTime.utc(2026))),
+          );
+      await legacy.close();
+
+      requests = [];
+      final auth = Supabase.instance.client.auth;
+      store = AccountDataStore(
+        auth: auth,
+        prefs: prefs,
+        supabaseUrl: url,
+        supabaseKey: 'test-key',
+        legacyDatabaseFactory: openLegacy,
+        databaseFactory: (scope) {
+          addTearDown(scope.client.dispose);
+          final testScope = AccountDatabaseScope(
+            userId: scope.userId,
+            partitionId: scope.partitionId,
+            supabaseUrl: url,
+            supabaseKey: 'test-key',
+            currentSession: () => auth.currentSession,
+            localPartitionIsActive: () => scope.isLocalLibraryActive,
+            httpClient: MockClient((request) async {
+              requests.add(request);
+              return http.Response(
+                '[]',
+                200,
+                headers: {'content-type': 'application/json'},
+                request: request,
+              );
+            }),
+          );
+          addTearDown(testScope.client.dispose);
+          final db = AppDatabase(
+            NativeDatabase.memory(),
+            accountScope: testScope,
+          );
+          addTearDown(db.close);
+          return db;
+        },
+      );
+    });
+
+    Future<void> openShortcut(WidgetTester tester, String userId, {bool pauseSync = false}) async {
+      late AppDatabase db;
+      await tester.runAsync(() async {
+        await _restoreSession(Supabase.instance.client.auth, userId, anonymous: !pauseSync);
+        db = await store.openCurrent();
+        await store.adoptLegacyData(userId);
+        await store.recoverLegacyRecipes(userId);
+        if (pauseSync) {
+          // A signedOut event without the user's deliberate sign-out intent.
+          await Supabase.instance.client.auth.signOut();
+          expect(await store.openCurrent(), same(db));
+        }
+      });
+      final row = await db.select(db.recipes).getSingle();
+      expect(row.vendorId, 'usr-author');
+      expect(row.isPublic, isFalse);
+      expect((await db.select(db.userStats).getSingle()).recipeId, recipeId);
+      expect(
+        (await db.select(db.steps).getSingle()).description,
+        'author step',
+      );
+
+      final databaseProvider = DatabaseProvider(db);
+      final recipes = RecipeProvider(
+        const Locale('en'),
+        [],
+        db,
+        databaseProvider,
+      );
+      await recipes.ensureDataReady();
+      final router = _RecentRecipeRouter();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<AppDatabase>.value(value: db),
+            Provider<DatabaseProvider>.value(value: databaseProvider),
+            ChangeNotifierProvider<RecipeProvider>(create: (_) => recipes),
+            Provider<List<BrewingMethodModel>>.value(value: const []),
+            ChangeNotifierProvider(create: (_) => OnboardingService(prefs)),
+            ChangeNotifierProvider(
+              create: (_) =>
+                  MomentsService(prefs: prefs, database: db)
+                    ..testNowOverride = DateTime(2026, 11, 1),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => CoffeeBeansProvider(db, databaseProvider),
+            ),
+            ChangeNotifierProvider(create: (_) => RoasterProfileProvider()),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (_, child) => Scaffold(body: child),
+            routerConfig: router.config(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final shortcut = find.bySemanticsIdentifier('lastRecipe_$recipeId');
+      expect(
+        find.descendant(
+          of: shortcut,
+          matching: find.textContaining('author recipe'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(shortcut);
+      await tester.pumpAndSettle();
+      expect(router.current.name, RecipeDetailRoute.name);
+    }
+
+    testWidgets('another owner’s private recipe requires a public snapshot', (
+      tester,
+    ) async {
+      await openShortcut(tester, 'guest');
+      expect(requests.single.method, 'GET');
+      expect(requests.single.url.path, '/rest/v1/user_recipes');
+      expect(
+        requests.single.url.queryParameters,
+        containsPair('id', 'eq.$recipeId'),
+      );
+      expect(
+        requests.single.url.queryParameters,
+        containsPair('ispublic', 'eq.true'),
+      );
+      expect(
+        find.text('Recipe not found in the cloud or is not public.'),
+        findsOneWidget,
+      );
+      expect(find.byType(RecipeContentBuilder), findsNothing);
+
+      // If the original account returns later, its per-owner recovery can
+      // still read the preserved legacy file. It does not inherit the diary.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await _restoreSession(Supabase.instance.client.auth, 'author');
+        final author = await store.openCurrent();
+        await store.adoptLegacyData('author');
+        await store.recoverLegacyRecipes('author');
+        expect((await author.select(author.recipes).getSingle()).id, recipeId);
+        expect(
+          (await author.select(author.steps).getSingle()).description,
+          'author step',
+        );
+        expect(await author.select(author.userStats).get(), isEmpty);
+        expect(
+          await author.select(author.userRecipePreferences).get(),
+          isEmpty,
+        );
+      });
+    });
+
+    testWidgets('the returning owner opens Recents while sync is paused', (tester) async {
+      await openShortcut(tester, 'author', pauseSync: true);
+      final content = tester.widget<RecipeContentBuilder>(find.byType(RecipeContentBuilder));
+      expect(content.recipe.name, 'author recipe');
+      expect(requests, isEmpty);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('the original owner opens the private recipe locally', (
+      tester,
+    ) async {
+      await openShortcut(tester, 'author');
+      final detail = tester.widget<RecipeContentBuilder>(
+        find.byType(RecipeContentBuilder),
+      );
+      expect(detail.recipe.name, 'author recipe');
+      expect(detail.recipe.steps.single.description, 'author step');
+      expect(requests, isEmpty);
+      await tester.pump(
+        const Duration(seconds: 3),
+      ); // BeanSelectionRow fallback.
+    });
+  });
 
   test('a late anonymous sign-in restores the offline partition it created', () async {
     SharedPreferences.setMockInitialValues({});
@@ -584,4 +803,15 @@ void main() {
     expect((await destination.select(destination.userStats).getSingle()).recipeId, copied.id);
     expect((await source.select(source.recipes).getSingle()).id, 'usr-guest-brew');
   });
+}
+
+class _RecentRecipeRouter extends RootStackRouter {
+  @override
+  List<AutoRoute> get routes => [
+    AutoRoute(page: BrewingMethodsRoute.page, path: '/'),
+    AutoRoute(
+      page: RecipeDetailRoute.page,
+      path: '/recipes/:brewingMethodId/:recipeId',
+    ),
+  ];
 }

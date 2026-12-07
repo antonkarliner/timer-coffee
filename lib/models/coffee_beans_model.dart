@@ -1,5 +1,18 @@
 import '../utils/version_vector.dart';
 
+/// The same conflict rule applies to a local account handoff and cloud sync.
+/// Old installs can have an empty vector. A tombstone wins an exact tie.
+bool beanRevisionWins(
+  String candidate,
+  bool candidateDeleted,
+  String existing,
+  bool existingDeleted,
+) {
+  final a = VersionVector.fromString(candidate);
+  final b = VersionVector.fromString(existing);
+  return a.isNewerThan(b) || (a == b && candidateDeleted && !existingDeleted);
+}
+
 class CoffeeBeansModel {
   final String beansUuid;
   final int? id;

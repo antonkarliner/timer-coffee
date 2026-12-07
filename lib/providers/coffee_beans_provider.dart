@@ -358,7 +358,11 @@ class CoffeeBeansProvider with ChangeNotifier {
         supabaseData['user_id'] = user.id;
         await _client
             .from('user_coffee_beans')
-            .upsert(supabaseData)
+            .upsert(
+              supabaseData,
+              onConflict: 'user_id,beans_uuid',
+              ignoreDuplicates: true,
+            )
             .timeout(const Duration(seconds: 3));
       } on TimeoutException catch (e) {
         AppLogger.warning('Supabase request timed out', errorObject: e);
@@ -396,7 +400,7 @@ class CoffeeBeansProvider with ChangeNotifier {
     AppLogger.debug('Current version vector: ${currentBeans.versionVector}');
 
     final currentVector = VersionVector.fromString(currentBeans.versionVector);
-    final newVector = currentVector.increment();
+    final newVector = VersionVector(deviceId, currentVector.version + 1);
 
     final updatedBeans = beans.copyWith(versionVector: newVector.toString());
 
@@ -418,10 +422,11 @@ class CoffeeBeansProvider with ChangeNotifier {
       try {
         final supabaseData = _coffeeBeansModelToJson(updatedBeans);
         supabaseData['user_id'] = user.id;
-        await _client
-            .from('user_coffee_beans')
-            .upsert(supabaseData, onConflict: 'user_id,beans_uuid')
-            .timeout(const Duration(seconds: 3));
+        await _updateObservedBean(
+          supabaseData,
+          currentBeans.versionVector,
+          currentBeans.isDeleted,
+        ).timeout(const Duration(seconds: 3));
         AppLogger.debug('Supabase sync completed successfully');
       } on TimeoutException catch (e) {
         AppLogger.warning('Supabase request timed out', errorObject: e);
@@ -456,7 +461,7 @@ class CoffeeBeansProvider with ChangeNotifier {
       final currentVector = VersionVector.fromString(
         currentBeans.versionVector,
       );
-      final newVector = currentVector.increment();
+      final newVector = VersionVector(deviceId, currentVector.version + 1);
 
       // Create an updated beans record with isDeleted set to true and the new version vector
       final updatedBeans = currentBeans.copyWith(
@@ -495,10 +500,11 @@ class CoffeeBeansProvider with ChangeNotifier {
         supabaseData['user_id'] = user.id;
 
         // Add a 2-second timeout to the Supabase upsert operation
-        await _client
-            .from('user_coffee_beans')
-            .upsert(supabaseData, onConflict: 'user_id,beans_uuid')
-            .timeout(const Duration(seconds: 2));
+        await _updateObservedBean(
+          supabaseData,
+          currentBeans.versionVector,
+          currentBeans.isDeleted,
+        ).timeout(const Duration(seconds: 2));
       } catch (e) {
         if (e is TimeoutException) {
           AppLogger.warning('Supabase operation timed out', errorObject: e);
@@ -525,7 +531,7 @@ class CoffeeBeansProvider with ChangeNotifier {
   /// during sync. syncNewCoffeeBeans()'s equal-vector tie-break deliberately
   /// prefers deletions over restorations — reusing the delete's vector would
   /// make the next sync re-delete the restored bean. The increment routes the
-  /// bean through _isLocalNewer() instead, which picks the higher vector.
+  /// bean through the newer-revision path.
   Future<void> restoreCoffeeBeans(String beansUuid) async {
     final currentBeans = await db.coffeeBeansDao
         .fetchCoffeeBeansByUuidIncludingDeleted(beansUuid);
@@ -537,7 +543,7 @@ class CoffeeBeansProvider with ChangeNotifier {
     }
 
     final currentVector = VersionVector.fromString(currentBeans.versionVector);
-    final newVector = currentVector.increment();
+    final newVector = VersionVector(deviceId, currentVector.version + 1);
 
     // Constructed directly rather than via copyWith: copyWith's
     // `deletedAt ?? this.deletedAt` cannot clear the timestamp, and a restore
@@ -582,10 +588,11 @@ class CoffeeBeansProvider with ChangeNotifier {
       supabaseData['user_id'] = user.id;
       unawaited(() async {
         try {
-          await _client
-              .from('user_coffee_beans')
-              .upsert(supabaseData, onConflict: 'user_id,beans_uuid')
-              .timeout(const Duration(seconds: 2));
+          await _updateObservedBean(
+            supabaseData,
+            currentBeans.versionVector,
+            currentBeans.isDeleted,
+          ).timeout(const Duration(seconds: 2));
         } on TimeoutException catch (e) {
           AppLogger.warning('Supabase operation timed out', errorObject: e);
         } catch (e) {
@@ -739,8 +746,9 @@ class CoffeeBeansProvider with ChangeNotifier {
   }
 
   Future<void> toggleFavoriteStatus(String uuid, bool isFavorite) async {
-    await db.coffeeBeansDao.updateFavoriteStatus(uuid, isFavorite);
-    notifyListeners();
+    final bean = await db.coffeeBeansDao.fetchCoffeeBeansByUuid(uuid);
+    if (bean == null || bean.isFavorite == isFavorite) return;
+    await updateCoffeeBeans(bean.copyWith(isFavorite: isFavorite));
   }
 
   /// Retained for generated mocks and older callers.
@@ -768,7 +776,13 @@ class CoffeeBeansProvider with ChangeNotifier {
       final batch = beansData.skip(i).take(batchSize).toList();
 
       try {
-        await _client.from('user_coffee_beans').upsert(batch);
+        await _client
+            .from('user_coffee_beans')
+            .upsert(
+              batch,
+              onConflict: 'user_id,beans_uuid',
+              ignoreDuplicates: true,
+            );
         AppLogger.debug('Uploaded batch ${i ~/ batchSize + 1}');
       } catch (e) {
         AppLogger.error(
@@ -807,155 +821,110 @@ class CoffeeBeansProvider with ChangeNotifier {
     }
   }
 
-  Future<void> syncCoffeeBeans() async {
-    await batchUploadCoffeeBeans();
-    await batchDownloadCoffeeBeans();
-    notifyListeners();
+  Future<void> syncCoffeeBeans() => syncNewCoffeeBeans();
+
+  /// A change on another phone between our read and write must survive.
+  /// A failed comparison leaves reconciliation to the next sync.
+  Future<void> _updateObservedBean(
+    Map<String, dynamic> data,
+    String? observedVersion,
+    bool observedDeleted,
+  ) async {
+    final query = _client
+        .from('user_coffee_beans')
+        .update(data)
+        .eq('user_id', data['user_id'] as String)
+        .eq('beans_uuid', data['beans_uuid'] as String)
+        .eq('is_deleted', observedDeleted);
+    if (observedVersion == null) {
+      await query.isFilter('version_vector', null);
+    } else {
+      await query.eq('version_vector', observedVersion);
+    }
   }
 
   Future<void> syncNewCoffeeBeans() async {
     final user = _currentUser;
-    if (user == null || user.isAnonymous) {
-      AppLogger.debug('No user logged in or user is anonymous');
-      return;
-    }
+    if (user == null || user.isAnonymous) return;
 
     try {
-      // Fetch all local beans, including deleted ones
-      final localBeans = await db.coffeeBeansDao
-          .fetchAllBeansWithVersionVectors();
-
-      // Create a map for quick lookup
-      final localBeansMap = {for (var bean in localBeans) bean.beansUuid: bean};
-
-      // Fetch all remote beans, including deleted ones
-      final response = await _client
-          .from('user_coffee_beans')
-          .select('beans_uuid, version_vector, is_deleted')
-          .eq('user_id', user.id);
-
-      final remoteBeansInfo = (response as List<dynamic>)
-          .map(
-            (json) => (
-              beansUuid: json['beans_uuid'] as String,
-              versionVector: json['version_vector'] as String,
-              isDeleted: json['is_deleted'] as bool,
-            ),
-          )
-          .toList();
-
-      // Prepare lists for updates
-      final List<String> localUpdates = [];
-      final List<Map<String, dynamic>> remoteUpdates = [];
-
-      // Compare version vectors and handle deletions
-      for (final remoteBean in remoteBeansInfo) {
-        final localBean = localBeansMap[remoteBean.beansUuid];
-        final remoteVersionVector = VersionVector.fromString(
-          remoteBean.versionVector,
-        );
-
-        if (localBean == null) {
-          if (!remoteBean.isDeleted) {
-            // Bean doesn't exist locally and is not deleted remotely, need to fetch from remote
-            localUpdates.add(remoteBean.beansUuid);
+      final local = {
+        for (final bean
+            in await db.coffeeBeansDao.fetchAllBeansWithVersionVectors())
+          bean.beansUuid: bean,
+      };
+      const pageSize = 200;
+      for (var offset = 0; ; offset += pageSize) {
+        final rows = await _client
+            .from('user_coffee_beans')
+            .select('beans_uuid,version_vector,is_deleted')
+            .eq('user_id', user.id)
+            .order('beans_uuid')
+            .range(offset, offset + pageSize - 1)
+            .timeout(const Duration(seconds: 10));
+        final downloads = <String>[];
+        for (final row in rows) {
+          final uuid = row['beans_uuid'] as String;
+          final bean = local.remove(uuid);
+          final version = row['version_vector'] as String?;
+          final deleted = row['is_deleted'] == true;
+          if (bean == null ||
+              beanRevisionWins(
+                version ?? '',
+                deleted,
+                bean.versionVector,
+                bean.isDeleted,
+              )) {
+            downloads.add(uuid);
+          } else if (beanRevisionWins(
+            bean.versionVector,
+            bean.isDeleted,
+            version ?? '',
+            deleted,
+          )) {
+            await _updateObservedBean(
+              _coffeeBeansModelToJson(bean)..['user_id'] = user.id,
+              version,
+              deleted,
+            ).timeout(const Duration(seconds: 3));
           }
-          // If the remote bean is deleted and doesn't exist locally, no action needed
-        } else {
-          final localVersionVector = localBean.versionVectorObject;
-
-          if (_isRemoteNewer(localVersionVector, remoteVersionVector)) {
-            // Remote is newer, update local
-            localUpdates.add(remoteBean.beansUuid);
-          } else if (_isLocalNewer(localVersionVector, remoteVersionVector)) {
-            // Local is newer, update remote
-            remoteUpdates.add(
-              _coffeeBeansModelToJson(localBean)..['user_id'] = user.id,
-            );
-          } else if (localBean.isDeleted != remoteBean.isDeleted) {
-            // Version vectors are equal but deletion status differs
-            // Prefer deletions over restorations
-            if (localBean.isDeleted) {
-              // Local bean is deleted; update remote
-              remoteUpdates.add(
-                _coffeeBeansModelToJson(localBean)..['user_id'] = user.id,
-              );
-            } else {
-              // Remote bean is deleted; update local
-              localUpdates.add(remoteBean.beansUuid);
-            }
-          }
-          // If versions are equal and deletion status is the same, do nothing
         }
-      }
-
-      // Check for new local beans not present in remote
-      final newLocalBeans = localBeans.where(
-        (bean) => !remoteBeansInfo.any(
-          (remote) => remote.beansUuid == bean.beansUuid,
-        ),
-      );
-      remoteUpdates.addAll(
-        newLocalBeans.map(
-          (bean) => _coffeeBeansModelToJson(bean)..['user_id'] = user.id,
-        ),
-      );
-
-      // Perform local updates
-      if (localUpdates.isNotEmpty) {
-        final updatedRemoteBeans = await _fetchFullRemoteBeans(localUpdates);
-        await db.coffeeBeansDao.insertOrUpdateMultipleCoffeeBeans(
-          updatedRemoteBeans,
-        );
-      }
-
-      // Perform remote updates with a timeout
-      if (remoteUpdates.isNotEmpty) {
-        try {
-          await _client
+        for (var i = 0; i < downloads.length; i += 50) {
+          final fullRows = await _client
               .from('user_coffee_beans')
-              .upsert(remoteUpdates)
-              .timeout(const Duration(seconds: 3));
-        } catch (e) {
-          if (e is TimeoutException) {
-            AppLogger.warning('Supabase operation timed out', errorObject: e);
-          } else {
-            AppLogger.error(
-              'Error updating coffee beans in Supabase',
-              errorObject: e,
-            );
-          }
+              .select()
+              .eq('user_id', user.id)
+              .inFilter('beans_uuid', downloads.skip(i).take(50).toList())
+              .timeout(const Duration(seconds: 10));
+          await db.coffeeBeansDao.insertOrUpdateMultipleCoffeeBeans(
+            fullRows.map(_jsonToCoffeeBeansModel).toList(),
+          );
         }
+        if (rows.length < pageSize) break;
       }
 
-      AppLogger.info(
-        'Sync completed. Local updates: ${localUpdates.length}, Remote updates: ${remoteUpdates.length}',
-      );
-    } catch (e) {
-      AppLogger.error('Error syncing coffee beans', errorObject: e);
+      // Only insert genuinely missing UUIDs. A concurrently-created remote row
+      // will be compared on the next sync instead of being overwritten here.
+      final missing = local.values.toList();
+      for (var i = 0; i < missing.length; i += 50) {
+        final batch = missing
+            .skip(i)
+            .take(50)
+            .map((bean) => _coffeeBeansModelToJson(bean)..['user_id'] = user.id)
+            .toList();
+        await _client
+            .from('user_coffee_beans')
+            .upsert(
+              batch,
+              onConflict: 'user_id,beans_uuid',
+              ignoreDuplicates: true,
+            )
+            .timeout(const Duration(seconds: 3));
+      }
+    } catch (error) {
+      AppLogger.error('Error syncing coffee beans', errorObject: error);
     }
-
     notifyListeners();
-  }
-
-  bool _isRemoteNewer(VersionVector local, VersionVector remote) {
-    return remote.isNewerThan(local);
-  }
-
-  bool _isLocalNewer(VersionVector local, VersionVector remote) {
-    return local.isNewerThan(remote);
-  }
-
-  Future<List<CoffeeBeansModel>> _fetchFullRemoteBeans(
-    List<String> beansUuids,
-  ) async {
-    final response = await _client
-        .from('user_coffee_beans')
-        .select()
-        .inFilter('beans_uuid', beansUuids);
-    return (response as List<dynamic>)
-        .map((json) => _jsonToCoffeeBeansModel(json))
-        .toList();
   }
 
   // Helper method to convert CoffeeBeansModel to JSON
@@ -991,9 +960,9 @@ class CoffeeBeansProvider with ChangeNotifier {
   CoffeeBeansModel _jsonToCoffeeBeansModel(Map<String, dynamic> json) {
     return CoffeeBeansModel(
       beansUuid: json['beans_uuid'],
-      roaster: json['roaster'],
-      name: json['name'],
-      origin: json['origin'],
+      roaster: json['roaster'] ?? '',
+      name: json['name'] ?? '',
+      origin: json['origin'] ?? '',
       variety: json['variety'],
       tastingNotes: json['tasting_notes'],
       processingMethod: json['processing_method'],
@@ -1016,8 +985,9 @@ class CoffeeBeansProvider with ChangeNotifier {
       notes: json['notes'],
       farmer: json['farmer'],
       farm: json['farm'],
-      isFavorite: json['is_favorite'],
-      versionVector: json['version_vector'],
+      isFavorite: json['is_favorite'] ?? false,
+      versionVector:
+          json['version_vector'] ?? VersionVector.legacy().toString(),
       isDeleted: json['is_deleted'] ?? false,
       deletedAt: json['deleted_at'] != null
           ? DateTime.parse(json['deleted_at'] as String)

@@ -14,6 +14,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image/image.dart' as img; // Use prefix to avoid conflicts
 import '../app_router.gr.dart';
+import '../database/account_data_store.dart';
+import '../database/device_library_removal.dart';
+import '../widgets/account/library_status_banner.dart';
+import '../widgets/account/sign_out_options.dart';
 import '../providers/recommendation_provider.dart';
 import '../services/account_identity_service.dart';
 import '../services/analytics_service.dart';
@@ -88,10 +92,22 @@ class _AccountScreenState extends State<AccountScreen> {
   final String _defaultAvatarUrl =
       'https://mprokbemdullwezwwscn.supabase.co/storage/v1/object/public/user-profile-pictures//avatar_default.webp';
 
+  String? _profileOwner;
+
   @override
-  void initState() {
-    super.initState();
-    _loadUserProfile();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final user = context.watch<AccountDataStore?>()?.auth.currentUser;
+    if (user == null || user.isAnonymous || user.id != widget.userId) {
+      _profileOwner = null;
+      _displayName = null;
+      _profilePictureUrl = null;
+      _isLoading = false;
+      _profileLoadError = _ProfileLoadError.userNotFound;
+    } else if (_profileOwner != user.id) {
+      _profileOwner = user.id;
+      _loadUserProfile();
+    }
   }
 
   Future<void> _loadUserProfile() async {
@@ -147,19 +163,17 @@ class _AccountScreenState extends State<AccountScreen> {
         _profilePictureUrl = prefs.getString('user_profile_picture_url_$userId');
       }
     } catch (e) {
+      if (_profileOwner != userId) return;
       AppLogger.error("Error loading profile", errorObject: e);
       // Load from SharedPreferences on error (only for current user)
       _displayName = readTrustedDisplayName(prefs, userId);
       _profilePictureUrl = prefs.getString('user_profile_picture_url_$userId');
       _profileLoadError = _ProfileLoadError.cachedData;
     } finally {
-      // Use default if still null
-      // Format default display name as User-<first 5 chars of ID>
-      _displayName ??= 'User-${userId.substring(0, 5)}';
-      _profilePictureUrl ??= _defaultAvatarUrl; // Default avatar
-
-      if (mounted) {
+      if (mounted && _profileOwner == userId) {
         setState(() {
+          _displayName ??= 'User-${userId.substring(0, 5)}';
+          _profilePictureUrl ??= _defaultAvatarUrl;
           _isLoading = false;
         });
       }
@@ -607,44 +621,35 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _showSignOutConfirmation() async {
     final l10n = AppLocalizations.of(context)!;
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.signOutConfirmationTitle),
-        content: Text(l10n.signOutConfirmationMessage),
-        actions: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Expanded(
-                child: AppTextButton(
-                  label: l10n.cancel,
-                  onPressed: () => Navigator.pop(context, false),
-                  isFullWidth: true,
-                  height: AppButton.heightSmall,
-                  padding: AppButton.paddingSmall,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: AppElevatedButton(
-                  label: l10n.signOut,
-                  onPressed: () => Navigator.pop(context, true),
-                  icon: Icons.logout,
-                  height: AppButton.heightSmall,
-                  padding: AppButton.paddingSmall,
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Theme.of(context).colorScheme.onError,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await _signOut();
+    if (_isLoading) return;
+    final store = context.read<AccountDataStore>();
+    final owner = store.localOwnerId;
+    if (owner == null || owner != widget.userId) return;
+    try {
+      final choice = await showDeviceSignOutOptions(
+        context,
+        countUnconfirmed: () async {
+          try {
+            return await store.unconfirmedLibraryRecords(owner);
+          } finally {
+            if (mounted) setState(() => _isLoading = false);
+          }
+        },
+        countRecords: store.currentUserId == owner
+            ? () async {
+                if (mounted) setState(() => _isLoading = true);
+                return store.libraryRemovalSummary(owner);
+              }
+            : null,
+      );
+      if (!mounted || choice == null || store.localOwnerId != owner) return;
+      await _signOut(store, owner, choice);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.errorSigningOut(error.toString()))),
+      );
     }
   }
 
@@ -714,52 +719,65 @@ class _AccountScreenState extends State<AccountScreen> {
   // --- End Delete Profile Picture ---
 
   // --- Sign Out ---
-  Future<void> _signOut() async {
+  Future<void> _signOut(
+    AccountDataStore store,
+    String owner,
+    DeviceSignOut choice,
+  ) async {
     if (!mounted) return;
-    final l10n = AppLocalizations.of(context)!;
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final router = context.router; // Capture router before async gap
-
-    setState(() => _isLoading = true); // Show loading indicator
-
+    final router = context.router;
+    setState(() => _isLoading = true);
     try {
-      // Release this device's push token while still signed in (RLS only lets
-      // the owner delete it), so the next account on this device can claim it
-      // and this account stops receiving the device's notifications.
-      await NotificationService.instance.fcm.signOutAfterDetaching(
-        () => Supabase.instance.client.auth.signOut(),
-      );
-
-      AnalyticsService.maybeInstance?.track('signed_out');
-
-      // Clear cached user-specific avatar info so it does not persist after sign-out
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove('user_profile_picture_url');
-        await prefs.remove('user_profile_picture_user_id');
-      } catch (e) {
-        // Ignore SharedPreferences errors, sign-out should still proceed
-        AppLogger.error(
-          'Error clearing profile cache on sign out',
-          errorObject: e,
-        );
+      await store.beginExplicitSignOut();
+      if (choice == DeviceSignOut.remove) {
+        await store.prepareLibraryRemoval(owner);
       }
-
-      // Sign back in anonymously
-      await Supabase.instance.client.auth.signInAnonymously();
-
-      // Navigate to hub_home_screen after sign out
-      if (mounted) router.navigate(const HubHomeRoute());
-    } catch (e) {
-      AppLogger.error('Error signing out', errorObject: e);
-      if (mounted) {
-        scaffoldMessenger.showSnackBar(
-          SnackBar(
-            content: Text(l10n.errorSigningOut(e.toString())),
-          ), // Use localization
+      if (store.currentUserId == owner) {
+        // Detach the push token while this account is still authenticated.
+        await NotificationService.instance.fcm.signOutAfterDetaching(() async {
+          if (store.currentUserId != owner) return;
+          try {
+            await store.auth.signOut();
+          } catch (_) {
+            // The SDK can clear the local session before remote revocation
+            // fails. Finish the confirmed local operation in that case.
+            if (store.currentUserId == owner) rethrow;
+          }
+        });
+      } else {
+        // An interrupted account already has no remote session. Switch the
+        // library immediately, including when guest creation is offline.
+        await store.observeAuthState();
+      }
+    } catch (_) {
+      if (store.currentUserId == owner) {
+        if (choice == DeviceSignOut.remove) {
+          await store.cancelLibraryRemoval(owner);
+        }
+        await store.cancelExplicitSignOut();
+      }
+      rethrow;
+    }
+    if (choice == DeviceSignOut.remove) {
+      await store.removeLibraryFromDevice(owner);
+    }
+    final prefs = store.prefs;
+    if (prefs.getString('user_profile_picture_user_id') == owner) {
+      await prefs.remove('user_profile_picture_url');
+      await prefs.remove('user_profile_picture_user_id');
+    }
+    AnalyticsService.maybeInstance?.track('signed_out');
+    if (store.currentUserId == null) {
+      try {
+        await store.startAnonymousSession();
+      } catch (error) {
+        AppLogger.warning(
+          'Continuing in the offline guest library',
+          errorObject: error,
         );
       }
     }
+    if (mounted) router.navigate(const HubHomeRoute());
   }
   // --- End Sign Out ---
 
@@ -787,12 +805,18 @@ class _AccountScreenState extends State<AccountScreen> {
     final l10n = AppLocalizations.of(context)!;
     final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
 
+    final store = context.read<AccountDataStore>();
+    if (userId != widget.userId || userId.isEmpty) return;
+    bool deleted = false;
+
     // Set when this attempt already reported its outcome, so exactly one
     // event is emitted per attempt (the non-200 branch below throws into the
     // shared catch).
     var reported = false;
 
     try {
+      await store.beginExplicitSignOut();
+      if (store.currentUserId != userId) return;
       // Delete server-side data while the user's JWT is still available.
       final response = await Supabase.instance.client.functions.invoke(
         'clean-before-deletion',
@@ -808,13 +832,14 @@ class _AccountScreenState extends State<AccountScreen> {
         throw Exception('Failed to clean user data: ${response.data}');
       }
 
+      deleted = true;
       AnalyticsService.maybeInstance?.track('account_deleted');
       reported = true;
 
       // The user no longer exists after successful deletion, so a remote
       // sign-out failure must not prevent creation of a new anonymous session.
       try {
-        await Supabase.instance.client.auth.signOut();
+        if (store.currentUserId == userId) await store.auth.signOut();
       } catch (e) {
         AppLogger.error(
           'Error signing out after account deletion',
@@ -822,8 +847,7 @@ class _AccountScreenState extends State<AccountScreen> {
         );
       }
 
-      // Sign in anonymously
-      await Supabase.instance.client.auth.signInAnonymously();
+      if (store.currentUserId == null) await store.startAnonymousSession();
 
       if (!mounted) return;
       // Note: We don't update state here since this screen will be popped
@@ -836,6 +860,9 @@ class _AccountScreenState extends State<AccountScreen> {
       // Navigate back to root after successful deletion
       context.router.popUntilRoot();
     } catch (e) {
+      if (!deleted && store.currentUserId == userId) {
+        await store.cancelExplicitSignOut();
+      }
       if (!reported) {
         AnalyticsService.maybeInstance?.track(
           'account_deletion_failed',
@@ -860,13 +887,41 @@ class _AccountScreenState extends State<AccountScreen> {
       null => null,
     };
 
+    final store = context.watch<AccountDataStore?>();
+    if (store?.needsSignIn == true || store?.needsAccountSelection == true) {
+      return Scaffold(
+        appBar: AppBar(
+          title: AppBarTitle(text: l10n.account, icon: Icons.person_outline),
+        ),
+        body: ListView(
+          children: [
+            const LibraryStatusBanner(),
+            if (store!.needsSignIn)
+              SettingsSection(
+                children: [
+                  SettingsActionRow(
+                    identifier: 'accountSignOutRow',
+                    title: l10n.signOut,
+                    onTap: _showSignOutConfirmation,
+                  ),
+                ],
+              ),
+          ],
+        ),
+      );
+    }
     // Use loading state
     if (_isLoading) {
       return Scaffold(
         appBar: AppBar(
           title: AppBarTitle(text: l10n.account, icon: Icons.person_outline),
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Column(
+          children: [
+            LibraryStatusBanner(),
+            Expanded(child: Center(child: CircularProgressIndicator())),
+          ],
+        ),
       );
     }
 
@@ -877,7 +932,12 @@ class _AccountScreenState extends State<AccountScreen> {
         appBar: AppBar(
           title: AppBarTitle(text: l10n.account, icon: Icons.person_outline),
         ),
-        body: Center(child: Text(errorMessage)),
+        body: ListView(
+          children: [
+            const LibraryStatusBanner(),
+            Center(child: Text(errorMessage)),
+          ],
+        ),
       );
     }
 
@@ -983,6 +1043,7 @@ class AccountScreenBody extends StatelessWidget {
         bottom: bottomInset + AppSpacing.base,
       ),
       children: [
+        const LibraryStatusBanner(),
         // Profile header, centred.
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(

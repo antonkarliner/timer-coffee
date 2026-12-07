@@ -37,6 +37,8 @@ void main() {
   // same value.
   final messages = <String, String Function(AppLocalizations, int)>{
     'showAllNBrews': (l, n) => l.showAllNBrews(n),
+    'libraryRemoveWarning': (l, n) => l.libraryRemoveWarning(n),
+    'libraryCloudUnconfirmed': (l, n) => l.libraryCloudUnconfirmed(n),
     'pulseBrewsCount': (l, n) => l.pulseBrewsCount(n),
     'relativeTimeMinutesAgo': (l, n) => l.relativeTimeMinutesAgo(n),
     'relativeTimeHoursAgo': (l, n) => l.relativeTimeHoursAgo(n),

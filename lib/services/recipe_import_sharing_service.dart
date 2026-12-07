@@ -56,19 +56,16 @@ class RecipeImportSharingService {
     }
 
     final client = Supabase.instance.client;
-    final userId = client.auth.currentUser?.id;
+    final owner = localRecipeOwner(database, client.auth.currentUser?.id);
     try {
       final localRecipe = await recipeProvider.getRecipeById(validatedId);
-      if (client.auth.currentUser?.id != userId) {
+      if (localRecipeOwner(database, client.auth.currentUser?.id) != owner ||
+          database?.accountScope?.isLocalLibraryActive == false) {
         return RecipeImportResult(errorMessage: l10n.recipeLoadErrorGeneric);
       }
       if (localRecipe != null &&
           (!validatedId.startsWith('usr-') ||
-              ownsUserRecipe(
-                validatedId,
-                localRecipe.vendorId,
-                localRecipeOwner(database, userId),
-              ))) {
+              ownsUserRecipe(validatedId, localRecipe.vendorId, owner))) {
         return RecipeImportResult(newRecipeId: validatedId);
       }
       if (!validatedId.startsWith('usr-')) {

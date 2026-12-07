@@ -1,5 +1,9 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../database/account_data_store.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app_router.gr.dart';
@@ -8,6 +12,7 @@ import '../../services/authentication_service.dart';
 import '../../services/settings_analytics.dart';
 import '../../theme/design_tokens.dart';
 import '../../utils/app_logger.dart';
+import '../../visual/color_schemes.dart';
 import 'account_identity.dart';
 
 /// The account row shared by the Hub and the Settings root: signed in, it
@@ -53,6 +58,56 @@ class _AccountEntryTileState extends State<AccountEntryTile> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final store = context.watch<AccountDataStore?>();
+    if (store?.needsSignIn == true && store?.localOwnerId != null) {
+      if (widget.source == AccountEntrySource.hub) {
+        // The subtitle describes the badge for screen readers. The entire
+        // row remains a single sign-in target even after dismissing Home.
+        return Semantics(
+          identifier: 'signIn',
+          button: true,
+          child: ListTile(
+            leading: const Icon(Icons.login),
+            title: Wrap(
+              spacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l10n.signIn, style: AppTextStyles.itemTitle),
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: AppIconSize.small,
+                    color: AppSemanticColors.libraryStatus(
+                      theme.brightness,
+                    ).foreground,
+                  ),
+                ),
+              ],
+            ),
+            subtitle: Text(l10n.librarySignInAgain),
+            onTap: () {
+              SettingsAnalytics.accountEntryTapped(
+                source: widget.source,
+                signedIn: false,
+              );
+              AuthenticationService.promptSignIn(
+                context,
+                source: 'hub',
+                title: l10n.librarySignInAgain,
+                bodyText: l10n.librarySavedLocally,
+              );
+            },
+          ),
+        );
+      }
+      return ListTile(
+        leading: const Icon(Icons.cloud_off_outlined),
+        title: Text(l10n.account),
+        subtitle: Text(l10n.librarySignInAgain),
+        onTap: () =>
+            context.router.push(AccountRoute(userId: store!.localOwnerId!)),
+      );
+    }
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
       // The stream replays the session only after the first frame, so
