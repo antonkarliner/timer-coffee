@@ -105,6 +105,9 @@ project_docs.txt
 !/android/app/google-services.json
 # The icon renderer (plan 071), caught by the blanket `*.py` near the top.
 !/tool/icons/*.py
+!/tool/support/library_recovery_triage.py
+# Supabase CLI cache (linked project ref, CLI version); the schema lives in timer-coffee-db.
+supabase/.temp/
 android/app/.cxx
 untranslated.txt
 memory-bank/activeContext.md
@@ -141,6 +144,8 @@ grafana/sync.sh
 .stignore
 .stfolder/syncthing-folder-9033ce.txt
 AGENTS.md
+# ZCode project config (subagents in `.zcode/agents/`), local like `.claude`
+.zcode
 PROJECT_OVERVIEW.md
 memory-bank/
 # `plans` is a symlink to the private timer-coffee-plans repo. No trailing
