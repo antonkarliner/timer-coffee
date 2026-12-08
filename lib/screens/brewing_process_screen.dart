@@ -165,7 +165,8 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
   String? _brewSessionId;
   String? _liveActivityId;
   String? _lastActivityPushToken;
-  bool _hasEndedLiveActivity = false;
+  String? _liveActivityEndReason;
+  bool get _hasEndedLiveActivity => _liveActivityEndReason != null;
   bool _navigatedToFinish = false;
   bool _backendLiveActivitySessionStarted = false;
   bool _isStartingLiveActivityBackendSession = false;
@@ -941,7 +942,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
 
   void _endLiveActivity({String reason = 'completed'}) {
     if (_hasEndedLiveActivity) return;
-    _hasEndedLiveActivity = true;
+    _liveActivityEndReason = reason;
     unawaited(IosBackgroundTaskService.instance.stopBrewingTask());
     _stopLiveActivityBackendSessionRetryLoop();
     _liveActivityTokenSubscription?.cancel();
@@ -1026,22 +1027,23 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     }
     _liveActivityId = resolvedActivityId;
 
-    var resolvedPushToken = activityPushToken;
-    if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
-      resolvedPushToken = await LiveActivityService.instance.getPushToken(
-        resolvedActivityId,
-      );
-    }
-    if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
-      _ensureLiveActivityBackendSessionRetryLoop();
-      return;
-    }
-
-    _lastActivityPushToken = resolvedPushToken;
-    final args = _liveActivityArgs();
     _isStartingLiveActivityBackendSession = true;
-
     try {
+      var resolvedPushToken = activityPushToken;
+      if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
+        resolvedPushToken = await LiveActivityService.instance.getPushToken(
+          resolvedActivityId,
+        );
+      }
+      if (_hasEndedLiveActivity || !mounted || _isPaused) return;
+      if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
+        _ensureLiveActivityBackendSessionRetryLoop();
+        return;
+      }
+
+      _lastActivityPushToken = resolvedPushToken;
+      final args = _liveActivityArgs();
+
       final startResult = await _liveActivitySyncService.startSession(
         brewSessionId: brewSessionId,
         recipeId: widget.recipe.id,
@@ -1053,6 +1055,16 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         stepDescriptions: (args['stepDescriptions'] as List).cast<String>(),
         brewStartDateMs: args['brewStartDate'] as int,
       );
+      final endReason = _liveActivityEndReason;
+      if (endReason != null) {
+        if (startResult.started) {
+          await _liveActivitySyncService.endSession(
+            brewSessionId: brewSessionId,
+            reason: endReason,
+          );
+        }
+        return;
+      }
       _backendLiveActivitySessionStarted = startResult.started;
       AppLogger.info(
         'Live activity backend start [$trigger] '

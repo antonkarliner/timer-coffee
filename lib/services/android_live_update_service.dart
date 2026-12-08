@@ -16,6 +16,9 @@ class AndroidLiveUpdateService {
 
   static const _channel = MethodChannel('com.coffee.timer/live_updates');
 
+  // Android uses one notification ID. Preserve start/end order even when a
+  // native reply arrives after the next brew has requested that ID.
+  Future<void> _pending = Future<void>.value();
   bool _isActive = false;
   bool? _supportedCache;
 
@@ -50,28 +53,30 @@ class AndroidLiveUpdateService {
     required bool isPaused,
   }) async {
     if (kIsWeb || !Platform.isAndroid) return;
-    if (!await isSupported) return;
+    await (_pending = _pending.then((_) async {
+      if (!await isSupported) return;
 
-    final data = _buildData(
-      recipeName: recipeName,
-      stepDescription: stepDescription,
-      channelName: channelName,
-      channelDescription: channelDescription,
-      contentText: contentText,
-      currentStep: currentStep,
-      totalSteps: totalSteps,
-      stepElapsedSeconds: stepElapsedSeconds,
-      stepTotalSeconds: stepTotalSeconds,
-      isPaused: isPaused,
-    );
+      final data = _buildData(
+        recipeName: recipeName,
+        stepDescription: stepDescription,
+        channelName: channelName,
+        channelDescription: channelDescription,
+        contentText: contentText,
+        currentStep: currentStep,
+        totalSteps: totalSteps,
+        stepElapsedSeconds: stepElapsedSeconds,
+        stepTotalSeconds: stepTotalSeconds,
+        isPaused: isPaused,
+      );
 
-    try {
-      await _channel.invokeMethod('startBrewing', data);
-      _isActive = true;
-      AppLogger.debug('Android Live Update started');
-    } catch (e) {
-      AppLogger.error('Failed to start Android Live Update', errorObject: e);
-    }
+      try {
+        await _channel.invokeMethod('startBrewing', data);
+        _isActive = true;
+        AppLogger.debug('Android Live Update started');
+      } catch (e) {
+        AppLogger.error('Failed to start Android Live Update', errorObject: e);
+      }
+    }));
   }
 
   /// Update the Live Update notification with current brewing state.
@@ -110,7 +115,7 @@ class AndroidLiveUpdateService {
   }
 
   /// End the Live Update notification.
-  Future<void> endBrewingActivity() async {
+  Future<void> endBrewingActivity() => _pending = _pending.then((_) async {
     if (!_isActive) return;
 
     _isActive = false;
@@ -120,7 +125,7 @@ class AndroidLiveUpdateService {
     } catch (e) {
       AppLogger.error('Failed to end Android Live Update', errorObject: e);
     }
-  }
+  });
 
   Map<String, dynamic> _buildData({
     required String recipeName,
