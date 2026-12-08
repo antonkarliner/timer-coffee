@@ -532,19 +532,15 @@ class _NewBeansScreenState extends State<NewBeansScreen> {
             ? _grindSizeController.text.trim()
             : null,
         packageWeightGrams: packageWeightGrams,
-        isFavorite: false,
-        versionVector: isEditMode
-            ? (await coffeeBeansProvider.fetchCoffeeBeansByUuid(
-                    widget.uuid!,
-                  ))?.versionVector ??
-                  VersionVector.initial(coffeeBeansProvider.deviceId).toString()
-            : VersionVector.initial(coffeeBeansProvider.deviceId).toString(),
+        versionVector: VersionVector.initial(
+          coffeeBeansProvider.deviceId,
+        ).toString(),
         photoUrl: resolvedPhotoUrl,
       );
 
       String resultUuid;
       if (isEditMode) {
-        await coffeeBeansProvider.updateCoffeeBeans(bean);
+        await coffeeBeansProvider.updateEditedCoffeeBeans(bean);
         resultUuid = widget.uuid!; // Use the existing UUID for edit mode
 
         // Update initial values after successful save in edit mode
