@@ -319,6 +319,18 @@ class CoffeeBeansDao extends DatabaseAccessor<AppDatabase>
     }
   }
 
+  Future<void> writeEditorFields(CoffeeBeansModel bean) async {
+    final fields = _coffeeBeansToCompanion(bean).copyWith(
+      isFavorite: const Value.absent(),
+      reviewNudgeScheduledAt: const Value.absent(),
+      isDeleted: const Value.absent(),
+      deletedAt: const Value.absent(),
+    );
+    await (update(
+      coffeeBeans,
+    )..where((row) => row.beansUuid.equals(bean.beansUuid))).write(fields);
+  }
+
   Future<void> softDeleteCoffeeBeans(String uuid) async {
     final query = update(coffeeBeans)
       ..where((tbl) => tbl.beansUuid.equals(uuid));

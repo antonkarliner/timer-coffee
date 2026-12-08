@@ -14,17 +14,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../helpers/test_database.dart';
+import 'package:coffee_timer/providers/database_provider.dart';
 import 'brew_flow_async_context_test.mocks.dart';
 
-/// Regression coverage for audit finding S06-01.
-///
-/// `_saveCoffeeBeans` in [NewBeansScreen] used to hardcode `isFavorite:
-/// false` and drop `reviewNudgeScheduledAt`, so every edit of a favorited
-/// bean silently un-favorited it and cleared its scheduled review nudge.
-/// The fix carries both fields from the bean loaded by `_loadBeanDetails`
-/// into the saved model; new beans still start unfavorited. These tests pin
-/// down the saved model itself (not the DB write), through the real save
-/// button flow.
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({'hasShownPopup': true});
@@ -100,63 +93,41 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('editing a favorited bean keeps isFavorite and '
-      'reviewNudgeScheduledAt in the saved model', (tester) async {
-    final nudgeAt = DateTime(2026, 3, 1, 9, 30);
-    final stored = CoffeeBeansModel(
-      beansUuid: 'bean-1',
-      roaster: 'Fav Roaster',
-      name: 'Fav Beans',
-      origin: 'Ethiopia',
-      isFavorite: true,
-      reviewNudgeScheduledAt: nudgeAt,
-      versionVector: '{}',
-    );
-    final savedModels = <CoffeeBeansModel>[];
-    final coffeeBeansProvider = MockCoffeeBeansProvider();
-    when(
-      coffeeBeansProvider.fetchCoffeeBeansByUuid('bean-1'),
-    ).thenAnswer((_) async => stored);
-    when(
-      coffeeBeansProvider.fetchAllDistinctGrindSizes(),
-    ).thenAnswer((_) async => <String>[]);
-    when(coffeeBeansProvider.updateCoffeeBeans(any)).thenAnswer((inv) async {
-      savedModels.add(inv.positionalArguments[0] as CoffeeBeansModel);
-    });
-    final userStatProvider = MockUserStatProvider();
-    when(
-      userStatProvider.fetchAllDistinctGrindSizes(),
-    ).thenAnswer((_) async => <String>[]);
-
-    await pumpScreen(
-      tester,
-      screen: const NewBeansScreen(uuid: 'bean-1'),
-      coffeeBeansProvider: coffeeBeansProvider,
-      userStatProvider: userStatProvider,
-    );
-
-    // The loaded bean must actually be in the form before saving — this is
-    // what populates the state that the fix carries into the save.
-    expect(find.widgetWithText(TextFormField, 'Fav Roaster'), findsOneWidget);
-
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(NewBeansScreen)),
-    )!;
-    await tester.tap(find.text(l10n.save).last);
-    await tester.pumpAndSettle();
-
-    expect(savedModels, hasLength(1));
-    expect(savedModels.single.beansUuid, 'bean-1');
-    expect(savedModels.single.isFavorite, isTrue);
-    expect(savedModels.single.reviewNudgeScheduledAt, isNotNull);
-    expect(
-      savedModels.single.reviewNudgeScheduledAt!.isAtSameMomentAs(nudgeAt),
-      isTrue,
-    );
-    // The save path succeeded end to end (update + pop) — a failure here
-    // would show the save-failed snackbar instead.
-    expect(find.text(l10n.coffeeBeansSaveFailed), findsNothing);
-  });
+  test(
+    'stale form data preserves the latest favorite, nudge and version',
+    () async {
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      final provider = CoffeeBeansProvider(db, DatabaseProvider(db));
+      final date = DateTime(2026, 3, 1);
+      final bean = CoffeeBeansModel(
+        beansUuid: 'one',
+        name: 'Before',
+        origin: 'Origin',
+        roaster: 'Roaster',
+        isFavorite: true,
+        reviewNudgeScheduledAt: date,
+        versionVector: '{"deviceId":"previous","version":4}',
+      );
+      await db.coffeeBeansDao.insertCoffeeBeans(bean);
+      await provider.updateEditedCoffeeBeans(
+        CoffeeBeansModel(
+          beansUuid: bean.beansUuid,
+          name: 'After',
+          roaster: bean.roaster,
+          origin: bean.origin,
+          versionVector: '{}',
+        ),
+      );
+      final saved = (await db.coffeeBeansDao.fetchCoffeeBeansByUuid(
+        bean.beansUuid,
+      ))!;
+      expect(saved.name, 'After');
+      expect(saved.isFavorite, isTrue);
+      expect(saved.reviewNudgeScheduledAt, date);
+      expect(saved.versionVectorObject.version, 5);
+    },
+  );
 
   testWidgets('saving a new bean still starts unfavorited', (tester) async {
     // The new-bean branch tracks the save and completes the onboarding

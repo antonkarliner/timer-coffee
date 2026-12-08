@@ -417,6 +417,32 @@ class CoffeeBeansProvider with ChangeNotifier {
       throw e;
     }
 
+    await _syncUpdatedCoffeeBeans(currentBeans, updatedBeans);
+  }
+
+  /// The editor owns the form fields. Read the stored result before releasing
+  /// the transaction so the cloud update uses the same favorite and version.
+  Future<void> updateEditedCoffeeBeans(CoffeeBeansModel edits) async {
+    final (previous, saved) = await db.transaction(() async {
+      final dao = db.coffeeBeansDao;
+      final previous = await dao.fetchCoffeeBeansByUuid(edits.beansUuid);
+      if (previous == null) throw StateError('Coffee beans not found');
+      final version = VersionVector(
+        deviceId,
+        previous.versionVectorObject.version + 1,
+      );
+      await dao.writeEditorFields(
+        edits.copyWith(versionVector: version.toString()),
+      );
+      return (previous, (await dao.fetchCoffeeBeansByUuid(edits.beansUuid))!);
+    });
+    await _syncUpdatedCoffeeBeans(previous, saved);
+  }
+
+  Future<void> _syncUpdatedCoffeeBeans(
+    CoffeeBeansModel currentBeans,
+    CoffeeBeansModel updatedBeans,
+  ) async {
     final user = _currentUser;
     if (user != null && !user.isAnonymous) {
       try {
