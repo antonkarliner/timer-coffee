@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../config/network_timeouts.dart';
 import '../utils/app_logger.dart';
 import '../services/auth/project_session_storage.dart';
 import 'device_library_removal.dart';
@@ -40,6 +43,8 @@ class AccountDataStore extends ChangeNotifier {
   static const _dismissedKey = 'accountDismissedSyncBanner';
   Future<void>? _anonymousStartup;
   bool _observedDeparture = false;
+  final _handoffs = <Completer<void>, String?>{};
+  final _libraryNotices = <String, List<String>>{};
 
   static AppDatabase _openDatabase(AccountDatabaseScope scope) =>
       AppDatabase.withDefault(accountScope: scope);
@@ -142,6 +147,7 @@ class AccountDataStore extends ChangeNotifier {
     )) {
       throw StateError('Could not persist sign-out intent');
     }
+    _libraryNotices.remove(owner);
     _observedDeparture = false;
     if ((await Future.wait([
       prefs.remove(ProjectSessionStorage.ownerKey),
@@ -169,6 +175,8 @@ class AccountDataStore extends ChangeNotifier {
         // Auth emits the new session before the startup call returns. Wait for
         // that call to bind the offline partition before mounting the guest.
         await _anonymousStartup;
+      } else {
+        await _awaitSignInHandoff(user.id);
       }
       await completeOfflineSignIn(user.id);
       for (final key in prefs.getKeys().where(
@@ -251,12 +259,56 @@ class AccountDataStore extends ChangeNotifier {
   }
 
   Future<void> cancelOfflineSignIn(String? partition) async {
-    if (partition != null &&
+    if (_handoffs.isEmpty &&
+        partition != null &&
         localOwnerId == null &&
         prefs.getString(_offlineSignInKey) == partition) {
       await prefs.remove(_offlineSignInKey);
     }
   }
+
+  /// Opens the interval in which a sign-in moves the guest library into the
+  /// account. Auth emits the account before the sign-in call returns, so
+  /// [openCurrent] lets the account's mount wait for the interval to end
+  /// rather than read the library mid-copy.
+  void Function() beginSignInHandoff() {
+    final handoff = Completer<void>();
+    _handoffs[handoff] = currentUserId;
+    return () {
+      if (handoff.isCompleted) return;
+      _handoffs.remove(handoff);
+      handoff.complete();
+    };
+  }
+
+  Future<void> _awaitSignInHandoff(String userId) async {
+    final pending = [
+      for (final entry in _handoffs.entries)
+        if (entry.value != userId) entry.key.future,
+    ];
+    if (pending.isEmpty) return;
+    try {
+      await Future.wait(pending).timeout(NetworkTimeouts.smallSync);
+    } on TimeoutException {
+      AppLogger.warning(
+        'A sign-in handoff did not settle in time; opening the account '
+        'library without waiting for it',
+      );
+    }
+  }
+
+  /// Keeps [message] for [ownerId]'s tree to show: a sign-in that swapped
+  /// accounts has no messenger of its own left. The tree shows it when it
+  /// mounts, or now if it is mounted.
+  void postLibraryNotice(String ownerId, String message) {
+    if (_departure == ownerId) return;
+    (_libraryNotices[ownerId] ??= []).add(message);
+    notifyListeners();
+  }
+
+  /// Returns and clears the messages kept for [ownerId].
+  List<String> drainLibraryNotices(String ownerId) =>
+      _libraryNotices.remove(ownerId) ?? const [];
 
   final _pendingCopies = <String, Future<void>>{};
 
@@ -409,6 +461,7 @@ class AccountDataStore extends ChangeNotifier {
       destinationUserId: destinationUserId,
       includePrivateRows: true,
     );
+    openAccount(destinationUserId).accountScope?.recordGuestCopy();
     if (!await prefs.setString(completedKey, destinationUserId)) {
       throw StateError('Could not persist the completed guest handoff');
     }

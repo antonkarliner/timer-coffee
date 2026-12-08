@@ -26,14 +26,38 @@ class RecipeProvider extends ChangeNotifier {
   Future<void>? _initFuture;
 
   RecipeProvider(this._locale, List<Locale> _, this.db, this.databaseProvider) {
+    db.accountScope?.guestCopyRevision.addListener(_afterGuestCopy);
     ensureDataReady();
+  }
+
+  bool _disposed = false;
+
+  Future<void> _afterGuestCopy() async {
+    try {
+      await ensureDataReady();
+      if (!_disposed && db.accountScope!.isLocalLibraryActive) {
+        await fetchAllRecipes();
+      }
+    } catch (error) {
+      AppLogger.warning(
+        'Could not reload copied guest recipes',
+        errorObject: error,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    db.accountScope?.guestCopyRevision.removeListener(_afterGuestCopy);
+    super.dispose();
   }
 
   Future<void> _initialize() async {
     await _loadFavoriteRecipeIds();
     await _loadBrewingMethodPreferences(); // Load brewing method preferences
     await fetchAllRecipes();
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   List<RecipeModel> get recipes => _recipes;
@@ -119,6 +143,7 @@ class RecipeProvider extends ChangeNotifier {
     );
     // Replace the list instead of clear+addAll: overlapping calls must not
     // append onto each other's results (last writer wins).
+    if (_disposed) return;
     _recipes = recipesList;
     notifyListeners();
   }

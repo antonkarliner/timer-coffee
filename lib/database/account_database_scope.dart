@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -36,6 +37,10 @@ class AccountDatabaseScope {
   final Session? Function() _currentSession;
   final bool Function()? _localPartitionIsActive;
   late final SupabaseClient client;
+
+  final _guestCopyRevision = ValueNotifier<int>(0);
+  ValueListenable<int> get guestCopyRevision => _guestCopyRevision;
+  void recordGuestCopy() => _guestCopyRevision.value++;
 
   String get databaseName {
     final encodedId = base64Url.encode(utf8.encode(partitionId));

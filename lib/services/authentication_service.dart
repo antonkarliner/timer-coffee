@@ -46,7 +46,7 @@ class PostSignInSteps {
 }
 
 class _SignInSession {
-  const _SignInSession({
+  _SignInSession({
     required this.oldUserId,
     required this.oldAccessToken,
     required this.source,
@@ -76,10 +76,36 @@ class _SignInSession {
   final OnboardingService? onboardingService;
   final AppDatabase? database;
 
-  Future<void> prepareOfflineSignIn() async => accountDataStore
-      ?.prepareOfflineSignIn(database?.accountScope?.partitionId);
-  Future<void> cancelOfflineSignIn() async => accountDataStore
-      ?.cancelOfflineSignIn(database?.accountScope?.partitionId);
+  bool _preparedOfflineSource = false;
+  Future<void> prepareOfflineSignIn() async {
+    await accountDataStore?.prepareOfflineSignIn(
+      database?.accountScope?.partitionId,
+    );
+    _preparedOfflineSource = true;
+  }
+
+  Future<void> beginNativeExchange() async {
+    beginSignInHandoff();
+    await prepareOfflineSignIn();
+  }
+
+  void Function()? _release;
+  void beginSignInHandoff() =>
+      _release ??= accountDataStore?.beginSignInHandoff();
+  void endSignInHandoff() {
+    _release?.call();
+    _release = null;
+  }
+
+  /// Each caller is a sign-in that did not complete, so the handoff ends with
+  /// the offline marker.
+  Future<void> cancelOfflineSignIn() async {
+    endSignInHandoff();
+    if (!_preparedOfflineSource) return;
+    await accountDataStore?.cancelOfflineSignIn(
+      database?.accountScope?.partitionId,
+    );
+  }
 }
 
 class _SignInContext {
@@ -166,7 +192,9 @@ class AuthenticationService {
     switch (chosenMethod) {
       case SignInMethod.apple:
         try {
-          await session.prepareOfflineSignIn();
+          if (kIsWeb || !(Platform.isIOS || Platform.isMacOS)) {
+            await session.prepareOfflineSignIn();
+          }
           if (kIsWeb) {
             await PendingWebSignIn(
               oldUserId: session.oldUserId,
@@ -178,7 +206,7 @@ class AuthenticationService {
               createdAtMs: DateTime.now().millisecondsSinceEpoch,
             ).save();
           }
-          await signInWithApple();
+          await signInWithApple(onSessionExchange: session.beginNativeExchange);
         } catch (error) {
           await session.cancelOfflineSignIn();
           if (kIsWeb) await PendingWebSignIn.clear();
@@ -200,7 +228,7 @@ class AuthenticationService {
         break;
       case SignInMethod.google:
         try {
-          await session.prepareOfflineSignIn();
+          if (kIsWeb) await session.prepareOfflineSignIn();
           if (kIsWeb) {
             await PendingWebSignIn(
               oldUserId: session.oldUserId,
@@ -212,7 +240,9 @@ class AuthenticationService {
               createdAtMs: DateTime.now().millisecondsSinceEpoch,
             ).save();
           }
-          final didSignIn = await signInWithGoogle();
+          final didSignIn = await signInWithGoogle(
+            onSessionExchange: session.beginNativeExchange,
+          );
           if (!didSignIn) {
             await session.cancelOfflineSignIn();
             _trackSignInFailed(
@@ -254,7 +284,6 @@ class AuthenticationService {
         return false;
     }
 
-    await Future<void>.delayed(const Duration(milliseconds: 500));
     final newUser = Supabase.instance.client.auth.currentUser;
     if (chosenMethod != SignInMethod.email &&
         !kIsWeb &&
@@ -262,6 +291,11 @@ class AuthenticationService {
         newUser.id != session.oldUserId) {
       await _completeSignIn(session, method, newUser.id);
       return true;
+    }
+    // A native sign-in that did not change the account is not followed by
+    // _completeSignIn, so nothing else ends its handoff.
+    if (chosenMethod != SignInMethod.email && !kIsWeb) {
+      session.endSignInHandoff();
     }
 
     return newUser != null;
@@ -371,9 +405,14 @@ class AuthenticationService {
     );
   }
 
-  static Future<void> signInWithApple() async {
+  /// [onSessionExchange] opens the handoff: the account's tree must not mount
+  /// before the sign-in has handed the guest library over.
+  static Future<void> signInWithApple({
+    Future<void> Function()? onSessionExchange,
+  }) async {
     if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) {
       final tokens = await const NativeAuthCredentials().apple();
+      await onSessionExchange?.call();
       await Supabase.instance.client.auth.signInWithIdToken(
         provider: OAuthProvider.apple,
         idToken: tokens.idToken,
@@ -388,7 +427,10 @@ class AuthenticationService {
     );
   }
 
-  static Future<bool> signInWithGoogle() async {
+  /// [onSessionExchange] opens the handoff; see [signInWithApple].
+  static Future<bool> signInWithGoogle({
+    Future<void> Function()? onSessionExchange,
+  }) async {
     if (kIsWeb) {
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
@@ -399,6 +441,7 @@ class AuthenticationService {
 
     final tokens = await const NativeAuthCredentials().google();
     if (tokens == null) return false;
+    await onSessionExchange?.call();
     await Supabase.instance.client.auth.signInWithIdToken(
       provider: OAuthProvider.google,
       idToken: tokens.idToken,
@@ -499,7 +542,7 @@ class AuthenticationService {
   ) async {
     final sanitizedEmail = InputValidator.sanitizeInput(email);
     try {
-      await session.prepareOfflineSignIn();
+      await session.beginNativeExchange();
       final response = await Supabase.instance.client.auth.verifyOTP(
         email: sanitizedEmail,
         token: token,
@@ -560,9 +603,21 @@ class AuthenticationService {
   ) async {
     final user = Supabase.instance.client.auth.currentUser;
     final store = session.accountDataStore;
-    if (user == null || user.id != newUserId || store == null) return;
-    await store.completeOfflineSignIn(newUserId);
-    if (store.currentUserId != newUserId) return;
+    if (user == null || user.id != newUserId || store == null) {
+      session.endSignInHandoff();
+      return;
+    }
+    try {
+      await store.completeOfflineSignIn(newUserId);
+    } catch (_) {
+      // Nothing follows this sign-in, so the account's tree must not wait.
+      session.endSignInHandoff();
+      rethrow;
+    }
+    if (store.currentUserId != newUserId) {
+      session.endSignInHandoff();
+      return;
+    }
     final database = store.openAccount(newUserId);
     final samePartition = identical(session.database, database);
     final databaseProvider = samePartition && session.databaseProvider != null
@@ -597,6 +652,9 @@ class AuthenticationService {
         }
       },
       syncData: () async {
+        // The migration call and the local copy have settled, whichever way
+        // they went: the account's tree can mount on its final library.
+        session.endSignInHandoff();
         if (store.currentUserId != newUserId) return;
         // Local guest data was copied only after the guest proof was accepted.
         // Sync through the destination database and its own credentials.
@@ -622,6 +680,7 @@ class AuthenticationService {
       onDataSyncError: (error) => _showSnackBar(
         session,
         session.l10n.errorSyncingData(error.toString()),
+        ownerId: newUserId,
       ),
     );
 
@@ -648,7 +707,9 @@ class AuthenticationService {
       'email' => session.l10n.signInSuccessfulEmail,
       _ => session.l10n.signInSuccessful,
     };
-    _showSnackBar(session, successMessage);
+    if (store.currentUserId == newUserId) {
+      _showSnackBar(session, successMessage, ownerId: newUserId);
+    }
   }
 
   @visibleForTesting
@@ -812,11 +873,27 @@ class AuthenticationService {
     );
   }
 
-  static void _showSnackBar(_SignInSession session, String message) {
+  /// Shows [message] on the messenger the sign-in started on. A sign-in that
+  /// swapped accounts has no messenger left; with [ownerId] the message is
+  /// then kept for that account's tree, which shows it when it mounts or, if
+  /// mounted, now.
+  static void _showSnackBar(
+    _SignInSession session,
+    String message, {
+    String? ownerId,
+  }) {
     final messenger = session.scaffoldMessenger;
     if (messenger != null && messenger.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
+      return;
     }
+    final store = session.accountDataStore;
+    // Kept only while this is still the signed-in account: never shown on a
+    // later, unrelated visit to that account.
+    if (ownerId == null || store == null || store.currentUserId != ownerId) {
+      return;
+    }
+    store.postLibraryNotice(ownerId, message);
   }
 
   static void _trackSignInFailed(
