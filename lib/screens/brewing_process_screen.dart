@@ -165,7 +165,8 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
   String? _brewSessionId;
   String? _liveActivityId;
   String? _lastActivityPushToken;
-  bool _hasEndedLiveActivity = false;
+  String? _liveActivityEndReason;
+  bool get _hasEndedLiveActivity => _liveActivityEndReason != null;
   bool _navigatedToFinish = false;
   bool _backendLiveActivitySessionStarted = false;
   bool _isStartingLiveActivityBackendSession = false;
@@ -438,6 +439,15 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
           'layout': _pourLayout ? 'pour' : 'classic',
         },
       );
+    }
+    // A brew that stops because this screen goes away takes its Live Activity
+    // with it: nothing else can end it, so it would keep counting down on the
+    // Lock Screen with its push session open. Keyed on _hasEndedLiveActivity,
+    // not _navigatedToFinish: every completion path ends the activity when
+    // the end sequence starts and navigates 2.65 s later, so leaving during
+    // that sequence arrives here with the brew already ended as completed.
+    if (!_hasEndedLiveActivity) {
+      _endLiveActivity(reason: 'abandoned');
     }
     timer.cancel();
     unawaited(IosBackgroundTaskService.instance.stopBrewingTask());
@@ -932,7 +942,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
 
   void _endLiveActivity({String reason = 'completed'}) {
     if (_hasEndedLiveActivity) return;
-    _hasEndedLiveActivity = true;
+    _liveActivityEndReason = reason;
     unawaited(IosBackgroundTaskService.instance.stopBrewingTask());
     _stopLiveActivityBackendSessionRetryLoop();
     _liveActivityTokenSubscription?.cancel();
@@ -1017,22 +1027,23 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     }
     _liveActivityId = resolvedActivityId;
 
-    var resolvedPushToken = activityPushToken;
-    if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
-      resolvedPushToken = await LiveActivityService.instance.getPushToken(
-        resolvedActivityId,
-      );
-    }
-    if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
-      _ensureLiveActivityBackendSessionRetryLoop();
-      return;
-    }
-
-    _lastActivityPushToken = resolvedPushToken;
-    final args = _liveActivityArgs();
     _isStartingLiveActivityBackendSession = true;
-
     try {
+      var resolvedPushToken = activityPushToken;
+      if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
+        resolvedPushToken = await LiveActivityService.instance.getPushToken(
+          resolvedActivityId,
+        );
+      }
+      if (_hasEndedLiveActivity || !mounted || _isPaused) return;
+      if (resolvedPushToken == null || resolvedPushToken.isEmpty) {
+        _ensureLiveActivityBackendSessionRetryLoop();
+        return;
+      }
+
+      _lastActivityPushToken = resolvedPushToken;
+      final args = _liveActivityArgs();
+
       final startResult = await _liveActivitySyncService.startSession(
         brewSessionId: brewSessionId,
         recipeId: widget.recipe.id,
@@ -1044,6 +1055,16 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         stepDescriptions: (args['stepDescriptions'] as List).cast<String>(),
         brewStartDateMs: args['brewStartDate'] as int,
       );
+      final endReason = _liveActivityEndReason;
+      if (endReason != null) {
+        if (startResult.started) {
+          await _liveActivitySyncService.endSession(
+            brewSessionId: brewSessionId,
+            reason: endReason,
+          );
+        }
+        return;
+      }
       _backendLiveActivitySessionStarted = startResult.started;
       AppLogger.info(
         'Live activity backend start [$trigger] '
@@ -1407,6 +1428,10 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     _emitBrewFinished('skip');
 
     timer.cancel();
+    // Ends the activity now, like the timer path above, and not when the end
+    // sequence navigates (plan 061 R2): the brew is over, and a user who
+    // leaves during the sequence would otherwise never end it.
+    _endLiveActivity(reason: 'completed');
     _playStepNotification();
 
     setState(() {

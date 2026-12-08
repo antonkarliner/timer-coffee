@@ -36,6 +36,13 @@ class LiveActivityService {
   String? _currentActivityId;
   bool _initialized = false;
 
+  /// The last start begun, and the start whose activity an end arrived too
+  /// early for. [endBrewingActivity] can run while [startBrewingActivity] is
+  /// still awaiting `createActivity` (the brew is abandoned straight after it
+  /// starts) and then has nothing to end.
+  int _lastStartNumber = 0;
+  int? _endBeforeCreatedForStart;
+
   String? get currentActivityId => _currentActivityId;
   Stream<LiveActivityPushTokenUpdate> get pushTokenUpdates =>
       _pushTokenUpdatesController.stream;
@@ -90,10 +97,12 @@ class LiveActivityService {
     Duration? staleIn,
   }) async {
     if (!_initialized) return null;
-    if (!await isSupported) return null;
+    final startNumber = ++_lastStartNumber;
+    if (!await isSupported || startNumber != _lastStartNumber) return null;
 
     // End any existing activity first
     await _endExistingActivity();
+    if (startNumber != _lastStartNumber) return null;
 
     final data = _buildActivityData(
       recipeName: recipeName,
@@ -113,27 +122,33 @@ class LiveActivityService {
     );
 
     try {
-      _currentActivityId = await _plugin.createActivity(
+      final activityId = await _plugin.createActivity(
         'brewing',
         data,
         removeWhenAppIsKilled: removeWhenAppIsKilled,
         staleIn: staleIn,
       );
-      AppLogger.debug('Live Activity started: $_currentActivityId');
-
-      final activityId = _currentActivityId;
-      if (activityId != null) {
-        final token = await _plugin.getPushToken(activityId);
-        if (token != null && token.isNotEmpty) {
-          _pushTokenUpdatesController.add(
-            LiveActivityPushTokenUpdate(
-              activityId: activityId,
-              activityToken: token,
-            ),
-          );
-        }
+      if (activityId == null) return null;
+      if (startNumber != _lastStartNumber ||
+          _endBeforeCreatedForStart == startNumber) {
+        await _plugin.endActivity(activityId);
+        return null;
       }
-      return _currentActivityId;
+      _currentActivityId = activityId;
+      AppLogger.debug('Live Activity started: $activityId');
+      final token = await _plugin.getPushToken(activityId);
+      if (_currentActivityId != activityId || startNumber != _lastStartNumber) {
+        return null;
+      }
+      if (token != null && token.isNotEmpty) {
+        _pushTokenUpdatesController.add(
+          LiveActivityPushTokenUpdate(
+            activityId: activityId,
+            activityToken: token,
+          ),
+        );
+      }
+      return activityId;
     } catch (e) {
       AppLogger.error('Failed to start Live Activity', errorObject: e);
       return null;
@@ -249,16 +264,11 @@ class LiveActivityService {
   }
 
   /// End the Live Activity (call when brewing completes or is cancelled).
-  Future<void> endBrewingActivity() async {
-    if (_currentActivityId == null) return;
-
-    try {
-      await _plugin.endActivity(_currentActivityId!);
-      AppLogger.debug('Live Activity ended: $_currentActivityId');
-    } catch (e) {
-      AppLogger.error('Failed to end Live Activity', errorObject: e);
-    }
-    _currentActivityId = null;
+  ///
+  /// If it is still being created, it is ended as soon as it exists.
+  Future<void> endBrewingActivity() {
+    _endBeforeCreatedForStart = _lastStartNumber;
+    return _endExistingActivity();
   }
 
   Future<String?> getPushToken(String activityId) async {
@@ -281,11 +291,13 @@ class LiveActivityService {
   }
 
   Future<void> _endExistingActivity() async {
-    if (_currentActivityId != null) {
-      try {
-        await _plugin.endActivity(_currentActivityId!);
-      } catch (_) {}
-      _currentActivityId = null;
+    final activityId = _currentActivityId;
+    if (activityId == null) return;
+    _currentActivityId = null;
+    try {
+      await _plugin.endActivity(activityId);
+    } catch (error) {
+      AppLogger.error('Failed to end Live Activity', errorObject: error);
     }
   }
 
