@@ -810,6 +810,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.accountDataStore.addListener(_showLibraryNotices);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _showLibraryNotices(framesLeft: 10),
+    );
     _setupNotificationTapHandler();
     unawaited(
       _syncNotificationMilestone(
@@ -858,10 +862,34 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.accountDataStore.removeListener(_showLibraryNotices);
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
     _notificationMilestoneSubscription?.cancel();
     super.dispose();
+  }
+
+  /// Shows the messages a sign-in left with the store while this account had
+  /// no tree to show them on. Called when the tree mounts and whenever another
+  /// message arrives. The router's navigator does not exist during the first
+  /// frames, so the call from initState retries for a few.
+  void _showLibraryNotices({int framesLeft = 0}) {
+    if (!mounted) return;
+    final context = widget.appRouter.navigatorKey.currentContext;
+    if (context == null || !context.mounted) {
+      if (framesLeft == 0) return;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _showLibraryNotices(framesLeft: framesLeft - 1),
+      );
+      WidgetsBinding.instance.ensureVisualUpdate();
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final owner = widget.database.accountScope?.userId;
+    if (messenger == null || owner == null) return;
+    for (final message in widget.accountDataStore.drainLibraryNotices(owner)) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   void _setupPendingWebSignInResume() {

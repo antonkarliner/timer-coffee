@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../config/network_timeouts.dart';
 import '../utils/app_logger.dart';
 import '../services/auth/project_session_storage.dart';
 import 'device_library_removal.dart';
@@ -40,6 +43,9 @@ class AccountDataStore extends ChangeNotifier {
   static const _dismissedKey = 'accountDismissedSyncBanner';
   Future<void>? _anonymousStartup;
   bool _observedDeparture = false;
+  Completer<void>? _signInHandoff;
+  String? _signInHandoffUserId;
+  final _libraryNotices = <String, List<String>>{};
 
   static AppDatabase _openDatabase(AccountDatabaseScope scope) =>
       AppDatabase.withDefault(accountScope: scope);
@@ -169,6 +175,8 @@ class AccountDataStore extends ChangeNotifier {
         // Auth emits the new session before the startup call returns. Wait for
         // that call to bind the offline partition before mounting the guest.
         await _anonymousStartup;
+      } else {
+        await _awaitSignInHandoff(user.id);
       }
       await completeOfflineSignIn(user.id);
       for (final key in prefs.getKeys().where(
@@ -257,6 +265,53 @@ class AccountDataStore extends ChangeNotifier {
       await prefs.remove(_offlineSignInKey);
     }
   }
+
+  /// Opens the interval in which a sign-in moves the guest library into the
+  /// account. Auth emits the account before the sign-in call returns, so
+  /// [openCurrent] lets the account's mount wait for the interval to end
+  /// rather than read the library mid-copy.
+  void beginSignInHandoff() {
+    endSignInHandoff();
+    _signInHandoff = Completer<void>();
+    _signInHandoffUserId = currentUserId;
+  }
+
+  /// Ends the handoff [beginSignInHandoff] opened. Does nothing when none is
+  /// open.
+  void endSignInHandoff() {
+    final handoff = _signInHandoff;
+    _signInHandoff = null;
+    _signInHandoffUserId = null;
+    if (handoff != null && !handoff.isCompleted) handoff.complete();
+  }
+
+  /// Only an account other than the one the sign-in started as waits, and
+  /// only for a bounded time: a sign-in that never reports back must not hold
+  /// the mount.
+  Future<void> _awaitSignInHandoff(String userId) async {
+    final handoff = _signInHandoff;
+    if (handoff == null || userId == _signInHandoffUserId) return;
+    try {
+      await handoff.future.timeout(NetworkTimeouts.smallSync);
+    } on TimeoutException {
+      AppLogger.warning(
+        'A sign-in handoff did not settle in time; opening the account '
+        'library without waiting for it',
+      );
+    }
+  }
+
+  /// Keeps [message] for [ownerId]'s tree to show: a sign-in that swapped
+  /// accounts has no messenger of its own left. The tree shows it when it
+  /// mounts, or now if it is mounted.
+  void postLibraryNotice(String ownerId, String message) {
+    (_libraryNotices[ownerId] ??= []).add(message);
+    notifyListeners();
+  }
+
+  /// Returns and clears the messages kept for [ownerId].
+  List<String> drainLibraryNotices(String ownerId) =>
+      _libraryNotices.remove(ownerId) ?? const [];
 
   final _pendingCopies = <String, Future<void>>{};
 
