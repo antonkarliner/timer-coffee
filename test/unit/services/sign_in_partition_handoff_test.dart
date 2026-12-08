@@ -521,12 +521,29 @@ class _AccountTreeState extends State<_AccountTree> {
   }
 }
 
-Future<void> _runScenario(WidgetTester tester, _Scenario scenario) async {
+Future<void> _runScenario(
+  WidgetTester tester,
+  _Scenario scenario, {
+  bool slowCopy = false,
+  bool cancelOtherAttempt = false,
+}) async {
   SharedPreferences.setMockInitialValues({});
-  await tester.runAsync(() => _run(tester, scenario));
+  await tester.runAsync(
+    () => _run(
+      tester,
+      scenario,
+      slowCopy: slowCopy,
+      cancelOtherAttempt: cancelOtherAttempt,
+    ),
+  );
 }
 
-Future<void> _run(WidgetTester tester, _Scenario scenario) async {
+Future<void> _run(
+  WidgetTester tester,
+  _Scenario scenario, {
+  bool slowCopy = false,
+  bool cancelOtherAttempt = false,
+}) async {
   final sameAccount = scenario.keepsAccount;
   final firstUserId = sameAccount ? _accountId : _anonId;
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -536,6 +553,8 @@ Future<void> _run(WidgetTester tester, _Scenario scenario) async {
     _Method.google => l10n.signInSuccessfulGoogle,
   };
   final cloud = _Cloud(holdSync: !sameAccount || scenario.losesSession);
+  final exchangeStarted = Completer<void>();
+  final resumeExchange = Completer<void>();
   final databases = <AppDatabase>[];
   final scopes = <AccountDatabaseScope>[];
   final messenger =
@@ -552,6 +571,9 @@ Future<void> _run(WidgetTester tester, _Scenario scenario) async {
       // The user approves the native credential sheet.
       messenger.setMockMethodCallHandler(_appleChannel, (call) async {
         if (call.method != 'performAuthorizationRequest') return null;
+        if (cancelOtherAttempt) {
+          throw PlatformException(code: 'authorization-error/canceled');
+        }
         return {
           'type': 'appleid',
           'authorizationCode': 'apple-code',
@@ -587,6 +609,10 @@ Future<void> _run(WidgetTester tester, _Scenario scenario) async {
           // verifyOTP for email; the id-token exchange for Apple and Google.
           if (request.url.path.endsWith('/verify') ||
               request.url.path.endsWith('/token')) {
+            if (cancelOtherAttempt) {
+              exchangeStarted.complete();
+              await resumeExchange.future;
+            }
             return http.Response(
               _sessionJson(_accountId),
               200,
@@ -696,6 +722,18 @@ Future<void> _run(WidgetTester tester, _Scenario scenario) async {
         await tester.tap(provider);
     }
 
+    if (cancelOtherAttempt) {
+      expect(await _until(tester, () => exchangeStarted.isCompleted), isTrue);
+      await tester.tap(find.byKey(const Key('startSignIn')));
+      final apple = find.byType(AppleSignInButton).hitTestable();
+      expect(await _until(tester, () => apple.evaluate().isNotEmpty), isTrue);
+      await tester.tap(apple);
+      expect(
+        await _until(tester, () => _eventsNamed('sign_in_failed') > 0),
+        isTrue,
+      );
+      resumeExchange.complete();
+    }
     if (!sameAccount) {
       // The sign-in has reached update-id-after-signin and the SDK has
       // already emitted signedIn, so the swap began. Its answer is withheld:
@@ -714,6 +752,19 @@ Future<void> _run(WidgetTester tester, _Scenario scenario) async {
       );
       for (var i = 0; i < 3; i++) {
         await _turn(tester);
+      }
+      if (slowCopy) {
+        await Future<void>.delayed(const Duration(seconds: 9));
+        expect(
+          await _until(tester, () => _treeOf(_accountId).evaluate().isNotEmpty),
+          isTrue,
+        );
+        expect(
+          host.recipesByOwner[_accountId]!.recipes.any(
+            (r) => r.id == _migratedRecipe,
+          ),
+          isFalse,
+        );
       }
       cloud.migrationReply.complete(
         http.Response(
@@ -822,7 +873,7 @@ Future<void> _run(WidgetTester tester, _Scenario scenario) async {
       'sign_in_sync_failed is tracked':
           _eventsNamed('sign_in_sync_failed') ==
           (scenario.refusedMigration ? 1 : 0),
-      if (migrated)
+      if (migrated && !slowCopy)
         'First Steps as mounted: first brew, bag and favorite are done':
             firstSteps.firstBrewDone && firstSteps.milestones == 3,
     };
@@ -853,6 +904,17 @@ void main() {
   const limit = Timeout(Duration(minutes: 3));
 
   group('an online anonymous guest signs in', () {
+    testWidgets(
+      'cancelling Apple preserves a pending Google exchange',
+      (tester) => _runScenario(tester, _google, cancelOtherAttempt: true),
+      skip: !onApplePlatform,
+      timeout: limit,
+    );
+    testWidgets(
+      'a guest copy finishing after mount refreshes the visible recipes',
+      (tester) => _runScenario(tester, _email, slowCopy: true),
+      timeout: limit,
+    );
     testWidgets(
       'by email: the destination waits for the guest copy and shows the '
       'message once',

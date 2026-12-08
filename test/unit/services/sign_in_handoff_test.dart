@@ -68,8 +68,8 @@ class _Mount {
 }
 
 /// Ends the handoff under [async] and lets the mount it held continue.
-void _endHandoff(FakeAsync async, AccountDataStore store) {
-  async.run((_) => store.endSignInHandoff());
+void _endHandoff(FakeAsync async, void Function() release) {
+  async.run((_) => release());
   async.flushMicrotasks();
 }
 
@@ -78,6 +78,7 @@ void main() {
   late SharedPreferences prefs;
   late _Auth auth;
   late AccountDataStore store;
+  late void Function() release;
   late List<AppDatabase> databases;
   late List<AccountDatabaseScope> scopes;
   late List<http.Request> requests;
@@ -141,7 +142,7 @@ void main() {
       final async = FakeAsync();
       final mount = _Mount();
       async.run((_) {
-        store.beginSignInHandoff();
+        release = store.beginSignInHandoff();
         auth.currentSession = _session('registered');
         mount.start(store);
       });
@@ -151,7 +152,7 @@ void main() {
       async.flushMicrotasks();
       expect(mount.opened, isNull, reason: 'the handoff is still open');
 
-      _endHandoff(async, store);
+      _endHandoff(async, release);
       expect(mount.opened, same(destination));
       expect(guest.accountScope?.userId, 'guest');
       expect(async.pendingTimers, isEmpty);
@@ -167,7 +168,7 @@ void main() {
     final guest = _Mount();
     async.run((_) {
       auth.currentSession = null;
-      store.beginSignInHandoff();
+      release = store.beginSignInHandoff();
       auth.currentSession = _session('fresh-guest', anonymous: true);
       guest.start(store);
     });
@@ -175,17 +176,18 @@ void main() {
     expect(guest.opened?.accountScope?.userId, 'fresh-guest');
     expect(async.pendingTimers, isEmpty, reason: 'no bound was armed');
 
+    release();
     // An email change also emits signedIn, for the same user.
     final unchanged = _Mount();
     async.run((_) {
       auth.currentSession = _session('registered');
-      store.beginSignInHandoff();
+      release = store.beginSignInHandoff();
       unchanged.start(store);
     });
     async.flushMicrotasks();
     expect(unchanged.opened, same(destination));
     expect(async.pendingTimers, isEmpty);
-    store.endSignInHandoff();
+    release();
   });
 
   test(
@@ -200,7 +202,7 @@ void main() {
       final mount = _Mount();
       async.run((_) {
         auth.currentSession = _session('guest', anonymous: true);
-        store.beginSignInHandoff();
+        release = store.beginSignInHandoff();
         auth.currentSession = _session('registered');
         mount.start(store);
       });
@@ -235,7 +237,7 @@ void main() {
       final async = FakeAsync();
       final mount = _Mount();
       async.run((_) {
-        store.beginSignInHandoff();
+        release = store.beginSignInHandoff();
         auth.currentSession = _session('registered');
         mount.start(store);
       });
@@ -254,7 +256,7 @@ void main() {
       expect(await guest.select(guest.coffeeBeans).get(), hasLength(1));
 
       // The wait copies nothing itself: migrateVerifiedGuest does, after proof.
-      _endHandoff(async, store);
+      _endHandoff(async, release);
       expect(mount.opened, same(destination));
       expect(await destination.select(destination.coffeeBeans).get(), isEmpty);
       expect(requests, isEmpty);
@@ -262,7 +264,20 @@ void main() {
   );
 
   test(
-    'notices are kept per owner and announced as they arrive; a second handoff closes the first; ending none is a no-op',
+    'explicit sign-out expires queued and departing-session notices',
+    () async {
+      auth.currentSession = _session('alice');
+      store.postLibraryNotice('alice', 'signed in');
+      store.postLibraryNotice('bob', 'pending');
+      await store.beginExplicitSignOut();
+      store.postLibraryNotice('alice', 'late');
+      expect(store.drainLibraryNotices('alice'), isEmpty);
+      expect(store.drainLibraryNotices('bob'), ['pending']);
+    },
+  );
+
+  test(
+    'notices are kept per owner and announced as they arrive; overlapping handoffs release only their own wait',
     () {
       var notifications = 0;
       store.addListener(() => notifications++);
@@ -285,33 +300,31 @@ void main() {
       final second = _Mount();
       async.run((_) {
         auth.currentSession = _session('guest', anonymous: true);
-        store.beginSignInHandoff();
+        release = store.beginSignInHandoff();
         auth.currentSession = _session('registered');
         first.start(store);
       });
       async.flushMicrotasks();
       expect(first.opened, isNull);
 
-      // The first sign-in is abandoned; a second one opens its own handoff.
+      // A second sign-in opens and cancels while the first is in progress.
+      final releaseFirst = release;
       async.run((_) {
         auth.currentSession = _session('guest', anonymous: true);
-        store.beginSignInHandoff();
+        release = store.beginSignInHandoff();
         auth.currentSession = _session('registered');
         second.start(store);
       });
       async.flushMicrotasks();
-      expect(
-        first.opened,
-        same(destination),
-        reason: 'the second begin closed the first handoff',
-      );
+      _endHandoff(async, release);
+      expect(first.opened, isNull);
       expect(second.opened, isNull);
-
-      _endHandoff(async, store);
+      _endHandoff(async, releaseFirst);
+      expect(first.opened, same(destination));
       expect(second.opened, same(destination));
       expect(async.pendingTimers, isEmpty);
       // Nothing is open now.
-      expect(() => store.endSignInHandoff(), returnsNormally);
+      expect(() => release(), returnsNormally);
     },
   );
 }

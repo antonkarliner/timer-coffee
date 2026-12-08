@@ -43,8 +43,7 @@ class AccountDataStore extends ChangeNotifier {
   static const _dismissedKey = 'accountDismissedSyncBanner';
   Future<void>? _anonymousStartup;
   bool _observedDeparture = false;
-  Completer<void>? _signInHandoff;
-  String? _signInHandoffUserId;
+  final _handoffs = <Completer<void>, String?>{};
   final _libraryNotices = <String, List<String>>{};
 
   static AppDatabase _openDatabase(AccountDatabaseScope scope) =>
@@ -148,6 +147,7 @@ class AccountDataStore extends ChangeNotifier {
     )) {
       throw StateError('Could not persist sign-out intent');
     }
+    _libraryNotices.remove(owner);
     _observedDeparture = false;
     if ((await Future.wait([
       prefs.remove(ProjectSessionStorage.ownerKey),
@@ -259,7 +259,8 @@ class AccountDataStore extends ChangeNotifier {
   }
 
   Future<void> cancelOfflineSignIn(String? partition) async {
-    if (partition != null &&
+    if (_handoffs.isEmpty &&
+        partition != null &&
         localOwnerId == null &&
         prefs.getString(_offlineSignInKey) == partition) {
       await prefs.remove(_offlineSignInKey);
@@ -270,29 +271,24 @@ class AccountDataStore extends ChangeNotifier {
   /// account. Auth emits the account before the sign-in call returns, so
   /// [openCurrent] lets the account's mount wait for the interval to end
   /// rather than read the library mid-copy.
-  void beginSignInHandoff() {
-    endSignInHandoff();
-    _signInHandoff = Completer<void>();
-    _signInHandoffUserId = currentUserId;
+  void Function() beginSignInHandoff() {
+    final handoff = Completer<void>();
+    _handoffs[handoff] = currentUserId;
+    return () {
+      if (handoff.isCompleted) return;
+      _handoffs.remove(handoff);
+      handoff.complete();
+    };
   }
 
-  /// Ends the handoff [beginSignInHandoff] opened. Does nothing when none is
-  /// open.
-  void endSignInHandoff() {
-    final handoff = _signInHandoff;
-    _signInHandoff = null;
-    _signInHandoffUserId = null;
-    if (handoff != null && !handoff.isCompleted) handoff.complete();
-  }
-
-  /// Only an account other than the one the sign-in started as waits, and
-  /// only for a bounded time: a sign-in that never reports back must not hold
-  /// the mount.
   Future<void> _awaitSignInHandoff(String userId) async {
-    final handoff = _signInHandoff;
-    if (handoff == null || userId == _signInHandoffUserId) return;
+    final pending = [
+      for (final entry in _handoffs.entries)
+        if (entry.value != userId) entry.key.future,
+    ];
+    if (pending.isEmpty) return;
     try {
-      await handoff.future.timeout(NetworkTimeouts.smallSync);
+      await Future.wait(pending).timeout(NetworkTimeouts.smallSync);
     } on TimeoutException {
       AppLogger.warning(
         'A sign-in handoff did not settle in time; opening the account '
@@ -305,6 +301,7 @@ class AccountDataStore extends ChangeNotifier {
   /// accounts has no messenger of its own left. The tree shows it when it
   /// mounts, or now if it is mounted.
   void postLibraryNotice(String ownerId, String message) {
+    if (_departure == ownerId) return;
     (_libraryNotices[ownerId] ??= []).add(message);
     notifyListeners();
   }
@@ -464,6 +461,7 @@ class AccountDataStore extends ChangeNotifier {
       destinationUserId: destinationUserId,
       includePrivateRows: true,
     );
+    openAccount(destinationUserId).accountScope?.recordGuestCopy();
     if (!await prefs.setString(completedKey, destinationUserId)) {
       throw StateError('Could not persist the completed guest handoff');
     }

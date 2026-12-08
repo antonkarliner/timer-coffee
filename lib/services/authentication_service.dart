@@ -46,7 +46,7 @@ class PostSignInSteps {
 }
 
 class _SignInSession {
-  const _SignInSession({
+  _SignInSession({
     required this.oldUserId,
     required this.oldAccessToken,
     required this.source,
@@ -76,15 +76,32 @@ class _SignInSession {
   final OnboardingService? onboardingService;
   final AppDatabase? database;
 
-  Future<void> prepareOfflineSignIn() async => accountDataStore
-      ?.prepareOfflineSignIn(database?.accountScope?.partitionId);
-  void beginSignInHandoff() => accountDataStore?.beginSignInHandoff();
-  void endSignInHandoff() => accountDataStore?.endSignInHandoff();
+  bool _preparedOfflineSource = false;
+  Future<void> prepareOfflineSignIn() async {
+    await accountDataStore?.prepareOfflineSignIn(
+      database?.accountScope?.partitionId,
+    );
+    _preparedOfflineSource = true;
+  }
+
+  Future<void> beginNativeExchange() async {
+    beginSignInHandoff();
+    await prepareOfflineSignIn();
+  }
+
+  void Function()? _release;
+  void beginSignInHandoff() =>
+      _release ??= accountDataStore?.beginSignInHandoff();
+  void endSignInHandoff() {
+    _release?.call();
+    _release = null;
+  }
 
   /// Each caller is a sign-in that did not complete, so the handoff ends with
   /// the offline marker.
   Future<void> cancelOfflineSignIn() async {
-    accountDataStore?.endSignInHandoff();
+    endSignInHandoff();
+    if (!_preparedOfflineSource) return;
     await accountDataStore?.cancelOfflineSignIn(
       database?.accountScope?.partitionId,
     );
@@ -175,7 +192,9 @@ class AuthenticationService {
     switch (chosenMethod) {
       case SignInMethod.apple:
         try {
-          await session.prepareOfflineSignIn();
+          if (kIsWeb || !(Platform.isIOS || Platform.isMacOS)) {
+            await session.prepareOfflineSignIn();
+          }
           if (kIsWeb) {
             await PendingWebSignIn(
               oldUserId: session.oldUserId,
@@ -187,7 +206,7 @@ class AuthenticationService {
               createdAtMs: DateTime.now().millisecondsSinceEpoch,
             ).save();
           }
-          await signInWithApple(accountDataStore: session.accountDataStore);
+          await signInWithApple(onSessionExchange: session.beginNativeExchange);
         } catch (error) {
           await session.cancelOfflineSignIn();
           if (kIsWeb) await PendingWebSignIn.clear();
@@ -209,7 +228,7 @@ class AuthenticationService {
         break;
       case SignInMethod.google:
         try {
-          await session.prepareOfflineSignIn();
+          if (kIsWeb) await session.prepareOfflineSignIn();
           if (kIsWeb) {
             await PendingWebSignIn(
               oldUserId: session.oldUserId,
@@ -222,7 +241,7 @@ class AuthenticationService {
             ).save();
           }
           final didSignIn = await signInWithGoogle(
-            accountDataStore: session.accountDataStore,
+            onSessionExchange: session.beginNativeExchange,
           );
           if (!didSignIn) {
             await session.cancelOfflineSignIn();
@@ -386,14 +405,14 @@ class AuthenticationService {
     );
   }
 
-  /// [accountDataStore] takes the handoff: the account's tree must not mount
+  /// [onSessionExchange] opens the handoff: the account's tree must not mount
   /// before the sign-in has handed the guest library over.
   static Future<void> signInWithApple({
-    AccountDataStore? accountDataStore,
+    Future<void> Function()? onSessionExchange,
   }) async {
     if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) {
       final tokens = await const NativeAuthCredentials().apple();
-      accountDataStore?.beginSignInHandoff();
+      await onSessionExchange?.call();
       await Supabase.instance.client.auth.signInWithIdToken(
         provider: OAuthProvider.apple,
         idToken: tokens.idToken,
@@ -408,9 +427,9 @@ class AuthenticationService {
     );
   }
 
-  /// [accountDataStore] takes the handoff; see [signInWithApple].
+  /// [onSessionExchange] opens the handoff; see [signInWithApple].
   static Future<bool> signInWithGoogle({
-    AccountDataStore? accountDataStore,
+    Future<void> Function()? onSessionExchange,
   }) async {
     if (kIsWeb) {
       await Supabase.instance.client.auth.signInWithOAuth(
@@ -422,7 +441,7 @@ class AuthenticationService {
 
     final tokens = await const NativeAuthCredentials().google();
     if (tokens == null) return false;
-    accountDataStore?.beginSignInHandoff();
+    await onSessionExchange?.call();
     await Supabase.instance.client.auth.signInWithIdToken(
       provider: OAuthProvider.google,
       idToken: tokens.idToken,
@@ -523,8 +542,7 @@ class AuthenticationService {
   ) async {
     final sanitizedEmail = InputValidator.sanitizeInput(email);
     try {
-      await session.prepareOfflineSignIn();
-      session.beginSignInHandoff();
+      await session.beginNativeExchange();
       final response = await Supabase.instance.client.auth.verifyOTP(
         email: sanitizedEmail,
         token: token,
@@ -586,18 +604,18 @@ class AuthenticationService {
     final user = Supabase.instance.client.auth.currentUser;
     final store = session.accountDataStore;
     if (user == null || user.id != newUserId || store == null) {
-      store?.endSignInHandoff();
+      session.endSignInHandoff();
       return;
     }
     try {
       await store.completeOfflineSignIn(newUserId);
     } catch (_) {
       // Nothing follows this sign-in, so the account's tree must not wait.
-      store.endSignInHandoff();
+      session.endSignInHandoff();
       rethrow;
     }
     if (store.currentUserId != newUserId) {
-      store.endSignInHandoff();
+      session.endSignInHandoff();
       return;
     }
     final database = store.openAccount(newUserId);
@@ -636,7 +654,7 @@ class AuthenticationService {
       syncData: () async {
         // The migration call and the local copy have settled, whichever way
         // they went: the account's tree can mount on its final library.
-        store.endSignInHandoff();
+        session.endSignInHandoff();
         if (store.currentUserId != newUserId) return;
         // Local guest data was copied only after the guest proof was accepted.
         // Sync through the destination database and its own credentials.
