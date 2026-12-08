@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:coffee_timer/services/live_activity_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:live_activities/live_activities.dart';
 
 import 'brewing_live_activity_harness.dart';
 
@@ -59,6 +60,9 @@ void main() {
     'native ActivityKit creates and ends a real activity when popped',
     (tester) async {
       final service = LiveActivityService.instance;
+      // Earlier channel-mocked scenarios can initialize the Dart singleton
+      // without initializing ActivityKit in this process.
+      await LiveActivities().init(appGroupId: 'group.timer.coffee');
       await service.initialize();
       expect(await service.isSupported, isTrue);
       await mountBrew(
