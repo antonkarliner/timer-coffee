@@ -2,6 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/support_entry_point.dart';
+import 'package:coffee_timer/services/supporter_status_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:coffee_timer/providers/theme_provider.dart';
 import 'package:coffee_timer/widgets/support_payment_dialog.dart';
@@ -377,6 +378,91 @@ void main() {
       expect(price.height, closeTo(title.height, 1));
     }
   });
+
+  testWidgets(
+    'monthly disclosure sits between the product buttons and the legal links',
+    (tester) async {
+      try {
+        await openScreen(tester);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(DonationScreen)),
+        )!;
+        final disclosure = find.text(l10n.monthlySupportDisclosure);
+        expect(disclosure, findsOneWidget);
+        final disclosureTop = tester.getTopLeft(disclosure).dy;
+        final termsTop = tester.getTopLeft(find.text(l10n.termsOfUse)).dy;
+
+        final buttons = find.byType(AppElevatedButton);
+        final buttonCount = tester.widgetList(buttons).length;
+        expect(buttonCount, PurchaseManager.monthlyProducts.length,
+            reason: 'every monthly product button is loaded');
+        for (var i = 0; i < buttonCount; i++) {
+          expect(
+            disclosureTop,
+            greaterThan(tester.getBottomLeft(buttons.at(i)).dy),
+            reason: 'disclosure must sit below product button $i',
+          );
+        }
+        expect(
+          disclosureTop,
+          lessThan(termsTop),
+          reason: 'disclosure must sit above the Terms link',
+        );
+
+        await tester.tap(find.text('One-time coffee'));
+        await tester.pumpAndSettle();
+        expect(disclosure, findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
+
+  testWidgets(
+    'one purchased tip event yields one delivery and one donation_completed',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(() async {
+        await AnalyticsService.initialize(await SharedPreferences.getInstance());
+      });
+      try {
+        await openScreen(tester);
+        expect(PurchaseManager().onProductDelivered, isNotNull);
+
+        PurchaseManager().processPurchaseUpdatesForTesting([
+          PurchaseDetails(
+            productID: 'tip_small_coffee',
+            verificationData: PurchaseVerificationData(
+              localVerificationData: '',
+              serverVerificationData: '',
+              source: 'test',
+            ),
+            transactionDate: null,
+            status: PurchaseStatus.purchased,
+          ),
+        ]);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SupportPaymentDialog), findsOneWidget);
+        final events = AnalyticsService.instance.bufferedEventsForTesting;
+        expect(
+          events.where((event) => event['event_name'] == 'donation_completed'),
+          hasLength(1),
+        );
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool(SupporterStatusService.hasSupportedKey), isTrue);
+
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SupportPaymentDialog), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        addTearDown(AnalyticsService.resetForTesting);
+      }
+    },
+  );
 
   test('only a requested monthly purchase triggers a thank-you', () async {
     final store = _TestStore();

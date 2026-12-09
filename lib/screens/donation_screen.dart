@@ -353,10 +353,6 @@ class _DonationScreenState extends State<DonationScreen> {
           onSelectionChanged: (v) => setState(() => _monthly = v.single),
         ),
         const SizedBox(height: AppSpacing.base),
-        if (_monthly) ...[
-          Text(l10n.monthlySupportDisclosure, style: AppTextStyles.caption),
-          const SizedBox(height: AppSpacing.base),
-        ],
         if (_loading)
           const CircularProgressIndicator()
         else ...[
@@ -371,6 +367,15 @@ class _DonationScreenState extends State<DonationScreen> {
             AppTextButton(label: l10n.retry, onPressed: _loadProducts),
           ],
         ],
+        if (_monthly)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Text(
+              l10n.monthlySupportDisclosure,
+              style: AppTextStyles.caption,
+              textAlign: TextAlign.center,
+            ),
+          ),
         Wrap(
           alignment: WrapAlignment.center,
           children: [

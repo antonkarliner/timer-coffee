@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
+import 'services/supporter_status_service.dart';
+
 typedef DeliverProductCallback = void Function(PurchaseDetails details);
 typedef PurchaseErrorCallback = void Function(IAPError error);
 typedef PurchaseCancelledCallback = void Function(PurchaseDetails details);
@@ -19,6 +21,7 @@ class PurchaseManager {
     'tip_large_coffee',
   };
   String? _requestedSubscription;
+  final SupporterStatusService _supporterStatus = SupporterStatusService();
 
   static final PurchaseManager _singleton = PurchaseManager._internal();
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
@@ -86,6 +89,10 @@ class PurchaseManager {
         _requestedSubscription = null;
       }
       if (purchaseDetails.status == PurchaseStatus.purchased) {
+        // Every completed purchase marks this install as having supported
+        // the app. Written before delivery, fire-and-forget, so it does not
+        // depend on a screen being registered or delay purchase handling.
+        unawaited(_supporterStatus.recordSupported());
         // Renewals can arrive on launch. Only thank the user for a subscription
         // they just requested; restore and renewal events are not new tips.
         if (!monthlyProducts.contains(purchaseDetails.productID) ||
