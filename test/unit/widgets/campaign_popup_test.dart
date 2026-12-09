@@ -123,11 +123,11 @@ void main() {
       'hook_type': hookType,
     };
 
-    test('an unrecognized hook type remains an ordinary popup', () {
+    test('a hook type outside the old allowlist is preserved as a campaign', () {
       final popup = LaunchPopupModel.fromMap(popupMap('coffe_day'));
 
-      expect(popup.hookType, isNull);
-      expect(popup.isCampaign, isFalse);
+      expect(popup.hookType, 'coffe_day');
+      expect(popup.isCampaign, isTrue);
     });
 
     test('a recognized hook type is preserved', () {
@@ -250,6 +250,34 @@ void main() {
       expect(_eventsNamed('support_prompt_shown'), isEmpty);
       expect(_eventsNamed('support_prompt_tapped'), isEmpty);
       expect(_eventsNamed('support_prompt_dismissed'), isEmpty);
+    });
+
+    testWidgets('a campaign with a hook_type this build has never seen still '
+        'renders the support block — fromMap keeps any non-empty hook_type', (
+      tester,
+    ) async {
+      final popup = LaunchPopupModel.fromMap({
+        'id': 7,
+        'content': "What's new in this release.",
+        'locale': 'en',
+        'created_at': '2026-01-01T00:00:00Z',
+        'platform': 'all',
+        'hook_type': 'server_costs',
+        'goal_amount_usd': 1000,
+        'progress_amount_usd': 250,
+      });
+
+      await tester.pumpWidget(
+        _host(
+          LaunchPopupWidget(
+            fetchPopupOverride: (context, locale) async => popup,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Support Timer.Coffee'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
     });
 
     testWidgets('goal and progress present with goal > 0 → progress bar '
