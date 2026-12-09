@@ -38,10 +38,16 @@ void main() {
       ));
       expect(results[1].kind, LibraryKind.legacy);
       expect(results[1].exists, isFalse);
-      expect(results[2].counts, isNull);
-      expect(results[2].exists, isTrue);
+      expect(results, hasLength(2));
       expect(db.select('PRAGMA data_version').single.values.first, before);
       expect(File('${folder.path}/db.sqlite').existsSync(), isFalse);
+      final broken = File('${folder.path}/db.sqlite')
+        ..writeAsStringSync('broken');
+      expect(
+        inspectDirectory(folder, 'account-YQ==.sqlite', '').last.counts,
+        isNull,
+      );
+      broken.deleteSync();
       final legacy = sqlite3.open('${folder.path}/db.sqlite');
       legacy.execute(
         "CREATE TABLE recipes(id TEXT, brewing_method_id TEXT); INSERT INTO recipes VALUES ('101','v60'); CREATE TABLE coffee_beans(id INTEGER); INSERT INTO coffee_beans VALUES (1)",

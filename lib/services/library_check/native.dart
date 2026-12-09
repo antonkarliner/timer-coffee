@@ -8,6 +8,8 @@ import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 
 import 'result.dart';
 
+export 'preview.dart' show previewGuestRecovery;
+
 Future<List<LibraryResult>> inspectLibraries(
   String current,
   String query,
@@ -24,35 +26,27 @@ List<LibraryResult> inspectDirectory(
   String current,
   String query,
 ) {
-  final files = folder
-      .listSync(followLinks: false)
-      .whereType<File>()
-      .map((file) => p.basename(file.path))
-      .where(
-        (name) =>
-            name == 'db.sqlite' ||
-            RegExp(r'^account-[A-Za-z0-9_=-]+\.sqlite$').hasMatch(name),
-      )
-      .toSet();
-  final names = [
-    current,
-    if (current != 'db.sqlite') 'db.sqlite',
-    ...(files.difference({current, 'db.sqlite'}).toList()..sort()),
-  ];
+  final names = [current, if (current != 'db.sqlite') 'db.sqlite'];
   return [
-    for (final name in names)
-      LibraryResult(
-        name == current
-            ? LibraryKind.current
-            : name == 'db.sqlite'
-            ? LibraryKind.legacy
-            : LibraryKind.other,
-        exists: files.contains(name),
-        counts: files.contains(name)
-            ? _counts(p.join(folder.path, name), query.trim())
-            : null,
-      ),
+    for (final name in names) _inspectFile(folder, name, current, query.trim()),
   ];
+}
+
+LibraryResult _inspectFile(
+  Directory folder,
+  String name,
+  String current,
+  String query,
+) {
+  final path = p.join(folder.path, name);
+  final exists =
+      FileSystemEntity.typeSync(path, followLinks: false) ==
+      FileSystemEntityType.file;
+  return LibraryResult(
+    name == current ? LibraryKind.current : LibraryKind.legacy,
+    exists: exists,
+    counts: exists ? _counts(path, query) : null,
+  );
 }
 
 LibraryCounts? _counts(String path, String query) {

@@ -1,4 +1,4 @@
-enum LibraryKind { current, legacy, other }
+enum LibraryKind { current, legacy }
 
 typedef LibraryCounts = ({
   int schema,
@@ -18,3 +18,6 @@ class LibraryResult {
   // Null means the file could not be read, never a successful zero count.
   final LibraryCounts? counts;
 }
+
+// The token binds a restore to the exact additions shown for this guest.
+typedef RecoveryPreview = ({String text, String? token, bool applied});

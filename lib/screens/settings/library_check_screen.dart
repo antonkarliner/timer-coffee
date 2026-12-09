@@ -59,6 +59,8 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
   String _description = '';
   bool _checking = false;
   String? _details;
+  String? _restoreToken;
+  String? _reviewedGuest;
 
   Future<void> _check() async {
     FocusScope.of(context).unfocus();
@@ -80,6 +82,7 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
     ];
     setState(() {
       _checking = true;
+      _restoreToken = null;
       _details = null;
     });
     try {
@@ -105,36 +108,46 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
       lines.add('Private recipe sync: unavailable');
     }
     try {
-      final results = await inspectLibraries(
-        scope?.databaseName ?? 'db.sqlite',
-        _query,
-      );
-      var other = 0;
-      for (final item in results) {
-        final title = switch (item.kind) {
-          LibraryKind.current => 'Current library',
-          LibraryKind.legacy => 'Legacy library',
-          LibraryKind.other => 'Other local library ${++other}',
-        };
-        final c = item.counts;
-        lines.add('');
-        if (!item.exists) {
-          lines.add('$title: file absent');
-          continue;
+      if (scope != null && user?.isAnonymous == true) {
+        final preview = await previewGuestRecovery(scope.databaseName, _query);
+        if (!mounted) return;
+        if (!scope.isActive) {
+          setState(() => _checking = false);
+          return;
         }
-        if (c == null) {
-          lines.add('$title: could not read');
-          continue;
-        }
-        lines.add('$title (schema ${c.schema})');
-        lines.add(
-          'Custom recipes: ${c.personal}, built-in: ${c.catalog} (V60: ${c.v60})',
+        _restoreToken = preview.token;
+        _reviewedGuest = scope.databaseName;
+        lines.addAll(['', preview.text]);
+      } else {
+        final results = await inspectLibraries(
+          scope?.databaseName ?? 'db.sqlite',
+          _query,
         );
-        lines.add(
-          'Bags: ${c.bags ?? "unavailable"}, brews: ${c.brews ?? "unavailable"}',
-        );
-        if (_query.trim().isNotEmpty) {
-          lines.add('Matching recipes: ${c.matches ?? "unavailable"}');
+        for (final item in results) {
+          final title = switch (item.kind) {
+            LibraryKind.current => 'Current library',
+            LibraryKind.legacy => 'Legacy library',
+          };
+          final c = item.counts;
+          lines.add('');
+          if (!item.exists) {
+            lines.add('$title: file absent');
+            continue;
+          }
+          if (c == null) {
+            lines.add('$title: could not read');
+            continue;
+          }
+          lines.add('$title (schema ${c.schema})');
+          lines.add(
+            'Custom recipes: ${c.personal}, built-in: ${c.catalog} (V60: ${c.v60})',
+          );
+          lines.add(
+            'Bags: ${c.bags ?? "unavailable"}, brews: ${c.brews ?? "unavailable"}',
+          );
+          if (_query.trim().isNotEmpty) {
+            lines.add('Matching recipes: ${c.matches ?? "unavailable"}');
+          }
         }
       }
     } catch (_) {
@@ -144,6 +157,53 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
       setState(() {
         _details = lines.join('\n');
         _checking = false;
+      });
+    }
+  }
+
+  Future<void> _restore() async {
+    final token = _restoreToken;
+    final db = context.read<AppDatabase>();
+    final scope = db.accountScope;
+    if (_checking ||
+        token == null ||
+        scope == null ||
+        scope.currentUser?.isAnonymous != true ||
+        scope.databaseName != _reviewedGuest) {
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _restoreToken = null;
+    });
+    String message;
+    try {
+      final result = await previewGuestRecovery(
+        scope.databaseName,
+        _query,
+        restoreToken: token,
+      );
+      if (result.applied && scope.isActive) {
+        db.markTablesUpdated([
+          db.brewingMethods,
+          db.supportedLocales,
+          db.recipes,
+          db.recipeLocalizations,
+          db.steps,
+          db.coffeeBeans,
+          db.userStats,
+          db.userRecipePreferences,
+        ]);
+      }
+      message = result.text;
+    } catch (_) {
+      message =
+          'Could not verify the merge. Prepare a new preview to check the library.';
+    }
+    if (mounted) {
+      setState(() {
+        _checking = false;
+        _details = scope.isActive ? message : null;
       });
     }
   }
@@ -213,13 +273,29 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
                 }),
               ),
               AppElevatedButton(
-                label: loc.supportReportRun,
+                label:
+                    context
+                            .read<AppDatabase>()
+                            .accountScope
+                            ?.currentUser
+                            ?.isAnonymous ==
+                        true
+                    ? loc.supportRecoveryPreview
+                    : loc.supportReportRun,
                 isLoading: _checking,
                 onPressed: _checking ? null : _check,
               ),
               if (report != null) ...[
                 const SizedBox(height: AppSpacing.base),
                 SelectableText(report),
+                if (_restoreToken != null) ...[
+                  const SizedBox(height: AppSpacing.base),
+                  Text(loc.supportRecoveryConsent),
+                  AppElevatedButton(
+                    label: loc.supportRecoveryMerge,
+                    onPressed: _restore,
+                  ),
+                ],
                 AppTextButton(
                   label: loc.supportReportCopy,
                   onPressed: () async {
