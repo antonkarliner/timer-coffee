@@ -78,11 +78,49 @@ void main() {
       expect(popup.isCampaignActive, isTrue);
     });
 
-    test('an unknown hook type is not a campaign', () {
+    test('a hook type outside the old allowlist is a campaign', () {
       final popup = LaunchPopupModel.fromMap({
         ...popupMap(),
         'hook_type': 'future_campaign',
       });
+
+      expect(popup.hookType, 'future_campaign');
+      expect(popup.isCampaign, isTrue);
+      expect(popup.isCampaignActive, isTrue);
+    });
+
+    test('hook_type is trimmed and lowercased', () {
+      final popup = LaunchPopupModel.fromMap({
+        ...popupMap(),
+        'hook_type': 'Coffee_Day ',
+      });
+
+      expect(popup.hookType, 'coffee_day');
+      expect(popup.isCampaign, isTrue);
+    });
+
+    test('an empty hook_type is not a campaign', () {
+      final popup = LaunchPopupModel.fromMap({
+        ...popupMap(),
+        'hook_type': '',
+      });
+
+      expect(popup.hookType, isNull);
+      expect(popup.isCampaign, isFalse);
+    });
+
+    test('a whitespace-only hook_type is not a campaign', () {
+      final popup = LaunchPopupModel.fromMap({
+        ...popupMap(),
+        'hook_type': '   ',
+      });
+
+      expect(popup.hookType, isNull);
+      expect(popup.isCampaign, isFalse);
+    });
+
+    test('an absent hook_type key is not a campaign (regression guard)', () {
+      final popup = LaunchPopupModel.fromMap(popupMap());
 
       expect(popup.hookType, isNull);
       expect(popup.isCampaign, isFalse);
