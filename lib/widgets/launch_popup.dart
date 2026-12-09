@@ -175,8 +175,10 @@ class _LaunchPopupWidgetState extends State<LaunchPopupWidget> {
     // showDialog<bool> resolves to `true` only when the Close button popped
     // it explicitly; a barrier tap or the system back gesture resolves to
     // `null`, which is exactly the reflex-dismissal signal this analytics
-    // event exists to capture. Seen-state (idKey) is unaffected — it is
-    // still written only inside the Close button's onPressed, unchanged.
+    // event exists to capture. Seen-state (idKey) is written by the Close
+    // button's onPressed and, since S04-01, also after a campaign CTA tap:
+    // the user acted on the popup, so it must not re-show. A barrier tap or
+    // system back stays re-showable (plan 039).
     final closedExplicitly = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
@@ -217,6 +219,13 @@ class _LaunchPopupWidgetState extends State<LaunchPopupWidget> {
         );
       },
     );
+
+    // S04-01: a campaign CTA tap navigated away from the dialog (e.g. to
+    // the donation screen), so the popup counts as acted-on rather than
+    // dismissed — write the seen-state the Close button writes.
+    if (campaignCtaTapped) {
+      await SeenPopupIds.add(prefs, idKey, popup.id);
+    }
 
     AnalyticsService.maybeInstance?.track(
       'popup_dismissed',
@@ -271,9 +280,16 @@ class _LaunchPopupWidgetState extends State<LaunchPopupWidget> {
         );
         if (href.startsWith('app://')) {
           final routePath = href.substring(6);
-          if (context.mounted) {
-            context.router.pushPath(routePath);
-          }
+          // S04-01: pop the dialog before pushing so the target route is
+          // not stacked under a still-open dialog. The programmatic pop
+          // resolves showDialog to null, so this tap's popup_dismissed
+          // carries dismiss_method 'barrier_or_back' — acceptable, there
+          // is no dedicated method for navigating away from the dialog.
+          // The router is captured before the pop so it does not depend on
+          // the dialog's context afterwards.
+          final router = context.router;
+          if (context.mounted) Navigator.of(context).pop();
+          router.pushPath(routePath);
           return;
         }
         // External or mailto links
