@@ -108,4 +108,34 @@ void main() {
     expect(prefs.getBool(SupporterStatusService.hasSupportedKey), isNull);
     expect(prefs.getKeys(), isEmpty);
   });
+
+  test('a restored purchase event sets the flag', () async {
+    PurchaseManager().processPurchaseUpdatesForTesting([
+      purchaseDetails('support_pourover_monthly', PurchaseStatus.restored),
+    ]);
+    await flushAsyncWrites();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(SupporterStatusService.hasSupportedKey), isTrue);
+  });
+
+  test('a restored event still fires no screen callback', () async {
+    final manager = PurchaseManager();
+    var callbacks = 0;
+    manager.setDeliverProductCallback((_) => callbacks++);
+    manager.setPurchaseErrorCallback((_) => callbacks++);
+    manager.setPurchaseCancelledCallback((_) => callbacks++);
+    addTearDown(() {
+      manager.setDeliverProductCallback(null);
+      manager.setPurchaseErrorCallback(null);
+      manager.setPurchaseCancelledCallback(null);
+    });
+
+    manager.processPurchaseUpdatesForTesting([
+      purchaseDetails('support_pourover_monthly', PurchaseStatus.restored),
+    ]);
+    await flushAsyncWrites();
+
+    expect(callbacks, 0);
+  });
 }

@@ -88,11 +88,16 @@ class PurchaseManager {
           purchaseDetails.status != PurchaseStatus.pending) {
         _requestedSubscription = null;
       }
-      if (purchaseDetails.status == PurchaseStatus.purchased) {
-        // Every completed purchase marks this install as having supported
-        // the app. Written before delivery, fire-and-forget, so it does not
-        // depend on a screen being registered or delay purchase handling.
+      // A completed or restored purchase marks this install as having
+      // supported the app. Written before delivery, fire-and-forget, so it
+      // does not depend on a screen being registered or delay purchase
+      // handling. A restored purchase sets the flag and nothing else: it
+      // still fires no screen callback.
+      if (purchaseDetails.status == PurchaseStatus.purchased ||
+          purchaseDetails.status == PurchaseStatus.restored) {
         unawaited(_supporterStatus.recordSupported());
+      }
+      if (purchaseDetails.status == PurchaseStatus.purchased) {
         // Renewals can arrive on launch. Only thank the user for a subscription
         // they just requested; restore and renewal events are not new tips.
         if (!monthlyProducts.contains(purchaseDetails.productID) ||
