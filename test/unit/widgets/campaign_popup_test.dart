@@ -839,6 +839,134 @@ void main() {
 
       expect(_dialogTitleText(tester), "What's new");
     });
+
+    // S04-01: the campaign Donate CTA must mark the popup seen, and an
+    // `app://` link tap must not leave the target route under the dialog.
+    testWidgets('tapping the campaign CTA marks the popup seen — a fresh '
+        'check does not show it again, and the CTA analytics are unchanged',
+        (tester) async {
+      final popup = _makePopup(
+        id: 40,
+        hookType: 'coffee_day',
+        campaignEndsAt: DateTime.utc(2100, 1, 1),
+      );
+      final router = _RecordingStackRouter();
+
+      await tester.pumpWidget(
+        _host(
+          LaunchPopupWidget(
+            fetchPopupOverride: (context, locale) async => popup,
+          ),
+          router: router,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Support Timer.Coffee'));
+      await tester.pumpAndSettle();
+
+      // The CTA acted on the popup, so seen-state is written (S04-01) —
+      // both the last-id key and the SeenPopupIds history list.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('lastPopupId_en'), 40);
+      expect(prefs.getStringList('lastPopupId_en_history'), contains('40'));
+
+      // Analytics semantics unchanged (S04-01): the CTA dismissal is still
+      // reported as 'cta' and still suppresses support_prompt_dismissed.
+      final popupDismissed = _eventsNamed('popup_dismissed');
+      expect(popupDismissed, hasLength(1));
+      expect(popupDismissed.single['properties']['dismiss_method'], 'cta');
+      expect(_eventsNamed('support_prompt_dismissed'), isEmpty);
+
+      // A fresh session-guard reset and re-pump is the checkForNewPopup
+      // equivalent: the popup must not show again.
+      LaunchPopupWidget.resetForTesting();
+      await tester.pumpWidget(
+        _host(
+          LaunchPopupWidget(
+            fetchPopupOverride: (context, locale) async => popup,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('a barrier dismissal of an active-campaign popup still does '
+        'not write seen-state — a reflex dismissal must re-show (plan 039)',
+        (tester) async {
+      final popup = _makePopup(
+        id: 41,
+        hookType: 'black_friday',
+        campaignEndsAt: DateTime.utc(2100, 1, 1),
+      );
+
+      await tester.pumpWidget(
+        _host(
+          LaunchPopupWidget(
+            fetchPopupOverride: (context, locale) async => popup,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('lastPopupId_en'), isNull);
+      expect(
+        prefs.getStringList('lastPopupId_en_history') ?? const <String>[],
+        isNot(contains('41')),
+      );
+    });
+
+    // Placed in this file (not launch_popup_analytics_test.dart) because the
+    // recording-router harness lives here and must not be duplicated.
+    testWidgets('an app:// markdown link tap closes the dialog before '
+        'navigating and still logs popup_link_tapped with href_type '
+        'deep_link (S04-01)', (tester) async {
+      final popup = _makePopup(
+        id: 43,
+        content: '[Open donate](app:///donate)',
+      );
+      final router = _RecordingStackRouter();
+
+      await tester.pumpWidget(
+        _host(
+          LaunchPopupWidget(
+            fetchPopupOverride: (context, locale) async => popup,
+          ),
+          router: router,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open donate'));
+      await tester.pumpAndSettle();
+
+      // The target route must not sit under a still-open dialog (S04-01).
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(router.pushedPath, '/donate');
+
+      final tapped = _eventsNamed('popup_link_tapped');
+      expect(tapped, hasLength(1));
+      expect(tapped.single['properties']['popup_id'], 43);
+      expect(tapped.single['properties']['source_screen'], 'home');
+      expect(tapped.single['properties']['href_type'], 'deep_link');
+
+      // Documented consequence of the fix: the programmatic pop resolves
+      // showDialog to null, so the dismissal reads barrier_or_back for a
+      // deep-link tap.
+      final popupDismissed = _eventsNamed('popup_dismissed');
+      expect(popupDismissed, hasLength(1));
+      expect(
+        popupDismissed.single['properties']['dismiss_method'],
+        'barrier_or_back',
+      );
+    });
   });
 
   group('finish card (whats_new_card.dart)', () {
