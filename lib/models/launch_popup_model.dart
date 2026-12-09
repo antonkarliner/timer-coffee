@@ -39,8 +39,14 @@ class LaunchPopupModel {
   /// goal bar instead of silently degrading to an ordinary popup until the
   /// next app release. The database CHECK constraint, the admin edge
   /// function and the admin dropdown remain the gatekeepers of which
-  /// values can exist; this supersedes plan 054's deliberate
-  /// normalize-unknown-hooks-to-null decision.
+  /// values can exist. This reverses the fail-closed rule of plans 052 A3
+  /// and 054 Item B (an unknown hook becomes an ordinary popup, so that
+  /// server-side data cannot change an older build in the highest-earning
+  /// channel): for a donation campaign, failing closed removes the CTA
+  /// from every shipped build until an app release. It relies on the
+  /// column's contract that a non-null hook_type is always a donation
+  /// campaign; a hook that is not one needs a branch here, shipped in an
+  /// app release.
   factory LaunchPopupModel.fromMap(Map<String, dynamic> map) {
     final rawPlatform = (map['platform'] as String?)?.toLowerCase() ?? 'all';
     final normalizedPlatform =
