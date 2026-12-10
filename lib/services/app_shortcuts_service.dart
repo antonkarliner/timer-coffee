@@ -36,11 +36,6 @@ class AppShortcutsService {
 
   bool _routerReady = false;
 
-  /// Paths of launches queued before [routerReady]. Exposed for tests.
-  @visibleForTesting
-  List<String> get pendingLaunchPathsForTesting =>
-      List.unmodifiable(_pendingLaunchPaths);
-
   /// Whether this platform can host quick actions. `defaultTargetPlatform`
   /// rather than `Platform.isIOS` keeps the check honest in tests and makes
   /// desktop shells no-ops; web is excluded outright.

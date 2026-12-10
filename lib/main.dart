@@ -826,7 +826,12 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
             (await _lastRecipeShortcut())?.path,
       );
       unawaited(
-        _appShortcuts!.initialize(_handleShortcutLaunch),
+        _appShortcuts!.initialize(_handleShortcutLaunch).catchError(
+          (Object e) => AppLogger.warning(
+            'Failed to initialize home-screen shortcuts',
+            errorObject: e,
+          ),
+        ),
       );
       widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
       ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
@@ -996,9 +1001,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     if (shortcuts == null) return;
     final context = widget.appRouter.navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-    final loc = AppLocalizations.of(context)!;
-    final lastRecipe = await _lastRecipeShortcut();
     try {
+      final loc = AppLocalizations.of(context)!;
+      final lastRecipe = await _lastRecipeShortcut();
       await shortcuts.setShortcuts(
         startBrewingTitle: loc.shortcutStartBrewing,
         lastRecipeTitle: loc.shortcutLastRecipe,
@@ -1019,24 +1024,35 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// when there is no brew at all or the recipe is gone or tombstoned, the
   /// same two checks the coffee journey card makes for its last-brewed tile.
   Future<({String path, String name})?> _lastRecipeShortcut() async {
-    final stats = await widget.database.userStatsDao.fetchRecentStats(
-      limit: 1,
-    );
-    if (stats.isEmpty) return null;
-    final stat = stats.first;
-    if (await widget.database.recipesDao.isRecipeTombstoned(stat.recipeId)) {
+    try {
+      final stats = await widget.database.userStatsDao.fetchRecentStats(
+        limit: 1,
+      );
+      if (stats.isEmpty) return null;
+      final stat = stats.first;
+      if (await widget.database.recipesDao.isRecipeTombstoned(stat.recipeId)) {
+        return null;
+      }
+      final recipe = await widget.database.recipesDao.getRecipeModelById(
+        stat.recipeId,
+        ResolvedAppLocale.languageCode.value ??
+            widget.initialLocale.languageCode,
+      );
+      if (recipe == null) return null;
+      // The route needs the recipe's own method id, not the one of the brew.
+      return (
+        path: '/recipes/${recipe.brewingMethodId}/${recipe.id}',
+        name: recipe.name,
+      );
+    } catch (e) {
+      // The plugin calls this without awaiting it, and a shortcut is never
+      // worth an unhandled error: no last recipe instead.
+      AppLogger.warning(
+        'Failed to resolve the last-recipe shortcut',
+        errorObject: e,
+      );
       return null;
     }
-    final recipe = await widget.database.recipesDao.getRecipeModelById(
-      stat.recipeId,
-      ResolvedAppLocale.languageCode.value ?? widget.initialLocale.languageCode,
-    );
-    if (recipe == null) return null;
-    // The route needs the recipe's own method id, not the one of the brew.
-    return (
-      path: '/recipes/${recipe.brewingMethodId}/${recipe.id}',
-      name: recipe.name,
-    );
   }
 
   void _setupNotificationTapHandler() {

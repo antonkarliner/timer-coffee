@@ -152,8 +152,8 @@ void main() {
         });
     await service.initialize(delivered.add);
 
-    expect(delivered, isEmpty);
-    expect(service.pendingLaunchPathsForTesting, ['/beans']);
+    expect(delivered, isEmpty,
+        reason: 'nothing may open before the router exists');
 
     service.routerReady();
     expect(delivered, ['/beans']);
