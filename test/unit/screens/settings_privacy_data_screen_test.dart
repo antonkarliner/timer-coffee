@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/bean_recommendation_model.dart';
 import 'package:coffee_timer/providers/recommendation_provider.dart';
+import 'package:coffee_timer/screens/settings/library_check_screen.dart';
 import 'package:coffee_timer/screens/settings/settings_privacy_data_screen.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/clients/bean_recommendation_client.dart';
@@ -122,6 +123,11 @@ void main() {
       home: const SettingsPrivacyDataScreen(),
     ),
   );
+
+  testWidgets('exposes the hidden recovery entry on iOS', (tester) async {
+    await tester.pumpWidget(app());
+    expect(find.byType(LibraryCheckHeading), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   Finder suggestionsRow() => find.byWidgetPredicate(
     (widget) =>

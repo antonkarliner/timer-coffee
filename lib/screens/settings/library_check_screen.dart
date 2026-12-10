@@ -1,4 +1,5 @@
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -70,8 +71,9 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
     final sync = context.read<DatabaseProvider>();
     final analytics = context.read<AnalyticsService>();
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
     final lines = [
-      'Timer.Coffee Android support report',
+      'Timer.Coffee ${isIOS ? 'iOS' : 'Android'} support report',
       'Locale: $locale',
       'Session: ${user == null
           ? "offline / signed out"
@@ -92,10 +94,18 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
       lines.add('App version: unavailable');
     }
     try {
-      final device = await DeviceInfoPlugin().androidInfo;
-      lines.add(
-        'Device: ${device.manufacturer} ${device.model}, Android ${device.version.release} (API ${device.version.sdkInt})',
-      );
+      final info = DeviceInfoPlugin();
+      if (isIOS) {
+        final device = await info.iosInfo;
+        lines.add(
+          'Device: ${device.utsname.machine}, iOS ${device.systemVersion}',
+        );
+      } else {
+        final device = await info.androidInfo;
+        lines.add(
+          'Device: ${device.manufacturer} ${device.model}, Android ${device.version.release} (API ${device.version.sdkInt})',
+        );
+      }
     } catch (_) {
       lines.add('Device information: unavailable');
     }

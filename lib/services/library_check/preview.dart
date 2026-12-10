@@ -18,7 +18,9 @@ Future<RecoveryPreview> previewGuestRecovery(
   String? restoreToken,
 }) async {
   final folder = await getApplicationDocumentsDirectory();
-  await applyWorkaroundToOpenSqlite3OnOldAndroidVersions();
+  if (Platform.isAndroid) {
+    await applyWorkaroundToOpenSqlite3OnOldAndroidVersions();
+  }
   return Isolate.run(
     () => runGuestRecovery(folder, current, query, restoreToken: restoreToken),
   );

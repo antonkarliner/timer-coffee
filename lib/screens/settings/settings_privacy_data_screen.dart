@@ -168,7 +168,10 @@ class SettingsPrivacyDataScreen extends StatelessWidget {
           ),
         SettingsSection(
           header: l10n.settingsYourDataHeader,
-          headerWidget: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          headerWidget:
+              !kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS)
               ? LibraryCheckHeading(title: l10n.settingsYourDataHeader)
               : null,
           children: [
