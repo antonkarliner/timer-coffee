@@ -504,6 +504,8 @@
   "favorite": "Favorite",
   "notFavorite": "Not Favorite",
   "myBeans": "My Beans",
+  "shortcutStartBrewing": "Start brewing",
+  "shortcutLastRecipe": "Last recipe",
   "signIn": "Sign In",
   "signOut": "Sign out",
   "signInWithApple": "Sign in with Apple",

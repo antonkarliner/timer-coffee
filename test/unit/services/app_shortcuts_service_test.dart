@@ -1,0 +1,196 @@
+import 'package:coffee_timer/services/app_shortcuts_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // No federated platform implementation registers in a unit test, so
+  // QuickActions() falls back to MethodChannelQuickActions, which talks on
+  // this channel.
+  const channel = MethodChannel('plugins.flutter.io/quick_actions');
+
+  final channelCalls = <MethodCall>[];
+
+  void recordCalls() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          return null;
+        });
+  }
+
+  /// Drives the Dart-side handler the plugin registers in `initialize`,
+  /// the way a warm-start `launch` push arrives from native code.
+  Future<void> simulateNativeLaunch(String type) {
+    return TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('launch', type),
+          ),
+          (ByteData? data) {},
+        );
+  }
+
+  /// Lets the service's launch handling settle: the plugin invokes the
+  /// handler without awaiting it, and a last-recipe delivery resolves its
+  /// path asynchronously before it is delivered or queued.
+  Future<void> flushLaunchHandling() => Future<void>.delayed(Duration.zero);
+
+  setUp(() {
+    channelCalls.clear();
+  });
+
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('publishes the three shortcuts in order with localized titles', () async {
+    recordCalls();
+    final service = AppShortcutsService();
+    await service.setShortcuts(
+      startBrewingTitle: 'Start brewing',
+      lastRecipeTitle: 'Last recipe',
+      myBeansTitle: 'My Beans',
+      lastRecipeRoutePath: '/recipes/v60/recipe-1',
+      lastRecipeSubtitle: 'V60',
+    );
+
+    expect(channelCalls, hasLength(1));
+    expect(channelCalls.single.method, 'setShortcutItems');
+    expect(channelCalls.single.arguments, [
+      {'type': 'start_brewing', 'localizedTitle': 'Start brewing', 'icon': null},
+      {
+        'type': 'last_recipe',
+        'localizedTitle': 'Last recipe',
+        'localizedSubtitle': 'V60',
+        'icon': null,
+      },
+      {'type': 'my_beans', 'localizedTitle': 'My Beans', 'icon': null},
+    ]);
+  });
+
+  test('omits the last-recipe shortcut when there is no last brew', () async {
+    recordCalls();
+    final service = AppShortcutsService();
+    await service.setShortcuts(
+      startBrewingTitle: 'Start brewing',
+      lastRecipeTitle: 'Last recipe',
+      myBeansTitle: 'My Beans',
+    );
+
+    final items = channelCalls.single.arguments as List<dynamic>;
+    expect(items, hasLength(2));
+    expect(
+      items.map((item) => item['type']),
+      ['start_brewing', 'my_beans'],
+    );
+  });
+
+  test('unsupported platform makes no calls', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    recordCalls();
+    final service = AppShortcutsService(
+      resolveLastRecipePath: () async => '/recipes/v60/recipe-1',
+    );
+    await service.initialize((path) {});
+    await service.setShortcuts(
+      startBrewingTitle: 'Start brewing',
+      lastRecipeTitle: 'Last recipe',
+      myBeansTitle: 'My Beans',
+    );
+
+    expect(channelCalls, isEmpty);
+  });
+
+  test('a launch action of each type yields its route path', () async {
+    recordCalls();
+    final service = AppShortcutsService(
+      resolveLastRecipePath: () async => '/recipes/v60/recipe-1',
+    );
+    final delivered = <String>[];
+    await service.initialize(delivered.add);
+    service.routerReady();
+
+    await simulateNativeLaunch('start_brewing');
+    await simulateNativeLaunch('last_recipe');
+    await simulateNativeLaunch('my_beans');
+    await flushLaunchHandling();
+
+    expect(delivered, ['/', '/recipes/v60/recipe-1', '/beans']);
+  });
+
+  test('an unknown shortcut type is dropped', () async {
+    recordCalls();
+    final service = AppShortcutsService();
+    final delivered = <String>[];
+    await service.initialize(delivered.add);
+    service.routerReady();
+
+    await simulateNativeLaunch('some_other_app_action');
+
+    expect(delivered, isEmpty);
+  });
+
+  test('a launch before the router is ready is delivered once it is', () async {
+    recordCalls();
+    final service = AppShortcutsService(
+      resolveLastRecipePath: () async => '/recipes/v60/recipe-1',
+    );
+    final delivered = <String>[];
+    // A cold start delivers the launch action during initialize, before the
+    // first frame has built the router's navigator.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          return call.method == 'getLaunchAction' ? 'my_beans' : null;
+        });
+    await service.initialize(delivered.add);
+
+    expect(delivered, isEmpty);
+    expect(service.pendingLaunchPathsForTesting, ['/beans']);
+
+    service.routerReady();
+    expect(delivered, ['/beans']);
+  });
+
+  test('a cold-start launch resolves its path from the resolver', () async {
+    recordCalls();
+    final service = AppShortcutsService(
+      resolveLastRecipePath: () async => '/recipes/v60/recipe-1',
+    );
+    final delivered = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          return call.method == 'getLaunchAction' ? 'last_recipe' : null;
+        });
+    await service.initialize(delivered.add);
+    await flushLaunchHandling();
+    service.routerReady();
+
+    expect(delivered, ['/recipes/v60/recipe-1']);
+  });
+
+  test('no last-recipe path drops the last-recipe launch', () async {
+    recordCalls();
+    final service = AppShortcutsService(resolveLastRecipePath: () async => null);
+    final delivered = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          return call.method == 'getLaunchAction' ? 'last_recipe' : null;
+        });
+    await service.initialize(delivered.add);
+    await flushLaunchHandling();
+    service.routerReady();
+    await flushLaunchHandling();
+
+    expect(delivered, isEmpty);
+  });
+}

@@ -262,6 +262,8 @@
   "favorite": "收藏",
   "notFavorite": "未收藏",
   "myBeans": "我的咖啡豆",
+  "shortcutStartBrewing": "开始冲煮",
+  "shortcutLastRecipe": "最近的配方",
   "signIn": "登录",
   "signOut": "退出",
   "signInWithApple": "使用 Apple 登录",
