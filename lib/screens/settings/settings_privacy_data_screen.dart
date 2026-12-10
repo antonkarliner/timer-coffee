@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 
+import 'library_check_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/bean_recommendation_model.dart';
 import '../../providers/recommendation_provider.dart';
@@ -167,6 +168,9 @@ class SettingsPrivacyDataScreen extends StatelessWidget {
           ),
         SettingsSection(
           header: l10n.settingsYourDataHeader,
+          headerWidget: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? LibraryCheckHeading(title: l10n.settingsYourDataHeader)
+              : null,
           children: [
             const DataExportSection(),
             SettingsNavRow(

@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "Sammlung von diesem Gerät entfernen",
   "libraryRemoveWarning": "Die lokale Sammlung dieses Kontos wird entfernt. Anzahl der Einträge: {count}. Daten, die nur auf diesem Gerät gespeichert sind, gehen verloren. Synchronisierte Daten bleiben in deinem Konto.",
   "libraryOpenGuest": "Gastsammlung öffnen",
-  "libraryCloudUnconfirmed": "Einträge ohne bestätigte Cloud-Kopie: {count}."
+  "libraryCloudUnconfirmed": "Einträge ohne bestätigte Cloud-Kopie: {count}.",
+  "supportReportTitle": "Supportbericht",
+  "supportReportIntro": "Prüfe Geräteinformationen, Synchronisierung, Analyseeinstellungen und Bibliotheksstatistik vor dem Teilen. Alle Felder sind optional.",
+  "supportReportIssue": "Was ist passiert?",
+  "supportRecoveryMerge": "Wiederherstellen und zusammenführen",
+  "supportRecoveryConsent": "Wenn dies deine alte Bibliothek ist, füge die als bereit markierten Einträge deiner Gastbibliothek hinzu. Vorhandene Einträge bleiben erhalten.",
+  "supportRecoveryPreview": "Wiederherstellung prüfen",
+  "supportReportRun": "Bericht erstellen",
+  "supportReportCopy": "Bericht kopieren",
+  "supportReportCopied": "Bericht kopiert",
+  "supportReportMailError": "Die E-Mail-App konnte nicht geöffnet werden. Kopiere den Bericht und sende ihn an support@timer.coffee."
 }

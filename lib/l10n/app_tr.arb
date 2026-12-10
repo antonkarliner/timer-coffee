@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "Arşivi bu cihazdan kaldır",
   "libraryRemoveWarning": "Bu hesabın cihazdaki arşivi ({count} kayıt) kaldırılacak. Yalnızca bu cihazda kayıtlı veriler kaybolacak. Eşitlenmiş veriler hesabınızda kalacak.",
   "libraryOpenGuest": "Misafir arşivini aç",
-  "libraryCloudUnconfirmed": "Bulut kopyası doğrulanamayan kayıt sayısı: {count}."
+  "libraryCloudUnconfirmed": "Bulut kopyası doğrulanamayan kayıt sayısı: {count}.",
+  "supportReportTitle": "Destek raporu",
+  "supportReportIntro": "Paylaşmadan önce cihaz bilgilerini, eşitleme durumunu, analiz ayarlarını ve kitaplıktaki öğe sayılarını inceleyin. Tüm alanlar isteğe bağlıdır.",
+  "supportReportIssue": "Ne oldu?",
+  "supportRecoveryMerge": "Geri yükle ve birleştir",
+  "supportRecoveryConsent": "Bu eski arşiv size aitse hazır kayıtları mevcut misafir arşivinize ekleyin. Mevcut kayıtlar korunur.",
+  "supportRecoveryPreview": "Kurtarma önizlemesi",
+  "supportReportRun": "Rapor hazırla",
+  "supportReportCopy": "Raporu kopyala",
+  "supportReportCopied": "Rapor kopyalandı",
+  "supportReportMailError": "E-posta açılamadı. Raporu kopyalayıp support@timer.coffee adresine gönderin."
 }

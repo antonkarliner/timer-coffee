@@ -1779,5 +1779,15 @@
   "libraryRemoveOnSignOut": "이 기기에서 라이브러리 삭제",
   "libraryRemoveWarning": "이 계정의 기기 내 라이브러리({count}개 항목)를 삭제해요. 이 기기에만 저장된 데이터는 사라지며 동기화된 데이터는 계정에 남아요.",
   "libraryOpenGuest": "게스트 라이브러리 열기",
-  "libraryCloudUnconfirmed": "클라우드에 저장됐는지 확인할 수 없는 항목 수: {count}개."
+  "libraryCloudUnconfirmed": "클라우드에 저장됐는지 확인할 수 없는 항목 수: {count}개.",
+  "supportReportTitle": "지원 보고서",
+  "supportReportIntro": "공유하기 전에 기기 정보, 동기화 상태, 분석 설정 및 보관함 항목 수를 확인하세요. 모든 입력란은 선택 사항입니다.",
+  "supportReportIssue": "어떤 문제가 있었나요?",
+  "supportRecoveryMerge": "복원 및 병합",
+  "supportRecoveryConsent": "이전 라이브러리가 본인의 것이라면 준비된 항목을 현재 게스트 라이브러리에 추가하세요. 기존 항목은 유지됩니다.",
+  "supportRecoveryPreview": "복구 미리보기",
+  "supportReportRun": "보고서 작성",
+  "supportReportCopy": "보고서 복사",
+  "supportReportCopied": "보고서를 복사했어요",
+  "supportReportMailError": "이메일 앱을 열 수 없습니다. 보고서를 복사해 support@timer.coffee로 보내 주세요."
 }

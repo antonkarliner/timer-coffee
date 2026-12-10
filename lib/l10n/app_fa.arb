@@ -1781,5 +1781,15 @@
   "libraryRemoveOnSignOut": "حذف کتابخانه از این دستگاه",
   "libraryRemoveWarning": "کتابخانهٔ محلی این حساب ({count} مورد) حذف می‌شود. داده‌هایی که فقط روی این دستگاه ذخیره شده‌اند از دست می‌روند. داده‌های همگام‌شده در حساب شما باقی می‌مانند.",
   "libraryOpenGuest": "باز کردن کتابخانهٔ مهمان",
-  "libraryCloudUnconfirmed": "تعداد مواردی که نسخهٔ ابری آن‌ها تأیید نشد: {count}."
+  "libraryCloudUnconfirmed": "تعداد مواردی که نسخهٔ ابری آن‌ها تأیید نشد: {count}.",
+  "supportReportTitle": "گزارش پشتیبانی",
+  "supportReportIntro": "پیش از ارسال، اطلاعات دستگاه، همگام‌سازی، تنظیمات تحلیل و تعداد موارد کتابخانه را بررسی کنید. همهٔ فیلدها اختیاری هستند.",
+  "supportReportIssue": "چه اتفاقی افتاد؟",
+  "supportRecoveryMerge": "بازیابی و ادغام",
+  "supportRecoveryConsent": "اگر این کتابخانهٔ قدیمی مال شماست، موارد آماده را به کتابخانهٔ مهمان فعلی اضافه کنید. موارد موجود حفظ می‌شوند.",
+  "supportRecoveryPreview": "پیش‌نمایش بازیابی",
+  "supportReportRun": "آماده‌سازی گزارش",
+  "supportReportCopy": "کپی گزارش",
+  "supportReportCopied": "گزارش کپی شد",
+  "supportReportMailError": "ایمیل باز نشد. گزارش را کپی کنید و به support@timer.coffee بفرستید."
 }

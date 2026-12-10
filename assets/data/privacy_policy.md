@@ -1,12 +1,14 @@
 # Privacy Policy for Timer.Coffee
 
-Last Updated: 09.12.2026
+Last Updated: 10.12.2026
 
 1. INTRODUCTION
 
 Timer.Coffee respects your privacy and is committed to handling your data responsibly. This Privacy Policy explains what data we collect, how we use it, how long we keep it, and how you can request deletion when you use the Timer.Coffee mobile app and our website, including the roaster dashboard.
 
 2. DATA COLLECTION AND USAGE
+
+On Android, you can prepare a support report on your device. It includes the app version, device model and Android version, app language, sign-in state, analytics settings, private recipe sync timestamp when available, and local library counts. For a guest session, the read-only preview compares the legacy and current guest libraries by record ID and reports counts of possible additions, overlaps and conflicts for recipes, preferences, bags and brews. If you choose Restore and merge, the app saves a private on-device backup of the current guest database and copies eligible missing records from the old library into the current guest library. The backup stays in app storage. You can optionally include your name, a description and a recipe title fragment to check. You can review the exact report before copying it or sending it to support@timer.coffee through your email app. Preparing the report does not send it.
 
 In plain language, we collect the data we need to keep your brews and recipes saved, sync your content across devices, run optional features like profiles and notifications, and understand when something is broken.
 

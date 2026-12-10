@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "从这台设备移除资料库",
   "libraryRemoveWarning": "此操作会移除这个账号在设备上的资料库（共 {count} 条记录）。仅保存在这台设备上的数据将会丢失，已同步的数据仍会保留在账号中。",
   "libraryOpenGuest": "打开访客资料库",
-  "libraryCloudUnconfirmed": "无法确认云端副本的记录数：{count}。"
+  "libraryCloudUnconfirmed": "无法确认云端副本的记录数：{count}。",
+  "supportReportTitle": "支持报告",
+  "supportReportIntro": "分享前可查看设备信息、同步状态、分析设置和资料库条目数量。所有字段均为选填。",
+  "supportReportIssue": "发生了什么问题？",
+  "supportRecoveryMerge": "恢复并合并",
+  "supportRecoveryConsent": "如果这个旧资料库属于你，可将已就绪的记录添加到当前访客资料库。现有记录会保留。",
+  "supportRecoveryPreview": "预览恢复内容",
+  "supportReportRun": "生成报告",
+  "supportReportCopy": "复制报告",
+  "supportReportCopied": "报告已复制",
+  "supportReportMailError": "无法打开邮件应用。请复制报告并发送至 support@timer.coffee。"
 }

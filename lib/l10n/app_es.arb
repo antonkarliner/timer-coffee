@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "Eliminar la biblioteca de este dispositivo",
   "libraryRemoveWarning": "Se eliminará la biblioteca local de esta cuenta. Número de registros: {count}. Perderás los datos guardados únicamente en este dispositivo. Los datos sincronizados seguirán en tu cuenta.",
   "libraryOpenGuest": "Abrir la biblioteca de invitado",
-  "libraryCloudUnconfirmed": "Registros cuya copia en la nube no se ha podido confirmar: {count}."
+  "libraryCloudUnconfirmed": "Registros cuya copia en la nube no se ha podido confirmar: {count}.",
+  "supportReportTitle": "Informe de soporte",
+  "supportReportIntro": "Revisa los datos del dispositivo, la sincronización, los ajustes de analítica y los recuentos de la biblioteca antes de enviarlos. Todos los campos son opcionales.",
+  "supportReportIssue": "¿Qué ha ocurrido?",
+  "supportRecoveryMerge": "Restaurar y combinar",
+  "supportRecoveryConsent": "Si esta biblioteca antigua es tuya, añade los registros listos a tu biblioteca de invitado. Se conservarán los registros existentes.",
+  "supportRecoveryPreview": "Vista previa de la recuperación",
+  "supportReportRun": "Preparar informe",
+  "supportReportCopy": "Copiar informe",
+  "supportReportCopied": "Informe copiado",
+  "supportReportMailError": "No se pudo abrir el correo. Copia el informe y envíalo a support@timer.coffee."
 }

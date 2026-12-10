@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "Rimuovi la libreria da questo dispositivo",
   "libraryRemoveWarning": "La libreria locale di questo account verrà rimossa. Numero di elementi: {count}. I dati salvati solo su questo dispositivo andranno persi. I dati sincronizzati rimarranno nell’account.",
   "libraryOpenGuest": "Apri la libreria ospite",
-  "libraryCloudUnconfirmed": "Elementi per i quali non è stato possibile confermare una copia nel cloud: {count}."
+  "libraryCloudUnconfirmed": "Elementi per i quali non è stato possibile confermare una copia nel cloud: {count}.",
+  "supportReportTitle": "Rapporto per l’assistenza",
+  "supportReportIntro": "Prima di condividere il rapporto, controlla i dati del dispositivo, la sincronizzazione, le impostazioni di analisi e i conteggi della libreria. Tutti i campi sono facoltativi.",
+  "supportReportIssue": "Cosa è successo?",
+  "supportRecoveryMerge": "Ripristina e unisci",
+  "supportRecoveryConsent": "Se questa vecchia raccolta è tua, aggiungi le voci pronte alla raccolta ospite attuale. Le voci esistenti vengono conservate.",
+  "supportRecoveryPreview": "Anteprima del recupero",
+  "supportReportRun": "Prepara rapporto",
+  "supportReportCopy": "Copia rapporto",
+  "supportReportCopied": "Rapporto copiato",
+  "supportReportMailError": "Impossibile aprire la posta. Copia il rapporto e invialo a support@timer.coffee."
 }

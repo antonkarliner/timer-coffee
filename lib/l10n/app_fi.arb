@@ -1511,5 +1511,15 @@
   "libraryRemoveOnSignOut": "Poista kirjasto tältä laitteelta",
   "libraryRemoveWarning": "Tämän tilin paikallinen kirjasto poistetaan. Merkintöjen määrä: {count}. Vain tälle laitteelle tallennetut tiedot menetetään. Synkronoidut tiedot säilyvät tililläsi.",
   "libraryOpenGuest": "Avaa vierailijan kirjasto",
-  "libraryCloudUnconfirmed": "Merkintöjä, joiden pilvikopiota ei voitu varmistaa: {count}."
+  "libraryCloudUnconfirmed": "Merkintöjä, joiden pilvikopiota ei voitu varmistaa: {count}.",
+  "supportReportTitle": "Tukiraportti",
+  "supportReportIntro": "Tarkista laitteen tiedot, synkronointi, analytiikka-asetukset ja kirjaston kohteiden määrät ennen jakamista. Kaikki kentät ovat valinnaisia.",
+  "supportReportIssue": "Mitä tapahtui?",
+  "supportRecoveryMerge": "Palauta ja yhdistä",
+  "supportRecoveryConsent": "Jos vanha kirjasto on sinun, lisää valmiit tietueet nykyiseen vieraskirjastoosi. Nykyiset tietueet säilyvät.",
+  "supportRecoveryPreview": "Palautuksen esikatselu",
+  "supportReportRun": "Luo raportti",
+  "supportReportCopy": "Kopioi raportti",
+  "supportReportCopied": "Raportti kopioitu",
+  "supportReportMailError": "Sähköpostia ei voitu avata. Kopioi raportti ja lähetä se osoitteeseen support@timer.coffee."
 }

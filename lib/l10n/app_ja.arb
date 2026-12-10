@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "この端末からライブラリを削除",
   "libraryRemoveWarning": "このアカウントの端末内のライブラリ（{count} 件）を削除します。この端末だけに保存したデータは失われます。同期済みのデータはアカウントに残ります。",
   "libraryOpenGuest": "ゲストのライブラリを開く",
-  "libraryCloudUnconfirmed": "クラウド上のコピーを確認できていない件数：{count} 件。"
+  "libraryCloudUnconfirmed": "クラウド上のコピーを確認できていない件数：{count} 件。",
+  "supportReportTitle": "サポートレポート",
+  "supportReportIntro": "共有する前に、端末情報、同期状況、分析設定、ライブラリの件数を確認できます。すべての項目は任意です。",
+  "supportReportIssue": "何が起きましたか？",
+  "supportRecoveryMerge": "復元して統合",
+  "supportRecoveryConsent": "以前のライブラリがご自身のものであれば、追加可能な項目を現在のゲストライブラリに追加できます。既存の項目は保持されます。",
+  "supportRecoveryPreview": "復元内容をプレビュー",
+  "supportReportRun": "レポートを作成",
+  "supportReportCopy": "レポートをコピー",
+  "supportReportCopied": "レポートをコピーしました",
+  "supportReportMailError": "メールを開けませんでした。レポートをコピーして support@timer.coffee に送信してください。"
 }

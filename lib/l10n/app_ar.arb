@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "إزالة المكتبة من هذا الجهاز",
   "libraryRemoveWarning": "ستُزال المكتبة المحلية لهذا الحساب. عدد السجلات: {count}. ستفقد البيانات المحفوظة على هذا الجهاز فقط. وستبقى البيانات التي تمت مزامنتها في حسابك.",
   "libraryOpenGuest": "فتح مكتبة الضيف",
-  "libraryCloudUnconfirmed": "عدد السجلات التي تعذّر التأكد من وجود نسخة منها في السحابة: {count}."
+  "libraryCloudUnconfirmed": "عدد السجلات التي تعذّر التأكد من وجود نسخة منها في السحابة: {count}.",
+  "supportReportTitle": "تقرير للدعم",
+  "supportReportIntro": "راجع معلومات الجهاز والمزامنة وإعدادات التحليلات وعدد عناصر المكتبة قبل المشاركة. جميع الحقول اختيارية.",
+  "supportReportIssue": "ماذا حدث؟",
+  "supportRecoveryMerge": "استعادة ودمج",
+  "supportRecoveryConsent": "إذا كانت المكتبة القديمة لك، فأضف السجلات الجاهزة إلى مكتبة الضيف الحالية. ستبقى السجلات الموجودة.",
+  "supportRecoveryPreview": "معاينة الاسترداد",
+  "supportReportRun": "إعداد التقرير",
+  "supportReportCopy": "نسخ التقرير",
+  "supportReportCopied": "تم نسخ التقرير",
+  "supportReportMailError": "تعذّر فتح البريد. انسخ التقرير وأرسله إلى support@timer.coffee."
 }

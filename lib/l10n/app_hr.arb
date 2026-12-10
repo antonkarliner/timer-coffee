@@ -1779,5 +1779,15 @@
   "libraryRemoveOnSignOut": "Ukloni zbirku s uređaja",
   "libraryRemoveWarning": "Lokalna zbirka ovog računa bit će uklonjena. Broj zapisa: {count}. Podaci spremljeni samo na ovom uređaju bit će izgubljeni. Sinkronizirani podaci ostat će na računu.",
   "libraryOpenGuest": "Otvori zbirku za goste",
-  "libraryCloudUnconfirmed": "Broj zapisa za koje nije moguće potvrditi kopiju u oblaku: {count}."
+  "libraryCloudUnconfirmed": "Broj zapisa za koje nije moguće potvrditi kopiju u oblaku: {count}.",
+  "supportReportTitle": "Izvješće za podršku",
+  "supportReportIntro": "Prije slanja pregledajte podatke o uređaju, sinkronizaciji, postavkama analitike i broju stavki u zbirci. Sva su polja neobavezna.",
+  "supportReportIssue": "Što se dogodilo?",
+  "supportRecoveryMerge": "Vrati i spoji",
+  "supportRecoveryConsent": "Ako je stara zbirka vaša, dodajte spremne zapise u trenutačnu zbirku gosta. Postojeći zapisi ostaju sačuvani.",
+  "supportRecoveryPreview": "Pregled oporavka",
+  "supportReportRun": "Pripremi izvješće",
+  "supportReportCopy": "Kopiraj izvješće",
+  "supportReportCopied": "Izvješće je kopirano",
+  "supportReportMailError": "Nije moguće otvoriti e-poštu. Kopirajte izvješće i pošaljite ga na support@timer.coffee."
 }

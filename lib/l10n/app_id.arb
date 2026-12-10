@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "Hapus koleksi dari perangkat ini",
   "libraryRemoveWarning": "Koleksi lokal akun ini ({count} entri) akan dihapus. Data yang hanya tersimpan di perangkat ini akan hilang. Data yang telah disinkronkan tetap tersimpan di akun Anda.",
   "libraryOpenGuest": "Buka koleksi tamu",
-  "libraryCloudUnconfirmed": "Jumlah entri yang salinannya di cloud belum dapat dipastikan: {count}."
+  "libraryCloudUnconfirmed": "Jumlah entri yang salinannya di cloud belum dapat dipastikan: {count}.",
+  "supportReportTitle": "Laporan dukungan",
+  "supportReportIntro": "Periksa informasi perangkat, sinkronisasi, pengaturan analitik, dan jumlah item di koleksi sebelum membagikan laporan. Semua kolom bersifat opsional.",
+  "supportReportIssue": "Apa yang terjadi?",
+  "supportRecoveryMerge": "Pulihkan dan gabungkan",
+  "supportRecoveryConsent": "Jika pustaka lama ini milik Anda, tambahkan data yang siap ke pustaka tamu saat ini. Data yang sudah ada akan dipertahankan.",
+  "supportRecoveryPreview": "Pratinjau pemulihan",
+  "supportReportRun": "Siapkan laporan",
+  "supportReportCopy": "Salin laporan",
+  "supportReportCopied": "Laporan disalin",
+  "supportReportMailError": "Email tidak dapat dibuka. Salin laporan dan kirim ke support@timer.coffee."
 }

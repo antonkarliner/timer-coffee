@@ -1659,5 +1659,15 @@
   "libraryRemoveOnSignOut": "Bibliotheek van dit apparaat verwijderen",
   "libraryRemoveWarning": "De lokale bibliotheek van dit account wordt verwijderd. Aantal items: {count}. Gegevens die alleen op dit apparaat staan gaan verloren. Gesynchroniseerde gegevens blijven in je account.",
   "libraryOpenGuest": "Gastbibliotheek openen",
-  "libraryCloudUnconfirmed": "Aantal items zonder bevestigde kopie in de cloud: {count}."
+  "libraryCloudUnconfirmed": "Aantal items zonder bevestigde kopie in de cloud: {count}.",
+  "supportReportTitle": "Ondersteuningsrapport",
+  "supportReportIntro": "Bekijk de apparaatgegevens, synchronisatie, analyse-instellingen en aantallen in je bibliotheek voordat je het rapport deelt. Alle velden zijn optioneel.",
+  "supportReportIssue": "Wat is er gebeurd?",
+  "supportRecoveryMerge": "Herstellen en samenvoegen",
+  "supportRecoveryConsent": "Als deze oude bibliotheek van jou is, voeg dan de beschikbare items toe aan je huidige gastbibliotheek. Bestaande items blijven behouden.",
+  "supportRecoveryPreview": "Herstel bekijken",
+  "supportReportRun": "Rapport opstellen",
+  "supportReportCopy": "Rapport kopiëren",
+  "supportReportCopied": "Rapport gekopieerd",
+  "supportReportMailError": "E-mail openen is mislukt. Kopieer het rapport en mail het naar support@timer.coffee."
 }

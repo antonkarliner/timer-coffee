@@ -1889,5 +1889,15 @@
   "libraryRemoveOnSignOut": "Fjern biblioteket fra denne enheten",
   "libraryRemoveWarning": "Det lokale biblioteket for denne kontoen vil bli fjernet. Antall oppføringer: {count}. Data som bare er lagret på denne enheten, går tapt. Synkroniserte data blir værende på kontoen.",
   "libraryOpenGuest": "Åpne gjestebiblioteket",
-  "libraryCloudUnconfirmed": "Oppføringer uten bekreftet kopi i skyen: {count}."
+  "libraryCloudUnconfirmed": "Oppføringer uten bekreftet kopi i skyen: {count}.",
+  "supportReportTitle": "Supportrapport",
+  "supportReportIntro": "Se gjennom enhetsinformasjon, synkronisering, analyseinnstillinger og antall oppføringer i biblioteket før du deler. Alle felt er valgfrie.",
+  "supportReportIssue": "Hva skjedde?",
+  "supportRecoveryMerge": "Gjenopprett og slå sammen",
+  "supportRecoveryConsent": "Hvis det gamle biblioteket er ditt, kan du legge de klargjorte oppføringene til i gjestebiblioteket. Eksisterende oppføringer beholdes.",
+  "supportRecoveryPreview": "Forhåndsvis gjenoppretting",
+  "supportReportRun": "Lag rapport",
+  "supportReportCopy": "Kopier rapport",
+  "supportReportCopied": "Rapporten er kopiert",
+  "supportReportMailError": "Kunne ikke åpne e-postappen. Kopier rapporten og send den til support@timer.coffee."
 }
