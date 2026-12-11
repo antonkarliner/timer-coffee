@@ -193,4 +193,72 @@ void main() {
 
     expect(delivered, isEmpty);
   });
+
+  test('launches pushed before the router is ready are queued in order', () async {
+    recordCalls();
+    final service = AppShortcutsService();
+    final delivered = <String>[];
+    await service.initialize(delivered.add);
+
+    // iOS pushes the cold-start action once the scene is active, which is
+    // before the first frame has built the router's navigator.
+    await simulateNativeLaunch('my_beans');
+    await simulateNativeLaunch('start_brewing');
+
+    expect(delivered, isEmpty,
+        reason: 'nothing may open before the router exists');
+
+    service.routerReady();
+    expect(delivered, ['/beans', '/'], reason: 'launches keep their order');
+
+    service.routerReady();
+    expect(delivered, ['/beans', '/'],
+        reason: 'a second routerReady delivers nothing');
+  });
+
+  test('one Android launch handed over twice opens once', () async {
+    recordCalls();
+    // Android pushes the action when the activity attaches and also returns
+    // it from getLaunchAction, which the plugin calls inside initialize.
+    var launchAction = 'my_beans';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          if (call.method != 'getLaunchAction') return null;
+          await simulateNativeLaunch(launchAction);
+          return launchAction;
+        });
+    for (final (action, path) in const [
+      ('my_beans', '/beans'),
+      ('start_brewing', '/'),
+      ('last_recipe', '/recipes/v60/recipe-1'),
+    ]) {
+      launchAction = action;
+      final delivered = <String>[];
+      final service = AppShortcutsService(
+        resolveLastRecipePath: () async => '/recipes/v60/recipe-1',
+      );
+      await service.initialize(delivered.add);
+      await flushLaunchHandling();
+
+      expect(delivered, isEmpty, reason: '$action: nothing before the router');
+
+      service.routerReady();
+      expect(delivered, [path], reason: action);
+    }
+  });
+
+  test('the same shortcut tapped twice after startup opens twice', () async {
+    recordCalls();
+    final service = AppShortcutsService();
+    final delivered = <String>[];
+    await service.initialize(delivered.add);
+    service.routerReady();
+
+    await simulateNativeLaunch('my_beans');
+    await simulateNativeLaunch('my_beans');
+    await flushLaunchHandling();
+
+    expect(delivered, ['/beans', '/beans']);
+  });
 }

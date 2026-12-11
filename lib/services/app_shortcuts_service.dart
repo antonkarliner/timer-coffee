@@ -52,10 +52,10 @@ class AppShortcutsService {
 
   /// Registers [onLaunch] with the plugin. Must run as early as possible:
   /// on Android a cold-start action is delivered as the result of
-  /// `getLaunchAction` inside `initialize`, and on iOS the native side
-  /// pushes it as soon as the scene becomes active. Launches that arrive
-  /// before [routerReady] are queued and delivered once it is. No-op on
-  /// unsupported platforms.
+  /// `getLaunchAction` inside `initialize` (and can also arrive as a push
+  /// from the same launch), and on iOS the native side pushes it as soon as
+  /// the scene becomes active. Launches that arrive before [routerReady] are
+  /// queued and delivered once it is. No-op on unsupported platforms.
   Future<void> initialize(void Function(String routePath) onLaunch) async {
     if (!isPlatformSupported) return;
     _onLaunch = onLaunch;
@@ -119,7 +119,12 @@ class AppShortcutsService {
     if (path == null) return;
     if (_routerReady) {
       _onLaunch?.call(path);
-    } else {
+      return;
+    }
+    // One Android launch can hand the same action over twice: pushed when
+    // the activity attaches, and returned by `getLaunchAction`. Nothing can
+    // be tapped twice before the first frame, so the repeat is dropped.
+    if (!_pendingLaunchPaths.contains(path)) {
       _pendingLaunchPaths.add(path);
     }
   }

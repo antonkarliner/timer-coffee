@@ -2,6 +2,7 @@ import 'package:coffee_timer/widgets/support_payment_dialog.dart';
 import 'dart:async';
 import 'dart:io';
 import 'utils/notification_tap_links.dart';
+import 'utils/home_tab_shortcuts.dart';
 import 'package:coffee_timer/config/network_timeouts.dart';
 import 'package:coffee_timer/config/supabase_endpoint_resolver.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
@@ -808,6 +809,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   StreamSubscription<bool>? _notificationMilestoneSubscription;
   AppShortcutsService? _appShortcuts;
 
+  /// Counts shortcut refreshes: a run that was superseded, or whose state
+  /// was disposed while it read the database, must not publish.
+  int _appShortcutsRefreshGeneration = 0;
+
   @override
   void initState() {
     super.initState();
@@ -973,23 +978,29 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_refreshAppShortcuts());
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// Opens a tapped home-screen shortcut, following the notification
-  /// deep-link machinery below. `/` is Home itself: when nothing is pushed
-  /// above the initial page the app is already there — pushing Home over
-  /// Home would double the stack — so only make sure the Brew tab is the
-  /// active one.
+  /// deep-link machinery below. "Start brewing" and "My beans" are Home
+  /// tabs: while Home is the one page on the stack its tab is switched to in
+  /// place — pushing Home over Home would double the stack.
+  ///
+  /// Before onboarding is complete the tap only opens the app on onboarding:
+  /// completing it is the user's step, not a side effect of a launcher tap,
+  /// which is what the deep-link gate does for every page but `/`.
   void _handleShortcutLaunch(String routePath) {
-    if (routePath == '/' && widget.appRouter.stackData.length <= 1) {
-      final homeTabs = widget.appRouter.innerRouterOf<TabsRouter>(
-        HomeRoute.name,
-      );
-      if (homeTabs != null && homeTabs.activeIndex != 0) {
-        homeTabs.setActiveIndex(0);
+    if (!mounted) return;
+    if (!widget.onboardingService.onboardingComplete) {
+      // Onboarding is already up on a cold start; over anything else it is
+      // pushed, as `_navigateToRoute` does for `/`.
+      final topRoute = widget.appRouter.stackData.lastOrNull?.name;
+      if (topRoute != OnboardingRoute.name) {
+        unawaited(widget.appRouter.push(const OnboardingRoute()));
       }
       return;
     }
+    if (showHomeTabForShortcut(widget.appRouter, routePath)) return;
     unawaited(_navigateToRoute(routePath));
   }
 
@@ -1001,9 +1012,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     if (shortcuts == null) return;
     final context = widget.appRouter.navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
+    final generation = ++_appShortcutsRefreshGeneration;
     try {
       final loc = AppLocalizations.of(context)!;
       final lastRecipe = await _lastRecipeShortcut();
+      // A newer refresh, or this state's disposal, makes this run obsolete:
+      // it carries an older last recipe, or one read from the database of
+      // the account that was just switched away from.
+      if (generation != _appShortcutsRefreshGeneration || !mounted) return;
       await shortcuts.setShortcuts(
         startBrewingTitle: loc.shortcutStartBrewing,
         lastRecipeTitle: loc.shortcutLastRecipe,
