@@ -121,12 +121,17 @@ void main() {
     await router.pushPath(path);
   }
 
-  /// Boots the way the app does, delivering a queued [path] at the moment the
-  /// app state does, and reports whether the router could navigate then.
-  Future<bool> coldStart(WidgetTester tester, String path) async {
+  /// Boots the way the app does, delivering a queued [path] the way the app
+  /// state does, and reports whether the router could navigate when it was
+  /// delivered and how many times that happened.
+  Future<({bool couldNavigate, int readyCalls})> coldStart(
+    WidgetTester tester,
+    String path,
+  ) async {
     router = _TestRouter();
     final loaded = Completer<void>();
     var couldNavigate = false;
+    var readyCalls = 0;
     await tester.pumpWidget(
       FutureBuilder<void>(
         future: loaded.future,
@@ -135,6 +140,7 @@ void main() {
             ? _ColdStartApp(
                 router: router,
                 onReady: () {
+                  readyCalls++;
                   couldNavigate = router.navigatorKey.currentState != null;
                   unawaited(launch(path));
                 },
@@ -147,15 +153,16 @@ void main() {
     await tester.pump();
     loaded.complete();
     await tester.pumpAndSettle();
-    return couldNavigate;
+    return (couldNavigate: couldNavigate, readyCalls: readyCalls);
   }
 
   testWidgets('a cold start via "My beans" lands on the Beans tab, once', (
     tester,
   ) async {
-    final couldNavigate = await coldStart(tester, '/beans');
+    final boot = await coldStart(tester, '/beans');
 
-    expect(couldNavigate, isTrue, reason: 'the launch waits for the router');
+    expect(boot.couldNavigate, isTrue, reason: 'the launch waits for the router');
+    expect(boot.readyCalls, 1, reason: 'the queue is flushed once');
     // A second Home page must not be pushed: back has to leave the app.
     expect(router.stackData, hasLength(1));
     expect(visible(), CoffeeBeansRoute.name);
@@ -164,9 +171,10 @@ void main() {
   testWidgets('a cold start via "Start brewing" keeps a single Home', (
     tester,
   ) async {
-    final couldNavigate = await coldStart(tester, '/');
+    final boot = await coldStart(tester, '/');
 
-    expect(couldNavigate, isTrue);
+    expect(boot.couldNavigate, isTrue);
+    expect(boot.readyCalls, 1);
     expect(router.stackData, hasLength(1));
     expect(visible(), BrewingMethodsRoute.name);
   });
@@ -174,9 +182,10 @@ void main() {
   testWidgets('a cold start via "Last recipe" opens the recipe over Home', (
     tester,
   ) async {
-    final couldNavigate = await coldStart(tester, '/recipes/v60/recipe-1');
+    final boot = await coldStart(tester, '/recipes/v60/recipe-1');
 
-    expect(couldNavigate, isTrue);
+    expect(boot.couldNavigate, isTrue);
+    expect(boot.readyCalls, 1);
     expect(stack(), 'HomeRoute(tab 0) > RecipeDetailRoute');
     expect(visible(), RecipeDetailRoute.name);
   });
@@ -270,12 +279,12 @@ void main() {
     var ran = 0;
     whenRouterHasNavigator(bare, () => ran++);
 
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(ran, 0, reason: 'no widget has mounted the router');
-
-    for (var i = 0; i < 30; i++) {
+    // No widget has mounted the router, so every frame finds no navigator.
+    for (var frame = 1; frame < 30; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
+      expect(ran, 0, reason: 'still waiting after frame $frame');
     }
+    await tester.pump(const Duration(milliseconds: 16));
 
     expect(ran, 1, reason: 'the launch is delivered rather than never');
   });

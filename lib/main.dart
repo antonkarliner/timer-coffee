@@ -813,6 +813,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// was disposed while it read the database, must not publish.
   int _appShortcutsRefreshGeneration = 0;
 
+  /// Whether a refresh is already waiting for the next frame, so that a burst
+  /// of notifications in one frame reads the database once.
+  bool _appShortcutsRefreshScheduled = false;
+
   @override
   void initState() {
     super.initState();
@@ -884,9 +888,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         ),
       );
       // The launcher is what the user sees next, and nothing else republishes
-      // for a recipe deleted, restored or renamed in the app. No frame
-      // follows this state, so it does not go through the deferred tick.
-      unawaited(_refreshAppShortcuts());
+      // for a recipe deleted, restored or renamed in the app. `paused` is the
+      // last of the states of leaving, so this runs once per departure. No
+      // frame follows it, so it does not go through the deferred tick.
+      if (state == AppLifecycleState.paused) unawaited(_refreshAppShortcuts());
     } else if (state == AppLifecycleState.resumed) {
       // Returning to the foreground re-publishes the shortcuts so "Last
       // recipe" reflects anything that changed while the app was away.
@@ -983,8 +988,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// tick simply republishes all three, once per frame however many fired in
   /// it.
   void _onAppShortcutsRefreshTick() {
-    if (_appShortcuts == null) return;
+    if (_appShortcuts == null || _appShortcutsRefreshScheduled) return;
+    _appShortcutsRefreshScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _appShortcutsRefreshScheduled = false;
       if (mounted) unawaited(_refreshAppShortcuts());
     });
     WidgetsBinding.instance.ensureVisualUpdate();
