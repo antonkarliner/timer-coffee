@@ -18,6 +18,7 @@ export 'coffee_bean_grid_card.dart';
 export 'coffee_beans_list_view.dart';
 export 'coffee_beans_grid_view.dart';
 export 'coffee_beans_content.dart';
+export 'for_you_bean_tile.dart';
 
 // Dialog Components
 export 'dialogs/index.dart';

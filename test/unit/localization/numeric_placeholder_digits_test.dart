@@ -94,6 +94,7 @@ void main() {
     'dataExportIncorrectCodeAttempts': (l, n) =>
         l.dataExportIncorrectCodeAttempts(n),
     'accountEmailResendCountdown': (l, n) => l.accountEmailResendCountdown(n),
+    'forYouMoreInStock': (l, n) => l.forYouMoreInStock(n),
   };
 
   Map<String, dynamic> readArb(String path) =>

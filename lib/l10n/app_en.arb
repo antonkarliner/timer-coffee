@@ -3289,6 +3289,21 @@
   "@forYouSettingSubtitle": {"description": "Description under the 'Bean suggestions' Settings switch: what it shows and where."},
   "forYouHiddenMessage": "Bean suggestions are off. You can turn them back on in Settings.",
   "@forYouHiddenMessage": {"description": "Snackbar shown when the ‘For you’ card’s hide control turns bean suggestions off; its Undo action turns them back on and reloads the card."},
+  "forYouTeaserTitle": "Picked for you",
+  "@forYouTeaserTitle": {"description": "Short title on the My Beans card that opens the For you bean suggestions sheet."},
+  "forYouMoreInStock": "{count, plural, one{+{count} more in stock} other{+{count} more in stock}}",
+  "@forYouMoreInStock": {
+    "description": "Subtitle on the My Beans suggestions card when more than one pick is available; {count} is the number of additional in-stock picks beyond the featured bean.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "2"
+      }
+    }
+  },
+  "forYouTurnOff": "Turn off",
+  "@forYouTurnOff": {"description": "Button in the For you suggestions sheet header that turns off bean suggestions (with an Undo snackbar)."},
   "roasterStockTitle": "In stock now",
   "@roasterStockTitle": {"description": "Section title on a roaster's profile page: the coffee they currently sell."},
   "roasterStockDecaf": "Decaf",

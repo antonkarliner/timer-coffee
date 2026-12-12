@@ -234,7 +234,7 @@ class _ForYouCardState extends State<ForYouCard> {
                   if (index > 0) const SizedBox(height: AppSpacing.sm),
                   Semantics(
                     identifier: 'forYouItem_$index',
-                    child: _ForYouRow(item: item, index: index),
+                    child: ForYouPickRow(item: item, index: index),
                   ),
                 ],
                 // Show more / Show less — hidden entirely for a single pick,
@@ -294,61 +294,68 @@ class _ForYouCardState extends State<ForYouCard> {
     );
   }
 
-  /// Hides the card from the card itself: opts out via the provider (which
-  /// notifies, so the card unmounts) and offers an Undo snackbar. Everything
-  /// the Undo action needs — provider, messenger, strings, locale tag — is
-  /// captured before the opt-out lands: the action fires after this State is
-  /// gone, and touching `context` or `mounted` there is a real crash path,
-  /// not a style nit.
   void _hideFromCard() {
-    final provider = context.read<RecommendationProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final localeTag = Localizations.localeOf(context).toLanguageTag();
-    AnalyticsService.maybeInstance?.track(
-      'for_you_setting_toggled',
-      properties: {'enabled': false, 'source': 'card'},
-    );
-    // The server deletion (picks, dismissals, taste adjustments) waits until
-    // the snackbar closes without Undo, so Undo restores everything.
-    unawaited(provider.setOptedOut(true, deferServerDelete: true));
-    final controller = messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(l10n.forYouHiddenMessage),
-        action: SnackBarAction(
-          label: l10n.undo,
-          onPressed: () {
-            AnalyticsService.maybeInstance?.track(
-              'for_you_setting_toggled',
-              properties: {'enabled': true, 'source': 'card_undo'},
-            );
-            // Sequential on purpose: the provider must be re-enabled
-            // before the reload, or ensureLoaded would only hit the
-            // opt-out gate again.
-            unawaited(
-              provider
-                  .setOptedOut(false)
-                  .then((_) => provider.ensureLoaded(localeTag)),
-            );
-          },
-        ),
-      ),
-    );
-    unawaited(
-      controller.closed.then((reason) {
-        if (reason != SnackBarClosedReason.action) {
-          return provider.completePendingOptOut();
-        }
-      }),
-    );
+    hideForYouRecommendations(context, source: 'card');
   }
+}
+
+/// Opts out of bean recommendations via [RecommendationProvider] and shows a
+/// floating Undo snackbar on [messenger] (or `ScaffoldMessenger.of(context)`).
+///
+/// Captures every dependency synchronously so the Undo action stays safe even
+/// after the calling card or sheet unmounts.
+void hideForYouRecommendations(
+  BuildContext context, {
+  String source = 'card',
+  ScaffoldMessengerState? messenger,
+}) {
+  final provider = context.read<RecommendationProvider>();
+  final targetMessenger = messenger ?? ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context)!;
+  final localeTag = Localizations.localeOf(context).toLanguageTag();
+  AnalyticsService.maybeInstance?.track(
+    'for_you_setting_toggled',
+    properties: {'enabled': false, 'source': source},
+  );
+  // The server deletion (picks, dismissals, taste adjustments) waits until
+  // the snackbar closes without Undo, so Undo restores everything.
+  unawaited(provider.setOptedOut(true, deferServerDelete: true));
+  final controller = targetMessenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content: Text(l10n.forYouHiddenMessage),
+      action: SnackBarAction(
+        label: l10n.undo,
+        onPressed: () {
+          AnalyticsService.maybeInstance?.track(
+            'for_you_setting_toggled',
+            properties: {'enabled': true, 'source': '${source}_undo'},
+          );
+          // Sequential on purpose: the provider must be re-enabled
+          // before the reload, or ensureLoaded would only hit the
+          // opt-out gate again.
+          unawaited(
+            provider
+                .setOptedOut(false)
+                .then((_) => provider.ensureLoaded(localeTag)),
+          );
+        },
+      ),
+    ),
+  );
+  unawaited(
+    controller.closed.then((reason) {
+      if (reason != SnackBarClosedReason.action) {
+        return provider.completePendingOptOut();
+      }
+    }),
+  );
 }
 
 /// One recommended bean, rendered as its own [StockBeanCard]. Stateless on
 /// purpose: the provider owns all state and notifies on every change.
-class _ForYouRow extends StatelessWidget {
-  const _ForYouRow({required this.item, required this.index});
+class ForYouPickRow extends StatelessWidget {
+  const ForYouPickRow({super.key, required this.item, required this.index});
 
   final BeanRecommendation item;
   final int index;

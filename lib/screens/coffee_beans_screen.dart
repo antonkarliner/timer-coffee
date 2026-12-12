@@ -1,17 +1,22 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/coffee_beans_controller.dart';
+import '../models/bean_recommendation_model.dart';
 import '../providers/coffee_beans_provider.dart';
+import '../providers/recommendation_provider.dart';
 import '../models/coffee_beans_model.dart';
 import '../models/ui_state/coffee_beans_view_state.dart';
+import '../services/analytics_service.dart';
 import '../widgets/coffee_beans/index.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import '../widgets/undo_snackbar.dart';
-import '../widgets/for_you_card.dart';
+import '../widgets/for_you_sheet.dart';
 
 @visibleForTesting
 bool? debugForYouOnMyBeansOverride;
@@ -43,8 +48,71 @@ class CoffeeBeansScreen extends StatefulWidget {
 
 class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
   static const _minimumRefreshIndicatorDuration = Duration(milliseconds: 900);
+  static const _maxForYouPicks = 3;
 
   late CoffeeBeansController _controller;
+  String? _recommendationLocaleTag;
+  bool _forYouShownTracked = false;
+  final Set<String> _unavailableStatusesTracked = {};
+
+  RecommendationProvider? _readRecommendations(BuildContext context) {
+    if (!_forYouOnMyBeans) return null;
+    try {
+      return context.read<RecommendationProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  RecommendationProvider? _watchRecommendations(BuildContext context) {
+    if (!_forYouOnMyBeans) return null;
+    try {
+      return context.watch<RecommendationProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  void _scheduleForYouVisibilityAnalytics(
+    RecommendationProvider provider,
+    List<BeanRecommendation> picks,
+  ) {
+    final status = provider.state == RecommendationState.hidden
+        ? provider.unavailableStatus
+        : null;
+    final country = provider.lastCountryCode;
+    if ((_forYouShownTracked || picks.isEmpty) &&
+        (status == null || _unavailableStatusesTracked.contains(status))) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!_forYouShownTracked && picks.isNotEmpty) {
+        _forYouShownTracked = true;
+        final modes =
+            picks.map((item) => item.mode ?? 'unknown').toSet().toList()
+              ..sort();
+        AnalyticsService.maybeInstance?.track(
+          'for_you_shown',
+          properties: {
+            'count': picks.length,
+            'modes': modes.join(','),
+            'available': picks.length,
+            'surface': 'my_beans',
+          },
+        );
+      }
+      if (status != null && _unavailableStatusesTracked.add(status)) {
+        AnalyticsService.maybeInstance?.track(
+          'for_you_unavailable',
+          properties: {
+            'status': status,
+            'country': ?country,
+          },
+        );
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -52,8 +120,27 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
     _controller = CoffeeBeansController();
     // Initialize controller after the first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _controller.initialize(context);
+      final recommendations = _readRecommendations(context);
+      if (recommendations != null) {
+        final tag = Localizations.localeOf(context).toLanguageTag();
+        _recommendationLocaleTag = tag;
+        unawaited(recommendations.ensureLoaded(tag));
+      }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_recommendationLocaleTag == null) return;
+    final recommendations = _readRecommendations(context);
+    if (recommendations == null) return;
+    final tag = Localizations.localeOf(context).toLanguageTag();
+    if (tag == _recommendationLocaleTag) return;
+    _recommendationLocaleTag = tag;
+    unawaited(recommendations.ensureLoaded(tag));
   }
 
   @override
@@ -223,22 +310,39 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
       );
     }
 
-    // Trial placement for evaluation (plan 083 Phase 2), debug builds only.
-    final header =
-        shouldShowForYouOnMyBeans(
-          hasBeans: beans.isNotEmpty,
-          searchQuery: controller.viewState.searchQuery,
-          hasActiveFilters: controller.hasActiveFilters,
-          isEditMode: controller.viewState.isEditMode,
-        )
-        ? const ForYouCard()
+    final eligibleForYou = shouldShowForYouOnMyBeans(
+      hasBeans: beans.isNotEmpty,
+      searchQuery: controller.viewState.searchQuery,
+      hasActiveFilters: controller.hasActiveFilters,
+      isEditMode: controller.viewState.isEditMode,
+    );
+    final recommendations = eligibleForYou
+        ? _watchRecommendations(context)
         : null;
+    final readyPicks =
+        recommendations != null &&
+            recommendations.state == RecommendationState.ready
+        ? recommendations.items.take(_maxForYouPicks).toList(growable: false)
+        : const <BeanRecommendation>[];
+    if (recommendations != null) {
+      _scheduleForYouVisibilityAnalytics(recommendations, readyPicks);
+    }
 
-    // Display content based on view mode
+    // Display content based on view mode:
+    // - Grid view: native 2-column tile at slot #0
+    // - List view: matching compact horizontal bean card above the list
     return controller.viewState.viewMode == ViewMode.list
         ? CoffeeBeansListView(
             beans: beans,
-            header: header,
+            header: readyPicks.isNotEmpty
+                ? ForYouBeanListCard(
+                    picks: readyPicks,
+                    onTap: () => showForYouSheet(
+                      context,
+                      maxItems: _maxForYouPicks,
+                    ),
+                  )
+                : null,
             viewState: controller.viewState,
             scrollController: controller.scrollController,
             onDelete: (bean) => _handleDelete(context, controller, bean),
@@ -250,7 +354,15 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
           )
         : CoffeeBeansGridView(
             beans: beans,
-            header: header,
+            leadingTile: readyPicks.isNotEmpty
+                ? ForYouBeanGridTile(
+                    picks: readyPicks,
+                    onTap: () => showForYouSheet(
+                      context,
+                      maxItems: _maxForYouPicks,
+                    ),
+                  )
+                : null,
             viewState: controller.viewState,
             scrollController: controller.scrollController,
             onDelete: (bean) => _handleDelete(context, controller, bean),
