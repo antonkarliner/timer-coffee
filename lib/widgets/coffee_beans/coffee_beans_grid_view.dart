@@ -18,9 +18,6 @@ class CoffeeBeansGridView extends StatelessWidget {
   /// Optional full-width content that scrolls above the bean grid.
   final Widget? header;
 
-  /// Optional tile placed at slot #0 inside the 2-column grid ahead of [beans].
-  final Widget? leadingTile;
-
   /// Current view state
   final CoffeeBeansViewState viewState;
 
@@ -45,7 +42,6 @@ class CoffeeBeansGridView extends StatelessWidget {
     required this.viewState,
     this.scrollController,
     this.header,
-    this.leadingTile,
     required this.onDelete,
     required this.onFavoriteToggle,
     required this.onTap,
@@ -54,12 +50,10 @@ class CoffeeBeansGridView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasLeadingTile = leadingTile != null;
-    final tileOffset = hasLeadingTile ? 1 : 0;
     return CustomScrollView(
       controller: scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
-      semanticChildCount: beans.length + tileOffset,
+      semanticChildCount: beans.length,
       slivers: [
         if (header != null)
           SliverToBoxAdapter(
@@ -78,10 +72,7 @@ class CoffeeBeansGridView extends StatelessWidget {
               mainAxisSpacing: 16.0,
             ),
             delegate: SliverChildBuilderDelegate((context, index) {
-              if (hasLeadingTile && index == 0) {
-                return leadingTile!;
-              }
-              final bean = beans[index - tileOffset];
+              final bean = beans[index];
               return CoffeeBeanGridCard(
                 key: ValueKey(bean.beansUuid),
                 bean: bean,
@@ -91,7 +82,7 @@ class CoffeeBeansGridView extends StatelessWidget {
                 onTap: () => onTap(bean),
                 sortOption: sortOption,
               );
-            }, childCount: beans.length + tileOffset),
+            }, childCount: beans.length),
           ),
         ),
       ],

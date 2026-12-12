@@ -329,13 +329,13 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
     }
 
     // Display content based on view mode:
-    // - Grid view: native 2-column tile at slot #0
-    // - List view: matching compact horizontal bean card above the list
+    // Both list and grid views show the same compact horizontal card above the
+    // user's own beans, padded to align flush with the cards underneath.
     return controller.viewState.viewMode == ViewMode.list
         ? CoffeeBeansListView(
             beans: beans,
             header: readyPicks.isNotEmpty
-                ? ForYouBeanListCard(
+                ? ForYouBeanCard(
                     picks: readyPicks,
                     onTap: () => showForYouSheet(
                       context,
@@ -354,9 +354,12 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
           )
         : CoffeeBeansGridView(
             beans: beans,
-            leadingTile: readyPicks.isNotEmpty
-                ? ForYouBeanGridTile(
+            header: readyPicks.isNotEmpty
+                ? ForYouBeanCard(
                     picks: readyPicks,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.base + AppSpacing.xs,
+                    ),
                     onTap: () => showForYouSheet(
                       context,
                       maxItems: _maxForYouPicks,

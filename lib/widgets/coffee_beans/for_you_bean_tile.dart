@@ -1,4 +1,3 @@
-import 'package:auto_size_text_plus/auto_size_text_plus.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -9,21 +8,33 @@ import '../roaster_logo.dart';
 import '../stock_bean_card.dart';
 import 'coffee_bean_card.dart';
 
-/// Native 2-column grid tile for My Beans (slot #0 of [CoffeeBeansGridView]).
+/// Compact horizontal teaser card rendered above the beans list or 2-column
+/// grid (Option B).
 ///
-/// Matches [CoffeeBeanGridCard]'s geometry and `cardTheme` surface so it sits
-/// natively beside owned bags while distinguishing itself with a warm
-/// `colorScheme.secondary` "For you" pill, a trailing chevron, and a 1–3 bag
-/// photo collage.
-class ForYouBeanGridTile extends StatelessWidget {
-  const ForYouBeanGridTile({
+/// Keeps the owned beans grid/list strictly for user bags while staying
+/// visibly scannable at ~96 dp tall. Uses Timer.Coffee's plain monochrome
+/// typography and `cardTheme` surface (no promotional corner pill or accent
+/// banner) so the product photos and chevron carry the affordance cleanly.
+class ForYouBeanCard extends StatelessWidget {
+  const ForYouBeanCard({
     super.key,
     required this.picks,
     required this.onTap,
+    this.padding = const EdgeInsets.fromLTRB(
+      AppSpacing.xl,
+      AppSpacing.sm,
+      AppSpacing.xl,
+      AppSpacing.base,
+    ),
   });
 
   final List<BeanRecommendation> picks;
   final VoidCallback onTap;
+
+  /// Outer inset so the card aligns flush with either [CoffeeBeanCard] in list
+  /// view (`AppSpacing.xl`) or [CoffeeBeanGridCard] in grid view
+  /// (`AppSpacing.base + AppSpacing.xs`).
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -37,143 +48,11 @@ class ForYouBeanGridTile extends StatelessWidget {
         : first.roasterName;
 
     return Semantics(
-      identifier: 'forYouBeanGridTile',
-      label: '${l10n.forYouTitle}, ${l10n.forYouTeaserTitle}, ${first.beanName}',
-      button: true,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Matches CoffeeBeanGridCard's 40 dp header row.
-              SizedBox(
-                height: 40,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Flexible(child: _ForYouPill()),
-                      const SizedBox(width: AppSpacing.xs),
-                      Icon(
-                        Icons.chevron_right,
-                        size: AppIconSize.small,
-                        color: colorScheme.outline,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Matches CoffeeBeanGridCard's flex: 3 photo area.
-              Expanded(
-                flex: 3,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  child: _ForYouPhotoCollage(picks: picks),
-                ),
-              ),
-
-              // Matches CoffeeBeanGridCard's flex: 2 text area.
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(height: AppSpacing.xs),
-                      Flexible(
-                        child: AutoSizeText(
-                          l10n.forYouTeaserTitle,
-                          style: AppTextStyles.itemTitle.copyWith(
-                            color: colorScheme.onSurface,
-                          ),
-                          maxLines: 2,
-                          minFontSize: 10,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Flexible(
-                        child: Text(
-                          first.beanName,
-                          style: AppTextStyles.body.copyWith(
-                            color: colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Flexible(
-                        child: Text(
-                          metaLine,
-                          style: AppTextStyles.caption.copyWith(
-                            color: colorScheme.secondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Matching horizontal teaser card for My Beans when viewed in list mode.
-///
-/// Mirrors [CoffeeBeanCard]'s 80×80 leading slot and aligns flush with the
-/// horizontal inset (`AppSpacing.xl` = 32 dp) of the owned bean cards below it.
-class ForYouBeanListCard extends StatelessWidget {
-  const ForYouBeanListCard({
-    super.key,
-    required this.picks,
-    required this.onTap,
-  });
-
-  final List<BeanRecommendation> picks;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (picks.isEmpty) return const SizedBox.shrink();
-
-    final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-    final first = picks.first;
-    final metaLine = picks.length > 1
-        ? l10n.forYouMoreInStock(picks.length - 1)
-        : first.roasterName;
-
-    return Semantics(
-      identifier: 'forYouBeanListCard',
-      label: '${l10n.forYouTitle}, ${l10n.forYouTeaserTitle}, ${first.beanName}',
+      identifier: 'forYouBeanCard',
+      label: '${l10n.forYouTeaserTitle}, ${first.beanName}, $metaLine',
       button: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          AppSpacing.sm,
-          AppSpacing.xl,
-          AppSpacing.base,
-        ),
+        padding: padding,
         child: Card(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
@@ -194,26 +73,13 @@ class ForYouBeanListCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: Text(
-                                l10n.forYouTeaserTitle,
-                                style: AppTextStyles.itemTitle.copyWith(
-                                  color: colorScheme.onSurface,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            const Flexible(
-                              flex: 2,
-                              child: _ForYouPill(),
-                            ),
-                          ],
+                        Text(
+                          l10n.forYouTeaserTitle,
+                          style: AppTextStyles.itemTitle.copyWith(
+                            color: colorScheme.onSurface,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
@@ -225,75 +91,28 @@ class ForYouBeanListCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: AppSpacing.xs),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                metaLine,
-                                style: AppTextStyles.caption.copyWith(
-                                  color: colorScheme.secondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right,
-                              size: AppIconSize.small,
-                              color: colorScheme.outline,
-                            ),
-                          ],
+                        Text(
+                          metaLine,
+                          style: AppTextStyles.caption.copyWith(
+                            color: colorScheme.outline,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    Icons.chevron_right,
+                    size: AppIconSize.medium,
+                    color: colorScheme.outline,
                   ),
                 ],
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ForYouPill extends StatelessWidget {
-  const _ForYouPill();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs / 2,
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.secondary,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.auto_awesome,
-            size: AppIconSize.small - AppSpacing.xs,
-            color: colorScheme.onSecondary,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              l10n.forYouTitle,
-              style: AppTextStyles.badge.copyWith(
-                color: colorScheme.onSecondary,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
       ),
     );
   }

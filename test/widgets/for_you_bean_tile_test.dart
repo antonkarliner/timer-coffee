@@ -6,6 +6,7 @@ import 'package:coffee_timer/providers/coffee_beans_provider.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/recommendation_provider.dart';
 import 'package:coffee_timer/services/clients/bean_recommendation_client.dart';
+import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/coffee_beans/coffee_beans_grid_view.dart';
 import 'package:coffee_timer/widgets/coffee_beans/for_you_bean_tile.dart';
 import 'package:coffee_timer/widgets/for_you_sheet.dart';
@@ -132,7 +133,7 @@ Widget _app({
 
 void main() {
   testWidgets(
-    'CoffeeBeansGridView places ForYouBeanGridTile at slot #0 beside first owned bean',
+    'CoffeeBeansGridView places ForYouBeanCard full-width above owned grid cards',
     (tester) async {
       final beans = _ownedBeans(4);
       final picks = [
@@ -148,8 +149,11 @@ void main() {
           home: Scaffold(
             body: CoffeeBeansGridView(
               beans: beans,
-              leadingTile: ForYouBeanGridTile(
+              header: ForYouBeanCard(
                 picks: picks,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.base + AppSpacing.xs,
+                ),
                 onTap: () => teaserTapped = true,
               ),
               viewState: const CoffeeBeansViewState(viewMode: ViewMode.grid),
@@ -162,33 +166,40 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final tileFinder = find.byType(ForYouBeanGridTile);
-      final firstBeanFinder = find.byKey(ValueKey(beans.first.beansUuid));
-      expect(tileFinder, findsOneWidget);
-      expect(firstBeanFinder, findsOneWidget);
+      final bannerCard = find.descendant(
+        of: find.byType(ForYouBeanCard),
+        matching: find.byType(Card),
+      );
+      final firstBean = find.byKey(ValueKey(beans[0].beansUuid));
+      final secondBean = find.byKey(ValueKey(beans[1].beansUuid));
+      expect(bannerCard, findsOneWidget);
+      expect(firstBean, findsOneWidget);
+      expect(secondBean, findsOneWidget);
 
-      final tileRect = tester.getRect(tileFinder);
-      final firstBeanRect = tester.getRect(firstBeanFinder);
-      // Same row (top aligned), tile is in left column ahead of bean #0.
-      expect(tileRect.top, closeTo(firstBeanRect.top, 0.5));
-      expect(tileRect.right, lessThan(firstBeanRect.left));
+      final bannerRect = tester.getRect(bannerCard);
+      final firstBeanRect = tester.getRect(firstBean);
+      final secondBeanRect = tester.getRect(secondBean);
 
-      expect(find.text('For you'), findsOneWidget);
+      // Banner sits above Row 1 and spans across both owned grid columns.
+      expect(bannerRect.bottom, lessThan(firstBeanRect.top));
+      expect(firstBeanRect.top, closeTo(secondBeanRect.top, 0.5));
+      expect(bannerRect.width, greaterThan(firstBeanRect.width));
+
       expect(find.text('Picked for you'), findsOneWidget);
       expect(find.text('Ethiopia Worka'), findsOneWidget);
       expect(find.text('+2 more in stock'), findsOneWidget);
 
-      await tester.tap(tileFinder);
+      await tester.tap(bannerCard);
       await tester.pump();
       expect(teaserTapped, isTrue);
 
-      await tester.tap(firstBeanFinder);
+      await tester.tap(firstBean);
       await tester.pump();
       expect(tappedBean, same(beans.first));
     },
   );
 
-  testWidgets('ForYouBeanGridTile shows roaster name when only 1 pick exists', (
+  testWidgets('ForYouBeanCard shows roaster name when only 1 pick exists', (
     tester,
   ) async {
     final picks = [_pick('r1', name: 'Ethiopia Worka', roaster: 'La Cabra')];
@@ -196,11 +207,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         home: Scaffold(
-          body: SizedBox(
-            width: 170,
-            height: 260,
-            child: ForYouBeanGridTile(picks: picks, onTap: () {}),
-          ),
+          body: ForYouBeanCard(picks: picks, onTap: () {}),
         ),
       ),
     );
@@ -213,50 +220,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'ForYouBeanGridTile and ForYouBeanListCard do not overflow at 2x text scale',
-    (tester) async {
-      tester.view.physicalSize = const Size(360, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('ForYouBeanCard does not overflow at 2x text scale on 360dp', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      final picks = [
-        _pick(
-          'r1',
-          name: 'Ethiopia Worka Chelbessa Washed Filter Roast',
-          roaster: 'La Cabra Coffee Roasters',
-        ),
-        _pick('r2', name: 'Kenya Kii AA', roaster: 'Drop Coffee'),
-      ];
+    final picks = [
+      _pick(
+        'r1',
+        name: 'Ethiopia Worka Chelbessa Washed Filter Roast',
+        roaster: 'La Cabra Coffee Roasters',
+      ),
+      _pick('r2', name: 'Kenya Kii AA', roaster: 'Drop Coffee'),
+    ];
 
-      await tester.pumpWidget(
-        _app(
-          textScaler: const TextScaler.linear(2.0),
-          home: Scaffold(
-            body: ListView(
-              children: [
-                ForYouBeanListCard(picks: picks, onTap: () {}),
-                SizedBox(
-                  height: 300,
-                  child: GridView.count(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.65,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    padding: const EdgeInsets.all(16),
-                    children: [ForYouBeanGridTile(picks: picks, onTap: () {})],
-                  ),
+    await tester.pumpWidget(
+      _app(
+        textScaler: const TextScaler.linear(2.0),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              ForYouBeanCard(picks: picks, onTap: () {}),
+              ForYouBeanCard(
+                picks: picks,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.base + AppSpacing.xs,
                 ),
-              ],
-            ),
+                onTap: () {},
+              ),
+            ],
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'showForYouSheet lists all picks, dismisses live, and auto-closes on last pick',
@@ -284,7 +286,7 @@ void main() {
           recommendations: provider,
           home: Scaffold(
             body: Builder(
-              builder: (context) => ForYouBeanListCard(
+              builder: (context) => ForYouBeanCard(
                 picks: provider.items,
                 onTap: () => showForYouSheet(context),
               ),
@@ -294,7 +296,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(ForYouBeanListCard));
+      await tester.tap(find.byType(ForYouBeanCard));
       await tester.pumpAndSettle();
 
       expect(find.byType(ForYouSheetContent), findsOneWidget);
