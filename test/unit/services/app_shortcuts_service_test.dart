@@ -261,4 +261,29 @@ void main() {
 
     expect(delivered, ['/beans', '/beans']);
   });
+
+  test('clear removes every shortcut from the launcher', () async {
+    recordCalls();
+    final service = AppShortcutsService();
+    await service.setShortcuts(
+      startBrewingTitle: 'Start brewing',
+      lastRecipeTitle: 'Last recipe',
+      myBeansTitle: 'My Beans',
+    );
+    channelCalls.clear();
+
+    await service.clear();
+
+    expect(channelCalls.map((call) => call.method), ['clearShortcutItems']);
+  });
+
+  test('clear makes no call on an unsupported platform', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    recordCalls();
+    final service = AppShortcutsService();
+
+    await service.clear();
+
+    expect(channelCalls, isEmpty);
+  });
 }

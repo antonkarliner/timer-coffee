@@ -840,6 +840,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       );
       widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
       ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
+      widget.onboardingService.addListener(_onAppShortcutsRefreshTick);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -899,6 +900,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     widget.accountDataStore.removeListener(_showLibraryNotices);
     widget.userStatProvider.removeListener(_onAppShortcutsRefreshTick);
     ResolvedAppLocale.languageCode.removeListener(_onAppShortcutsRefreshTick);
+    widget.onboardingService.removeListener(_onAppShortcutsRefreshTick);
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
     _notificationMilestoneSubscription?.cancel();
@@ -968,11 +970,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     );
   }
 
-  /// Any brew history change moves "Last recipe", and a locale change moves
-  /// the titles; every tick simply republishes all three shortcuts. The
-  /// deferred frame matters for the locale change: `ResolvedAppLocale` is
-  /// updated before MaterialApp rebuilds, so republishing immediately would
-  /// use the old titles.
+  /// Any brew history change moves "Last recipe", a locale change moves the
+  /// titles, and onboarding completing publishes the shortcuts at all; every
+  /// tick simply republishes all three. The deferred frame matters for the
+  /// locale change: `ResolvedAppLocale` is updated before MaterialApp
+  /// rebuilds, so republishing immediately would use the old titles.
   void _onAppShortcutsRefreshTick() {
     if (_appShortcuts == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -986,9 +988,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// tabs: while Home is the one page on the stack its tab is switched to in
   /// place — pushing Home over Home would double the stack.
   ///
-  /// Before onboarding is complete the tap only opens the app on onboarding:
-  /// completing it is the user's step, not a side effect of a launcher tap,
-  /// which is what the deep-link gate does for every page but `/`.
+  /// The shortcuts are hidden until onboarding is complete. Should one still
+  /// be tapped (an entry left on the launcher by an older build), the tap
+  /// only opens the app on onboarding: completing it is the user's step, not
+  /// a side effect of a launcher tap, which is what the deep-link gate does
+  /// for every page but `/`.
   void _handleShortcutLaunch(String routePath) {
     if (!mounted) return;
     if (!widget.onboardingService.onboardingComplete) {
@@ -1006,7 +1010,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
 
   /// Republishes the three shortcuts with the current titles and last-recipe
   /// target. Needs the navigator's context for localizations, so it runs
-  /// from the first frame onward only.
+  /// from the first frame onward only. Until onboarding is complete the
+  /// shortcuts stay hidden: an entry on the launcher would let a new user
+  /// skip the setup, and it has nothing to open before it.
   Future<void> _refreshAppShortcuts() async {
     final shortcuts = _appShortcuts;
     if (shortcuts == null) return;
@@ -1014,6 +1020,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     if (context == null || !context.mounted) return;
     final generation = ++_appShortcutsRefreshGeneration;
     try {
+      if (!widget.onboardingService.onboardingComplete) {
+        await shortcuts.clear();
+        return;
+      }
       final loc = AppLocalizations.of(context)!;
       final lastRecipe = await _lastRecipeShortcut();
       // A newer refresh, or this state's disposal, makes this run obsolete:

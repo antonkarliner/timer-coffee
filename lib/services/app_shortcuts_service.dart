@@ -101,6 +101,13 @@ class AppShortcutsService {
     await _quickActions.setShortcutItems(items);
   }
 
+  /// Removes every shortcut from the launcher. No-op on unsupported
+  /// platforms.
+  Future<void> clear() async {
+    if (!isPlatformSupported) return;
+    await _quickActions.clearShortcutItems();
+  }
+
   /// Maps a tapped shortcut's type to the route path it stands for and
   /// delivers it, queuing the path while the router is not ready yet.
   Future<void> _handleShortcutType(String type) async {
