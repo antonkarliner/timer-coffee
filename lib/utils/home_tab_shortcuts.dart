@@ -34,21 +34,25 @@ void whenRouterHasNavigator(
   WidgetsBinding.instance.ensureVisualUpdate();
 }
 
-/// Shows the Home tab that [routePath] stands for, and reports whether it
-/// did. Navigating to the path would not: the router matches `/beans` to
-/// Home with its Beans tab and pushes a second Home over the first, so the
-/// tab is switched to in place.
+/// Reports whether the launch is handled. It is when the tab that
+/// [routePath] stands for is showing — navigating to the path would not do:
+/// the router matches `/beans` to Home with its Beans tab and pushes a
+/// second Home over the first, so the tab is switched to in place. It is
+/// also when a page refused to close: the tap ends the way Back ends on it,
+/// nothing more closed and nothing opened over it, that page's own dialog
+/// up where it has one (the app's forms open one for unsaved changes). It
+/// is not when a pageless route is on top — a dialog, or a screen opened
+/// with `Navigator.push`, which the stack does not list: the preparation or
+/// brewing screen. Those leave the caller to navigate to the path as to any
+/// other route, so a brew in progress is never dismissed.
 ///
 /// The pages above the topmost Home (a recipe, Support, a form) are closed
 /// first, the way the Back button closes them: `Navigator.maybePop`, one at
-/// a time, so a page that refuses to close (unsaved changes) stops the
-/// closing. So does a pageless route over the top — a dialog, or a screen
-/// opened with `Navigator.push`, which the stack does not list: the
-/// preparation or brewing screen. A brew in progress is never dismissed.
-/// When the closing stops, the caller navigates to the path as to any other
-/// route. A Home that an earlier tap pushed over a page counts as the
-/// topmost Home: only pages above it are closed, nothing below it — a
-/// brewing flow may sit under it.
+/// a time. Nothing is opened over a page that refuses: Flutter would put
+/// the pushed Home above the dialog the refusal had raised, until Back. A
+/// Home that an earlier tap pushed over a page counts as the topmost Home:
+/// only pages above it are closed, nothing below it — a brewing flow may
+/// sit under it.
 Future<bool> showHomeTabForShortcut(
   StackRouter router,
   String routePath,
@@ -68,9 +72,11 @@ Future<bool> showHomeTabForShortcut(
     if (router.hasPagelessTopRoute) return false;
     final lengthBefore = router.stackData.length;
     await navigator.maybePop();
-    // A page that refuses (`PopScope(canPop: false)`) reports handled but
-    // pops nothing; stop rather than fall through to the tab switch.
-    if (router.stackData.length >= lengthBefore) return false;
+    // A page that refuses (`PopScope(canPop: false)`) pops nothing and has
+    // raised its own dialog where it has one, as the app's forms do. The
+    // launch ends here like Back's: a Home pushed now would cover that
+    // dialog until Back.
+    if (router.stackData.length >= lengthBefore) return true;
   }
   final homeTabs = router.innerRouterOf<TabsRouter>(HomeRoute.name);
   if (homeTabs == null) return false;

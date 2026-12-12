@@ -40,12 +40,30 @@ class _TestRouter extends RootStackRouter {
 PageInfo _page(String name) =>
     PageInfo(name, builder: (data) => Scaffold(body: Text(name)));
 
-class _LockedPage extends StatelessWidget {
+/// Like the app's forms: a page that refuses to close and opens a dialog
+/// from `onPopInvokedWithResult` when the pop did not happen.
+class _LockedPage extends StatefulWidget {
   const _LockedPage();
 
   @override
-  Widget build(BuildContext context) =>
-      PopScope(canPop: false, child: const Scaffold(body: Text('LockedRoute')));
+  State<_LockedPage> createState() => _LockedPageState();
+}
+
+class _LockedPageState extends State<_LockedPage> {
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) return;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (_) => const AlertDialog(title: Text('unsaved')),
+        ),
+      );
+    },
+    child: const Scaffold(body: Text('LockedRoute')),
+  );
 }
 
 class _HomeShell extends StatelessWidget {
@@ -395,7 +413,7 @@ void main() {
     expect(visible(), CoffeeBeansRoute.name);
   });
 
-  testWidgets('a page that refuses to close stops the closing', (
+  testWidgets('a page that refuses to close ends the launch like Back', (
     tester,
   ) async {
     await start(tester);
@@ -409,9 +427,33 @@ void main() {
     final shown = await showHomeTabForShortcut(router, '/beans');
     await tester.pumpAndSettle();
 
-    expect(shown, isFalse);
-    expect(stack(), before, reason: 'nothing above the locked page is closed');
+    // The tap ends as Back would: nothing is closed and nothing is opened
+    // over the page — a Home pushed now would hide the dialog it raised.
+    expect(shown, isTrue);
+    expect(stack(), before);
     expect(visible(), 'LockedRoute');
+    expect(find.text('unsaved'), findsOneWidget);
+  });
+
+  testWidgets('the page under the closed one refuses and ends the launch', (
+    tester,
+  ) async {
+    await start(tester);
+    await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+    unawaited(router.pushPath('/locked'));
+    await tester.pumpAndSettle();
+    await openRecipe(tester);
+
+    final shown = await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    // The recipe above is closed, the locked page below refuses, and the
+    // launch ends there with its dialog up.
+    expect(shown, isTrue);
+    expect(stack(), 'HomeRoute(tab 1) > LockedRoute');
+    expect(visible(), 'LockedRoute');
+    expect(find.text('unsaved'), findsOneWidget);
   });
 
   testWidgets('a dialog over a page above Home returns false and nothing is dismissed', (

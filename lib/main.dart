@@ -1001,9 +1001,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// deep-link machinery below. "Start brewing" and "My beans" are Home
   /// tabs: the pages above the topmost Home are closed the way the Back
   /// button closes them and its tab is switched to in place — pushing Home
-  /// over Home would double the stack. When a page refuses to close or a
-  /// pageless route (a dialog, the brewing screen) is on top, nothing is
-  /// closed and the path is navigated to as any other route.
+  /// over Home would double the stack. A page that refuses to close ends
+  /// the launch as Back would, its own unsaved-changes dialog up; a
+  /// pageless route on top (a dialog, the brewing screen) leaves the stack
+  /// alone and the path is navigated to as any other route.
   ///
   /// The shortcuts are hidden until onboarding is complete. Should one still
   /// be tapped (an entry left on the launcher by an older build), the tap
