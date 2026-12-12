@@ -841,12 +841,16 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
       ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
       widget.onboardingService.addListener(_onAppShortcutsRefreshTick);
+      // Not at this state's first frame: the router builds its first page
+      // from an async deep-link builder, so it is still empty while this
+      // mounts, and a queued cold-start launch delivered now would be lost
+      // to that page.
+      whenRouterHasNavigator(widget.appRouter, () {
+        if (!mounted) return;
+        _appShortcuts?.routerReady();
+        _onAppShortcutsRefreshTick();
+      });
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _appShortcuts?.routerReady();
-      _onAppShortcutsRefreshTick();
-    });
     unawaited(
       _syncNotificationMilestone(
         widget.onboardingService,
@@ -879,6 +883,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
           widget.analyticsService.flushNow,
         ),
       );
+      // The launcher is what the user sees next, and nothing else republishes
+      // for a recipe deleted, restored or renamed in the app. No frame
+      // follows this state, so it does not go through the deferred tick.
+      unawaited(_refreshAppShortcuts());
     } else if (state == AppLifecycleState.resumed) {
       // Returning to the foreground re-publishes the shortcuts so "Last
       // recipe" reflects anything that changed while the app was away.
@@ -972,9 +980,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
 
   /// Any brew history change moves "Last recipe", a locale change moves the
   /// titles, and onboarding completing publishes the shortcuts at all; every
-  /// tick simply republishes all three. The deferred frame matters for the
-  /// locale change: `ResolvedAppLocale` is updated before MaterialApp
-  /// rebuilds, so republishing immediately would use the old titles.
+  /// tick simply republishes all three, once per frame however many fired in
+  /// it.
   void _onAppShortcutsRefreshTick() {
     if (_appShortcuts == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1009,8 +1016,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   }
 
   /// Republishes the three shortcuts with the current titles and last-recipe
-  /// target. Needs the navigator's context for localizations, so it runs
-  /// from the first frame onward only. Until onboarding is complete the
+  /// target. Needs the navigator's context for the locale, so it runs from
+  /// the router's first page onward only. Until onboarding is complete the
   /// shortcuts stay hidden: an entry on the launcher would let a new user
   /// skip the setup, and it has nothing to open before it.
   Future<void> _refreshAppShortcuts() async {
@@ -1024,7 +1031,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         await shortcuts.clear();
         return;
       }
-      final loc = AppLocalizations.of(context)!;
+      // The locale RecipeProvider holds, not the one the widget tree shows:
+      // after a language change the tree is rebuilt only once the recipes
+      // have reloaded, and this republishes before that.
+      final locale = Provider.of<RecipeProvider>(
+        context,
+        listen: false,
+      ).currentLocale;
+      final loc = await AppLocalizations.delegate.load(locale);
       final lastRecipe = await _lastRecipeShortcut();
       // A newer refresh, or this state's disposal, makes this run obsolete:
       // it carries an older last recipe, or one read from the database of

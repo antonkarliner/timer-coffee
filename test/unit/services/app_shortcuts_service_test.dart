@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:coffee_timer/services/app_shortcuts_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -246,6 +248,53 @@ void main() {
       service.routerReady();
       expect(delivered, [path], reason: action);
     }
+  });
+
+  test('the repeat is dropped when the router becomes ready in between', () async {
+    recordCalls();
+    // The buffered push is drained while initialize still waits for the
+    // launch action, and a frame in between can deliver the queue before
+    // the same action is returned.
+    final delivered = <String>[];
+    late AppShortcutsService service;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          if (call.method != 'getLaunchAction') return null;
+          await simulateNativeLaunch('my_beans');
+          service.routerReady();
+          return 'my_beans';
+        });
+    service = AppShortcutsService();
+
+    await service.initialize(delivered.add);
+    await flushLaunchHandling();
+
+    expect(delivered, ['/beans']);
+  });
+
+  test('the repeat is dropped when the recipe lookup ends after the router', () async {
+    recordCalls();
+    final lookup = Completer<String?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          if (call.method != 'getLaunchAction') return null;
+          await simulateNativeLaunch('last_recipe');
+          return 'last_recipe';
+        });
+    final delivered = <String>[];
+    final service = AppShortcutsService(resolveLastRecipePath: () => lookup.future);
+
+    await service.initialize(delivered.add);
+    await flushLaunchHandling();
+    service.routerReady();
+    expect(delivered, isEmpty, reason: 'both hand-overs wait for the lookup');
+
+    lookup.complete('/recipes/v60/recipe-1');
+    await flushLaunchHandling();
+
+    expect(delivered, ['/recipes/v60/recipe-1']);
   });
 
   test('the same shortcut tapped twice after startup opens twice', () async {

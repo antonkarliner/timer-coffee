@@ -31,8 +31,19 @@ class AppShortcutsService {
 
   /// Launch paths that arrived before [routerReady]. A cold start delivers
   /// the action while the native code handles the launch — long before the
-  /// first frame has built the router's navigator.
+  /// router has built its first page.
   final List<String> _pendingLaunchPaths = <String>[];
+
+  /// Shortcut types handed over while [initialize] runs. One Android launch
+  /// hands its action over twice inside it: pushed when the activity attaches
+  /// — buffered until the handler is registered — and returned by
+  /// `getLaunchAction`. Nothing can be tapped while the plugin is still
+  /// starting, and deciding as each arrives keeps a repeat that resolves its
+  /// path late from being taken for a second tap.
+  final Set<String> _launchTypesDuringInitialize = <String>{};
+
+  /// Whether [initialize] is running, the window the set above is used in.
+  bool _initializing = false;
 
   bool _routerReady = false;
 
@@ -54,16 +65,23 @@ class AppShortcutsService {
   /// on Android a cold-start action is delivered as the result of
   /// `getLaunchAction` inside `initialize` (and can also arrive as a push
   /// from the same launch), and on iOS the native side pushes it as soon as
-  /// the scene becomes active. Launches that arrive before [routerReady] are
-  /// queued and delivered once it is. No-op on unsupported platforms.
+  /// the scene becomes active. Launches that arrive before the router can
+  /// navigate are queued and delivered at [routerReady]. No-op on
+  /// unsupported platforms.
   Future<void> initialize(void Function(String routePath) onLaunch) async {
     if (!isPlatformSupported) return;
     _onLaunch = onLaunch;
-    await _quickActions.initialize(_handleShortcutType);
+    _initializing = true;
+    try {
+      await _quickActions.initialize(_handleShortcutType);
+    } finally {
+      _initializing = false;
+      _launchTypesDuringInitialize.clear();
+    }
   }
 
-  /// The router can navigate from the first completed frame on; the app
-  /// calls this then, delivering anything queued before.
+  /// The router has built its first page and can navigate; the app calls
+  /// this then, delivering anything queued before.
   void routerReady() {
     if (_routerReady) return;
     _routerReady = true;
@@ -111,6 +129,7 @@ class AppShortcutsService {
   /// Maps a tapped shortcut's type to the route path it stands for and
   /// delivers it, queuing the path while the router is not ready yet.
   Future<void> _handleShortcutType(String type) async {
+    if (_initializing && !_launchTypesDuringInitialize.add(type)) return;
     String? path;
     if (type == shortcutStartBrewing) {
       path = '/';
@@ -128,11 +147,6 @@ class AppShortcutsService {
       _onLaunch?.call(path);
       return;
     }
-    // One Android launch can hand the same action over twice: pushed when
-    // the activity attaches, and returned by `getLaunchAction`. Nothing can
-    // be tapped twice before the first frame, so the repeat is dropped.
-    if (!_pendingLaunchPaths.contains(path)) {
-      _pendingLaunchPaths.add(path);
-    }
+    _pendingLaunchPaths.add(path);
   }
 }

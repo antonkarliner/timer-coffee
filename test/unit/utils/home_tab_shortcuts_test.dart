@@ -42,6 +42,34 @@ class _HomeShell extends StatelessWidget {
   );
 }
 
+/// The app's cold start, as `main.dart` has it: the router is mounted inside
+/// a frame with an async deep-link builder, and the app state asks for the
+/// queued launch once the router can navigate.
+class _ColdStartApp extends StatefulWidget {
+  const _ColdStartApp({required this.router, required this.onReady});
+
+  final _TestRouter router;
+  final void Function() onReady;
+
+  @override
+  State<_ColdStartApp> createState() => _ColdStartAppState();
+}
+
+class _ColdStartAppState extends State<_ColdStartApp> {
+  @override
+  void initState() {
+    super.initState();
+    whenRouterHasNavigator(widget.router, widget.onReady);
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp.router(
+    routerConfig: widget.router.config(
+      deepLinkBuilder: (deepLink) async => deepLink,
+    ),
+  );
+}
+
 void main() {
   late _TestRouter router;
 
@@ -83,6 +111,174 @@ void main() {
     unawaited(router.pushPath('/recipes/v60/recipe-1'));
     await tester.pumpAndSettle();
   }
+
+  /// What `_handleShortcutLaunch` does with a path once onboarding is
+  /// complete.
+  Future<void> launch(String path) async {
+    if (showHomeTabForShortcut(router, path)) return;
+    // `_navigateToRoute` awaits the onboarding gate before it pushes.
+    await Future<void>.value();
+    await router.pushPath(path);
+  }
+
+  /// Boots the way the app does, delivering a queued [path] at the moment the
+  /// app state does, and reports whether the router could navigate then.
+  Future<bool> coldStart(WidgetTester tester, String path) async {
+    router = _TestRouter();
+    final loaded = Completer<void>();
+    var couldNavigate = false;
+    await tester.pumpWidget(
+      FutureBuilder<void>(
+        future: loaded.future,
+        builder: (context, snapshot) =>
+            snapshot.connectionState == ConnectionState.done
+            ? _ColdStartApp(
+                router: router,
+                onReady: () {
+                  couldNavigate = router.navigatorKey.currentState != null;
+                  unawaited(launch(path));
+                },
+              )
+            : const MaterialApp(
+                home: Scaffold(body: CircularProgressIndicator()),
+              ),
+      ),
+    );
+    await tester.pump();
+    loaded.complete();
+    await tester.pumpAndSettle();
+    return couldNavigate;
+  }
+
+  testWidgets('a cold start via "My beans" lands on the Beans tab, once', (
+    tester,
+  ) async {
+    final couldNavigate = await coldStart(tester, '/beans');
+
+    expect(couldNavigate, isTrue, reason: 'the launch waits for the router');
+    // A second Home page must not be pushed: back has to leave the app.
+    expect(router.stackData, hasLength(1));
+    expect(visible(), CoffeeBeansRoute.name);
+  });
+
+  testWidgets('a cold start via "Start brewing" keeps a single Home', (
+    tester,
+  ) async {
+    final couldNavigate = await coldStart(tester, '/');
+
+    expect(couldNavigate, isTrue);
+    expect(router.stackData, hasLength(1));
+    expect(visible(), BrewingMethodsRoute.name);
+  });
+
+  testWidgets('a cold start via "Last recipe" opens the recipe over Home', (
+    tester,
+  ) async {
+    final couldNavigate = await coldStart(tester, '/recipes/v60/recipe-1');
+
+    expect(couldNavigate, isTrue);
+    expect(stack(), 'HomeRoute(tab 0) > RecipeDetailRoute');
+    expect(visible(), RecipeDetailRoute.name);
+  });
+
+  testWidgets('a Home page a shortcut pushed over a page is switched in place', (
+    tester,
+  ) async {
+    await start(tester);
+    showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+    await openRecipe(tester);
+    // What "Start brewing" does with a page above Home: Home is pushed over
+    // it, and the new Home opens on its own first tab.
+    unawaited(router.pushPath('/'));
+    await tester.pumpAndSettle();
+    expect(router.stackData.map((e) => e.name), [
+      HomeRoute.name,
+      RecipeDetailRoute.name,
+      HomeRoute.name,
+    ]);
+    expect(visible(), BrewingMethodsRoute.name);
+
+    final shown = showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    expect(shown, isTrue);
+    // The Home on top switched, and no third Home was pushed.
+    expect(router.stackData.map((e) => e.name), [
+      HomeRoute.name,
+      RecipeDetailRoute.name,
+      HomeRoute.name,
+    ]);
+    expect(visible(), CoffeeBeansRoute.name);
+  });
+
+  testWidgets('a pageless route over Home is not switched underneath', (
+    tester,
+  ) async {
+    await start(tester);
+    // e.g. Pulse, which the Hub tab opens with Navigator.push: a route the
+    // router's stack does not list.
+    final tab = tester.element(find.text(BrewingMethodsRoute.name));
+    unawaited(
+      Navigator.of(tab).push<void>(
+        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('pulse'))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(showHomeTabForShortcut(router, '/beans'), isFalse);
+    await tester.pumpAndSettle();
+
+    expect(stack(), 'HomeRoute(tab 0)');
+    expect(find.text('pulse'), findsOneWidget);
+  });
+
+  testWidgets('a dialog over Home is not switched underneath', (tester) async {
+    await start(tester);
+    // A dialog opened from the app's navigator, not from inside a tab.
+    final navigator = router.navigatorKey.currentContext!;
+    unawaited(
+      showDialog<void>(
+        context: navigator,
+        builder: (_) => const AlertDialog(title: Text('dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(showHomeTabForShortcut(router, '/beans'), isFalse);
+    await tester.pumpAndSettle();
+
+    expect(stack(), 'HomeRoute(tab 0)');
+    expect(find.text('dialog'), findsOneWidget);
+  });
+
+  testWidgets('whenRouterHasNavigator runs at once when the router is up', (
+    tester,
+  ) async {
+    await start(tester);
+    var ran = 0;
+
+    whenRouterHasNavigator(router, () => ran++);
+
+    expect(ran, 1);
+  });
+
+  testWidgets('whenRouterHasNavigator gives up waiting after 30 frames', (
+    tester,
+  ) async {
+    final bare = _TestRouter();
+    var ran = 0;
+    whenRouterHasNavigator(bare, () => ran++);
+
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(ran, 0, reason: 'no widget has mounted the router');
+
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(ran, 1, reason: 'the launch is delivered rather than never');
+  });
 
   testWidgets('"My beans" switches Home to the Beans tab in place', (
     tester,
