@@ -999,8 +999,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
 
   /// Opens a tapped home-screen shortcut, following the notification
   /// deep-link machinery below. "Start brewing" and "My beans" are Home
-  /// tabs: while Home is the one page on the stack its tab is switched to in
-  /// place — pushing Home over Home would double the stack.
+  /// tabs: the pages above the topmost Home are closed the way the Back
+  /// button closes them and its tab is switched to in place — pushing Home
+  /// over Home would double the stack. When a page refuses to close or a
+  /// pageless route (a dialog, the brewing screen) is on top, nothing is
+  /// closed and the path is navigated to as any other route.
   ///
   /// The shortcuts are hidden until onboarding is complete. Should one still
   /// be tapped (an entry left on the launcher by an older build), the tap
@@ -1018,8 +1021,17 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       }
       return;
     }
-    if (showHomeTabForShortcut(widget.appRouter, routePath)) return;
-    unawaited(_navigateToRoute(routePath));
+    unawaited(_showShortcutHomeTabOrNavigate(routePath));
+  }
+
+  /// The onboarding-complete branch of [_handleShortcutLaunch]: return to
+  /// the existing Home when [routePath] is one of its tabs, navigate to the
+  /// path when returning is not possible. The launch handler is
+  /// `void Function(String)`, so the await lives here.
+  Future<void> _showShortcutHomeTabOrNavigate(String routePath) async {
+    if (await showHomeTabForShortcut(widget.appRouter, routePath)) return;
+    if (!mounted) return;
+    await _navigateToRoute(routePath);
   }
 
   /// Republishes the three shortcuts with the current titles and last-recipe

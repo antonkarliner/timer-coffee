@@ -37,18 +37,40 @@ void whenRouterHasNavigator(
 /// Shows the Home tab that [routePath] stands for, and reports whether it
 /// did. Navigating to the path would not: the router matches `/beans` to
 /// Home with its Beans tab and pushes a second Home over the first, so the
-/// tab is switched to in place. Only while Home is the page on top with
-/// nothing pageless over it — a dialog, or a screen opened from Home with
-/// `Navigator.push`, which the stack does not list: whatever covers Home is
-/// left alone, and the caller navigates to the path as to any other route.
-/// A Home that an earlier tap pushed over a page counts as Home too, so
-/// repeated taps do not pile up Home pages.
-bool showHomeTabForShortcut(StackRouter router, String routePath) {
+/// tab is switched to in place.
+///
+/// The pages above the topmost Home (a recipe, Support, a form) are closed
+/// first, the way the Back button closes them: `Navigator.maybePop`, one at
+/// a time, so a page that refuses to close (unsaved changes) stops the
+/// closing. So does a pageless route over the top — a dialog, or a screen
+/// opened with `Navigator.push`, which the stack does not list: the
+/// preparation or brewing screen. A brew in progress is never dismissed.
+/// When the closing stops, the caller navigates to the path as to any other
+/// route. A Home that an earlier tap pushed over a page counts as the
+/// topmost Home: only pages above it are closed, nothing below it — a
+/// brewing flow may sit under it.
+Future<bool> showHomeTabForShortcut(
+  StackRouter router,
+  String routePath,
+) async {
   final tabName = _homeTabRouteName(routePath);
-  if (tabName == null ||
-      router.stackData.lastOrNull?.name != HomeRoute.name ||
-      router.hasPagelessTopRoute) {
-    return false;
+  if (tabName == null) return false;
+  final homeIndex = router.stackData.lastIndexWhere(
+    (e) => e.name == HomeRoute.name,
+  );
+  if (homeIndex < 0 || router.hasPagelessTopRoute) return false;
+  final navigator = router.navigatorKey.currentState;
+  if (navigator == null) return false;
+  final pagesAboveHome = router.stackData.length - homeIndex - 1;
+  for (var left = pagesAboveHome; left > 0; left--) {
+    // Checked on every turn: closing a page can uncover a pageless route —
+    // the brewing screen under a recipe, say — which must not be dismissed.
+    if (router.hasPagelessTopRoute) return false;
+    final lengthBefore = router.stackData.length;
+    await navigator.maybePop();
+    // A page that refuses (`PopScope(canPop: false)`) reports handled but
+    // pops nothing; stop rather than fall through to the tab switch.
+    if (router.stackData.length >= lengthBefore) return false;
   }
   final homeTabs = router.innerRouterOf<TabsRouter>(HomeRoute.name);
   if (homeTabs == null) return false;

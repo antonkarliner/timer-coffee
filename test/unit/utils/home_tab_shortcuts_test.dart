@@ -26,11 +26,27 @@ class _TestRouter extends RootStackRouter {
       path: '/recipes/:brewingMethodId/:recipeId',
       page: _page(RecipeDetailRoute.name),
     ),
+    // A page that refuses to close, as one with unsaved changes does.
+    AutoRoute(
+      path: '/locked',
+      page: PageInfo(
+        'LockedRoute',
+        builder: (data) => const _LockedPage(),
+      ),
+    ),
   ];
 }
 
 PageInfo _page(String name) =>
     PageInfo(name, builder: (data) => Scaffold(body: Text(name)));
+
+class _LockedPage extends StatelessWidget {
+  const _LockedPage();
+
+  @override
+  Widget build(BuildContext context) =>
+      PopScope(canPop: false, child: const Scaffold(body: Text('LockedRoute')));
+}
 
 class _HomeShell extends StatelessWidget {
   const _HomeShell();
@@ -88,6 +104,7 @@ void main() {
       CoffeeBeansRoute.name,
       HubHomeRoute.name,
       RecipeDetailRoute.name,
+      'LockedRoute',
     ]) {
       if (find.text(name).evaluate().isNotEmpty) return name;
     }
@@ -112,10 +129,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// What the preparation screen is over a recipe: a pageless route pushed
+  /// with `Navigator.push` from the page above Home, which the router's
+  /// stack does not list. [from] is the screen to push it from — a route
+  /// covered by an opaque pageless screen is offstage, so the finder must
+  /// name the screen that is on top.
+  Future<void> openPagelessScreen(
+    WidgetTester tester,
+    String name, {
+    String from = RecipeDetailRoute.name,
+  }) async {
+    final page = tester.element(find.text(from).last);
+    unawaited(
+      Navigator.of(page).push<void>(
+        MaterialPageRoute(builder: (_) => Scaffold(body: Text(name))),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   /// What `_handleShortcutLaunch` does with a path once onboarding is
   /// complete.
   Future<void> launch(String path) async {
-    if (showHomeTabForShortcut(router, path)) return;
+    if (await showHomeTabForShortcut(router, path)) return;
     // `_navigateToRoute` awaits the onboarding gate before it pushes.
     await Future<void>.value();
     await router.pushPath(path);
@@ -194,7 +230,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    showHomeTabForShortcut(router, '/beans');
+    await showHomeTabForShortcut(router, '/beans');
     await tester.pumpAndSettle();
     await openRecipe(tester);
     // What "Start brewing" does with a page above Home: Home is pushed over
@@ -208,7 +244,7 @@ void main() {
     ]);
     expect(visible(), BrewingMethodsRoute.name);
 
-    final shown = showHomeTabForShortcut(router, '/beans');
+    final shown = await showHomeTabForShortcut(router, '/beans');
     await tester.pumpAndSettle();
 
     expect(shown, isTrue);
@@ -235,7 +271,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(showHomeTabForShortcut(router, '/beans'), isFalse);
+    expect(await showHomeTabForShortcut(router, '/beans'), isFalse);
     await tester.pumpAndSettle();
 
     expect(stack(), 'HomeRoute(tab 0)');
@@ -254,7 +290,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(showHomeTabForShortcut(router, '/beans'), isFalse);
+    expect(await showHomeTabForShortcut(router, '/beans'), isFalse);
     await tester.pumpAndSettle();
 
     expect(stack(), 'HomeRoute(tab 0)');
@@ -295,7 +331,7 @@ void main() {
     await start(tester);
     final before = stack();
 
-    final shown = showHomeTabForShortcut(router, '/beans');
+    final shown = await showHomeTabForShortcut(router, '/beans');
     await tester.pumpAndSettle();
 
     expect(shown, isTrue);
@@ -309,10 +345,10 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    showHomeTabForShortcut(router, '/beans');
+    await showHomeTabForShortcut(router, '/beans');
     await tester.pumpAndSettle();
 
-    final shown = showHomeTabForShortcut(router, '/');
+    final shown = await showHomeTabForShortcut(router, '/');
     await tester.pumpAndSettle();
 
     expect(shown, isTrue);
@@ -320,19 +356,130 @@ void main() {
     expect(visible(), BrewingMethodsRoute.name);
   });
 
-  testWidgets('with a page above Home nothing is dismissed', (tester) async {
+  testWidgets('a page above Home is closed the way Back does and the tab is switched', (
+    tester,
+  ) async {
     await start(tester);
-    showHomeTabForShortcut(router, '/beans');
+    await showHomeTabForShortcut(router, '/beans');
     await tester.pumpAndSettle();
     await openRecipe(tester);
     final before = stack();
 
-    for (final path in ['/', '/beans']) {
-      expect(showHomeTabForShortcut(router, path), isFalse, reason: path);
+    // "/beans" closes the recipe and returns to the Beans tab, "/" closes it
+    // and returns to the Brew tab. One Home remains; back leaves the app.
+    for (final (path, tabName) in [
+      ('/beans', CoffeeBeansRoute.name),
+      ('/', BrewingMethodsRoute.name),
+    ]) {
+      final shown = await showHomeTabForShortcut(router, path);
       await tester.pumpAndSettle();
-      expect(stack(), before, reason: path);
-      expect(visible(), RecipeDetailRoute.name, reason: path);
+      expect(shown, isTrue, reason: '$before > $path');
+      expect(router.stackData, hasLength(1), reason: path);
+      expect(visible(), tabName, reason: path);
+      if (path == '/') break;
+      await openRecipe(tester);
     }
+  });
+
+  testWidgets('two pages above Home are both closed', (tester) async {
+    await start(tester);
+    await openRecipe(tester);
+    await openRecipe(tester);
+    expect(router.stackData, hasLength(3));
+
+    final shown = await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    expect(shown, isTrue);
+    expect(router.stackData, hasLength(1));
+    expect(visible(), CoffeeBeansRoute.name);
+  });
+
+  testWidgets('a page that refuses to close stops the closing', (
+    tester,
+  ) async {
+    await start(tester);
+    await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+    await openRecipe(tester);
+    unawaited(router.pushPath('/locked'));
+    await tester.pumpAndSettle();
+    final before = stack();
+
+    final shown = await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    expect(shown, isFalse);
+    expect(stack(), before, reason: 'nothing above the locked page is closed');
+    expect(visible(), 'LockedRoute');
+  });
+
+  testWidgets('a dialog over a page above Home returns false and nothing is dismissed', (
+    tester,
+  ) async {
+    await start(tester);
+    await openRecipe(tester);
+    final navigator = router.navigatorKey.currentContext!;
+    unawaited(
+      showDialog<void>(
+        context: navigator,
+        builder: (_) => const AlertDialog(title: Text('dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = stack();
+
+    final shown = await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    expect(shown, isFalse);
+    expect(stack(), before);
+    expect(visible(), RecipeDetailRoute.name);
+    expect(find.text('dialog'), findsOneWidget);
+  });
+
+  testWidgets('the brewing screen over a page returns false and is not dismissed', (
+    tester,
+  ) async {
+    await start(tester);
+    await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+    await openRecipe(tester);
+    await openPagelessScreen(tester, 'brewing');
+    final before = stack();
+
+    final shown = await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    expect(shown, isFalse);
+    expect(stack(), before);
+    expect(find.text('brewing'), findsOneWidget);
+    expect(router.hasPagelessTopRoute, isTrue);
+  });
+
+  testWidgets('"Last recipe" over a brew closes the recipe page only', (
+    tester,
+  ) async {
+    await start(tester);
+    await openRecipe(tester);
+    // A brew in progress: preparation, then the brewing screen, both
+    // pageless on the root navigator.
+    await openPagelessScreen(tester, 'preparation');
+    await openPagelessScreen(tester, 'brewing', from: 'preparation');
+    // "Last recipe" tapped mid-brew pushes a recipe page above the brew.
+    await openRecipe(tester);
+    final before = stack();
+    expect(before, 'HomeRoute(tab 0) > RecipeDetailRoute > RecipeDetailRoute');
+
+    final shown = await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    // The recipe page above the brew is closed, the brew itself is not:
+    // the shortcut falls back to navigating, which opens a Home above it.
+    expect(shown, isFalse);
+    expect(stack(), 'HomeRoute(tab 0) > RecipeDetailRoute');
+    expect(find.text('brewing'), findsOneWidget);
+    expect(router.hasPagelessTopRoute, isTrue);
   });
 
   testWidgets('the shortcut paths are not Home tabs while onboarding is', (
@@ -341,8 +488,8 @@ void main() {
     await start(tester, onOnboarding: true);
     final before = stack();
 
-    expect(showHomeTabForShortcut(router, '/'), isFalse);
-    expect(showHomeTabForShortcut(router, '/beans'), isFalse);
+    expect(await showHomeTabForShortcut(router, '/'), isFalse);
+    expect(await showHomeTabForShortcut(router, '/beans'), isFalse);
     await tester.pumpAndSettle();
 
     expect(stack(), before);
@@ -352,7 +499,7 @@ void main() {
   testWidgets('any other route path is left to navigation', (tester) async {
     await start(tester);
 
-    expect(showHomeTabForShortcut(router, '/recipes/v60/recipe-1'), isFalse);
-    expect(showHomeTabForShortcut(router, '/hub'), isFalse);
+    expect(await showHomeTabForShortcut(router, '/recipes/v60/recipe-1'), isFalse);
+    expect(await showHomeTabForShortcut(router, '/hub'), isFalse);
   });
 }
