@@ -39,12 +39,18 @@ void whenRouterHasNavigator(
 /// the router matches `/beans` to Home with its Beans tab and pushes a
 /// second Home over the first, so the tab is switched to in place. It is
 /// also when a page refused to close: the tap ends the way Back ends on it,
-/// nothing more closed and nothing opened over it, that page's own dialog
-/// up where it has one (the app's forms open one for unsaved changes). It
-/// is not when a pageless route is on top — a dialog, or a screen opened
-/// with `Navigator.push`, which the stack does not list: the preparation or
-/// brewing screen. Those leave the caller to navigate to the path as to any
-/// other route, so a brew in progress is never dismissed.
+/// nothing more closed and nothing opened over it, whether or not the page
+/// raised its own dialog where it has one (the app's forms open one for
+/// unsaved changes). It is not when a pageless route is on top — a dialog,
+/// or a screen opened with `Navigator.push`, which the stack does not
+/// list: the preparation or brewing screen — whether it was on top to
+/// begin with or a pop uncovered it, as closing the recipe page that Pulse
+/// opened over itself uncovers Pulse. It is also not when the stack
+/// changed in any other way than one page closed — say, a navigation in
+/// flight put a page in the same turn, and the pop hit one this launch did
+/// not mean to close, a second Home for one. Those leave the caller to
+/// navigate to the path as to any other route, so a brew in progress is
+/// never dismissed.
 ///
 /// The pages above the topmost Home (a recipe, Support, a form) are closed
 /// first, the way the Back button closes them: `Navigator.maybePop`, one at
@@ -72,12 +78,29 @@ Future<bool> showHomeTabForShortcut(
     if (router.hasPagelessTopRoute) return false;
     final lengthBefore = router.stackData.length;
     await navigator.maybePop();
-    // A page that refuses (`PopScope(canPop: false)`) pops nothing and has
-    // raised its own dialog where it has one, as the app's forms do. The
-    // launch ends here like Back's: a Home pushed now would cover that
-    // dialog until Back.
-    if (router.stackData.length >= lengthBefore) return true;
+    // The loop counted the router's pages but popped the Navigator's actual
+    // top route, and a page can have been pushed in the same turn, before
+    // the Navigator built it — a navigation in flight. Read what the pop
+    // did off the router's stack: anything but exactly one page gone with
+    // the topmost Home still where it was is not the pop this loop asked
+    // for, and the caller navigates as to any other route.
+    final lengthAfter = router.stackData.length;
+    if (lengthAfter == lengthBefore) {
+      // A page that refuses (`PopScope(canPop: false)`) pops nothing and
+      // has raised its own dialog where it has one, as the app's forms do.
+      // The launch ends here like Back's: a Home pushed now would cover
+      // that dialog until Back.
+      return true;
+    }
+    if (lengthAfter != lengthBefore - 1 ||
+        router.stackData[homeIndex].name != HomeRoute.name) {
+      return false;
+    }
   }
+  // Closing the last page above Home can itself uncover a pageless route —
+  // Pulse under the recipe page it opened — which must not be dismissed or
+  // switched underneath.
+  if (router.hasPagelessTopRoute) return false;
   final homeTabs = router.innerRouterOf<TabsRouter>(HomeRoute.name);
   if (homeTabs == null) return false;
   final tabIndex = homeTabs.stackData.indexWhere((tab) => tab.name == tabName);
