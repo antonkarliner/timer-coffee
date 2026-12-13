@@ -85,6 +85,7 @@ dependencies:
   font_awesome_flutter: ^11.0.0
   l10n_countries: ^2.0.2
   flutter_timezone: ^5.1.0
+  quick_actions: ^1.1.1
 
 dependency_overrides:
   flutter_keyboard_visibility:

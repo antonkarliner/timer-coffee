@@ -291,6 +291,8 @@
   "favorite": "좋아함",
   "notFavorite": "좋아하지 않음",
   "myBeans": "내 원두",
+  "shortcutStartBrewing": "내리기 시작",
+  "shortcutLastRecipe": "최근 레시피",
   "signIn": "로그인",
   "signOut": "로그아웃",
   "signInWithApple": "Apple로 로그인",

@@ -2,6 +2,7 @@ import 'package:coffee_timer/widgets/support_payment_dialog.dart';
 import 'dart:async';
 import 'dart:io';
 import 'utils/notification_tap_links.dart';
+import 'utils/home_tab_shortcuts.dart';
 import 'package:coffee_timer/config/network_timeouts.dart';
 import 'package:coffee_timer/config/supabase_endpoint_resolver.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
@@ -61,6 +62,7 @@ import 'services/ios_background_task_service.dart';
 import 'services/authentication_service.dart';
 import 'services/local_notification_scheduler_service.dart';
 import 'services/date_time_format_service.dart';
+import 'services/app_shortcuts_service.dart';
 import 'services/advanced_features_service.dart';
 import 'services/collection_new_badge_service.dart';
 import 'services/collections_preferences_service.dart';
@@ -805,6 +807,15 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   StreamSubscription<String?>? _notificationTapSubscription;
   StreamSubscription<AuthState>? _authStateSubscription;
   StreamSubscription<bool>? _notificationMilestoneSubscription;
+  AppShortcutsService? _appShortcuts;
+
+  /// Counts shortcut refreshes: a run that was superseded, or whose state
+  /// was disposed while it read the database, must not publish.
+  int _appShortcutsRefreshGeneration = 0;
+
+  /// Whether a refresh is already waiting for the next frame, so that a burst
+  /// of notifications in one frame reads the database once.
+  bool _appShortcutsRefreshScheduled = false;
 
   @override
   void initState() {
@@ -815,6 +826,35 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       (_) => _showLibraryNotices(framesLeft: 10),
     );
     _setupNotificationTapHandler();
+    // Home-screen quick actions (S08-20). initialize must run before the
+    // first frame: a cold-start launch action is delivered during it, and
+    // the service queues it until the router is ready below.
+    if (AppShortcutsService.isPlatformSupported) {
+      _appShortcuts = AppShortcutsService(
+        resolveLastRecipePath: () async =>
+            (await _lastRecipeShortcut())?.path,
+      );
+      unawaited(
+        _appShortcuts!.initialize(_handleShortcutLaunch).catchError(
+          (Object e) => AppLogger.warning(
+            'Failed to initialize home-screen shortcuts',
+            errorObject: e,
+          ),
+        ),
+      );
+      widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
+      ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
+      widget.onboardingService.addListener(_onAppShortcutsRefreshTick);
+      // Not at this state's first frame: the router builds its first page
+      // from an async deep-link builder, so it is still empty while this
+      // mounts, and a queued cold-start launch delivered now would be lost
+      // to that page.
+      whenRouterHasNavigator(widget.appRouter, () {
+        if (!mounted) return;
+        _appShortcuts?.routerReady();
+        _onAppShortcutsRefreshTick();
+      });
+    }
     unawaited(
       _syncNotificationMilestone(
         widget.onboardingService,
@@ -847,7 +887,15 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
           widget.analyticsService.flushNow,
         ),
       );
+      // The launcher is what the user sees next, and nothing else republishes
+      // for a recipe deleted, restored or renamed in the app. `paused` is the
+      // last of the states of leaving, so this runs once per departure. No
+      // frame follows it, so it does not go through the deferred tick.
+      if (state == AppLifecycleState.paused) unawaited(_refreshAppShortcuts());
     } else if (state == AppLifecycleState.resumed) {
+      // Returning to the foreground re-publishes the shortcuts so "Last
+      // recipe" reflects anything that changed while the app was away.
+      _onAppShortcutsRefreshTick();
       unawaited(
         LocalNotificationSchedulerService.instance
             .rescheduleMorningReminderOnResume(
@@ -863,6 +911,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.accountDataStore.removeListener(_showLibraryNotices);
+    widget.userStatProvider.removeListener(_onAppShortcutsRefreshTick);
+    ResolvedAppLocale.languageCode.removeListener(_onAppShortcutsRefreshTick);
+    widget.onboardingService.removeListener(_onAppShortcutsRefreshTick);
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
     _notificationMilestoneSubscription?.cancel();
@@ -930,6 +981,139 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         finalCheck: finalCheck,
       ),
     );
+  }
+
+  /// Any brew history change moves "Last recipe", a locale change moves the
+  /// titles, and onboarding completing publishes the shortcuts at all; every
+  /// tick simply republishes all three, once per frame however many fired in
+  /// it.
+  void _onAppShortcutsRefreshTick() {
+    if (_appShortcuts == null || _appShortcutsRefreshScheduled) return;
+    _appShortcutsRefreshScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _appShortcutsRefreshScheduled = false;
+      if (mounted) unawaited(_refreshAppShortcuts());
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Opens a tapped home-screen shortcut, following the notification
+  /// deep-link machinery below. "Start brewing" and "My beans" are Home
+  /// tabs: the pages above the topmost Home are closed the way the Back
+  /// button closes them and its tab is switched to in place — pushing Home
+  /// over Home would double the stack. A page that refuses to close ends
+  /// the launch as Back would, its own unsaved-changes dialog up. When a
+  /// pageless route (a dialog, the brewing screen) is on top once the
+  /// closing stops, the tab is not switched and the path is navigated to
+  /// as any other route, which opens a second Home above it.
+  ///
+  /// The shortcuts are hidden until onboarding is complete. Should one still
+  /// be tapped (an entry left on the launcher by an older build), the tap
+  /// only opens the app on onboarding: completing it is the user's step, not
+  /// a side effect of a launcher tap, which is what the deep-link gate does
+  /// for every page but `/`.
+  void _handleShortcutLaunch(String routePath) {
+    if (!mounted) return;
+    if (!widget.onboardingService.onboardingComplete) {
+      // Onboarding is already up on a cold start; over anything else it is
+      // pushed, as `_navigateToRoute` does for `/`.
+      final topRoute = widget.appRouter.stackData.lastOrNull?.name;
+      if (topRoute != OnboardingRoute.name) {
+        unawaited(widget.appRouter.push(const OnboardingRoute()));
+      }
+      return;
+    }
+    unawaited(_showShortcutHomeTabOrNavigate(routePath));
+  }
+
+  /// The onboarding-complete branch of [_handleShortcutLaunch]: return to
+  /// the existing Home when [routePath] is one of its tabs, navigate to the
+  /// path when returning is not possible. The launch handler is
+  /// `void Function(String)`, so the await lives here.
+  Future<void> _showShortcutHomeTabOrNavigate(String routePath) async {
+    if (await showHomeTabForShortcut(widget.appRouter, routePath)) return;
+    if (!mounted) return;
+    await _navigateToRoute(routePath);
+  }
+
+  /// Republishes the three shortcuts with the current titles and last-recipe
+  /// target. Needs the navigator's context for the locale, so it runs from
+  /// the router's first page onward only. Until onboarding is complete the
+  /// shortcuts stay hidden: an entry on the launcher would let a new user
+  /// skip the setup, and it has nothing to open before it.
+  Future<void> _refreshAppShortcuts() async {
+    final shortcuts = _appShortcuts;
+    if (shortcuts == null) return;
+    final context = widget.appRouter.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    final generation = ++_appShortcutsRefreshGeneration;
+    try {
+      if (!widget.onboardingService.onboardingComplete) {
+        await shortcuts.clear();
+        return;
+      }
+      // The locale RecipeProvider holds, not the one the widget tree shows:
+      // after a language change the tree is rebuilt only once the recipes
+      // have reloaded, and this republishes before that.
+      final locale = Provider.of<RecipeProvider>(
+        context,
+        listen: false,
+      ).currentLocale;
+      final loc = await AppLocalizations.delegate.load(locale);
+      final lastRecipe = await _lastRecipeShortcut();
+      // A newer refresh, or this state's disposal, makes this run obsolete:
+      // it carries an older last recipe, or one read from the database of
+      // the account that was just switched away from.
+      if (generation != _appShortcutsRefreshGeneration || !mounted) return;
+      await shortcuts.setShortcuts(
+        startBrewingTitle: loc.shortcutStartBrewing,
+        lastRecipeTitle: loc.shortcutLastRecipe,
+        myBeansTitle: loc.myBeans,
+        lastRecipeRoutePath: lastRecipe?.path,
+        lastRecipeSubtitle:
+            lastRecipe == null || lastRecipe.name.isEmpty
+            ? null
+            : lastRecipe.name,
+      );
+    } catch (e) {
+      AppLogger.warning('Failed to set home-screen shortcuts', errorObject: e);
+    }
+  }
+
+  /// The most recent brew's recipe as a shortcut target: the deep-link path
+  /// and the recipe name (the iOS subtitle). Null — dropping the shortcut —
+  /// when there is no brew at all or the recipe is gone or tombstoned, the
+  /// same two checks the coffee journey card makes for its last-brewed tile.
+  Future<({String path, String name})?> _lastRecipeShortcut() async {
+    try {
+      final stats = await widget.database.userStatsDao.fetchRecentStats(
+        limit: 1,
+      );
+      if (stats.isEmpty) return null;
+      final stat = stats.first;
+      if (await widget.database.recipesDao.isRecipeTombstoned(stat.recipeId)) {
+        return null;
+      }
+      final recipe = await widget.database.recipesDao.getRecipeModelById(
+        stat.recipeId,
+        ResolvedAppLocale.languageCode.value ??
+            widget.initialLocale.languageCode,
+      );
+      if (recipe == null) return null;
+      // The route needs the recipe's own method id, not the one of the brew.
+      return (
+        path: '/recipes/${recipe.brewingMethodId}/${recipe.id}',
+        name: recipe.name,
+      );
+    } catch (e) {
+      // The plugin calls this without awaiting it, and a shortcut is never
+      // worth an unhandled error: no last recipe instead.
+      AppLogger.warning(
+        'Failed to resolve the last-recipe shortcut',
+        errorObject: e,
+      );
+      return null;
+    }
   }
 
   void _setupNotificationTapHandler() {

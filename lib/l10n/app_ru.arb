@@ -278,6 +278,8 @@
   "favorite": "Избранное",
   "notFavorite": "Не в избранном",
   "myBeans": "Мои зёрна",
+  "shortcutStartBrewing": "Начать заваривание",
+  "shortcutLastRecipe": "Последний рецепт",
   "signIn": "Войти",
   "signOut": "Выйти",
   "signInWithApple": "Войти с помощью Apple",

@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
@@ -22,6 +23,9 @@ class MainActivity: FlutterActivity() {
     private val LIVE_UPDATES_CHANNEL = "com.coffee.timer/live_updates"
     private val PHOTO_LIBRARY_CHANNEL = "com.coffee.timer/photo_library"
     private val PHOTO_LIBRARY_PERMISSION_REQUEST = 7042
+    // The intent extra quick_actions reads a tapped shortcut from. The plugin
+    // keeps its own constant private.
+    private val SHORTCUT_ACTION_EXTRA = "some unique action key"
 
     private lateinit var brewingLiveUpdateService: BrewingLiveUpdateService
     private var pendingPhotoSaveRequest: PendingPhotoSaveRequest? = null
@@ -30,6 +34,19 @@ class MainActivity: FlutterActivity() {
         val paths: List<String>,
         val result: MethodChannel.Result
     )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // A task started from a home-screen shortcut keeps that intent, and
+        // Android recreates the activity with it when the app is reopened from
+        // Recents after the process was killed. quick_actions reads the action
+        // again on every attach, so the old tap would be replayed. A recreated
+        // activity has saved state; a launch has none, and a fresh tap that
+        // reaches a destroyed activity comes in through onNewIntent instead.
+        if (savedInstanceState != null) {
+            intent.removeExtra(SHORTCUT_ACTION_EXTRA)
+        }
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

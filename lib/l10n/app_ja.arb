@@ -278,6 +278,8 @@
   "favorite": "お気に入り",
   "notFavorite": "お気に入り解除",
   "myBeans": "マイビーンズ",
+  "shortcutStartBrewing": "抽出を開始",
+  "shortcutLastRecipe": "最近のレシピ",
   "signIn": "サインイン",
   "signOut": "サインアウト",
   "signInWithApple": "Appleでサインインする",

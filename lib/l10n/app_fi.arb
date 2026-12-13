@@ -172,6 +172,8 @@
   "favorite": "Suosikki",
   "notFavorite": "Ei suosikki",
   "myBeans": "Omat pavut",
+  "shortcutStartBrewing": "Aloita valmistus",
+  "shortcutLastRecipe": "Viimeisin resepti",
   "signIn": "Kirjaudu sisään",
   "signOut": "Kirjaudu ulos",
   "signInWithApple": "Kirjaudu Applella",
