@@ -293,10 +293,10 @@ packages:
     dependency: "direct main"
     description:
       name: coffeico_plus
-      sha256: a6b820048e1347c84ef700c399c2bd019fbe4582e86f2d25f23ff969954d77ee
+      sha256: dcaac843fdc9935fb91ec9f066ca9d4392c0bb01728482e08d69fdf73282b45a
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.1"
+    version: "1.1.0"
   collection:
     dependency: "direct main"
     description:

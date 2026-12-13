@@ -32,6 +32,7 @@ Icon getIconByBrewingMethod(String? brewingMethodId) {
     "esprobloom": Icon(Coffeico.espro_bloom),
     "weberworkshopsbird": Icon(Coffeico.weber_workshops_bird),
     "cafecflower": Icon(Coffeico.cafec_flower),
+    "fellowstagg": Icon(Coffeico.fellow_stagg),
     "cupping": Icon(Coffeico.cupping_bowl),
   };
 
