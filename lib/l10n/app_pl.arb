@@ -12,7 +12,6 @@
   "scanUseAsCover": "Użyj jako okładki",
   "scanAddDate": "Dodaj datę",
   "scanNotNow": "Nie teraz",
-
   "@@locale": "pl",
   "reviewRequiresOwnedBeans": "Dodaj paczkę od tej palarni, aby napisać recenzję.",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "Data palenia",
   "roastDateConfirmPrompt": "Etykieta pokazuje „{rawText}” — potwierdź",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Nie znaleziono daty palenia na etykiecie. Chcesz ją dodać?",
   "roastDateFromLabel": "Z etykiety: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Potwierdź",
   "roastLevel": "Stopień palenia",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Zakończ",
   "done": "Gotowe",
   "saving": "Zapisywanie…",
-
   "notifBrewReminderTitle": "Tęsknisz za swoim kawowym rytuałem?",
   "notifBrewReminderBody": "Minęło kilka dni. Masz ochotę na kolejną kawę?",
   "notifBrewReminderTitle2": "Czas na kawę?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Bez pośpiechu. Twój sprzęt czeka, kiedy tylko zechcesz.",
   "notifBrewEscalationTitle3": "Znów czas na kawę?",
   "notifBrewEscalationBody3": "Naprawdę dobra filiżanka może być gotowa już za kilka minut.",
-
   "notifDiscoverBeansTitle": "Śledź swoje ziarna",
   "notifDiscoverBeansBody": "Zapisuj ziarna i pamiętaj te, które najbardziej Ci smakowały.",
   "notifDiscoverPulseTitle": "Zobacz, co parzą inni",
   "notifDiscoverPulseBody": "Otwórz Puls, aby zobaczyć parzenia na żywo z całego świata.",
-
   "notifBrewMilestoneTitle": "Masz na koncie kolejny kamień milowy",
   "notifBrewMilestoneBody": "{count, plural, one{Masz już {count} zaparzenie. Dotknij, aby zobaczyć postępy.} few{Masz już {count} zaparzenia. Dotknij, aby zobaczyć postępy.} many{Masz już {count} zaparzeń. Dotknij, aby zobaczyć postępy.} other{Masz już {count} zaparzenia. Dotknij, aby zobaczyć postępy.}}",
-
   "notifExploreRecipesTitle": "Wypróbuj nowy przepis na {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, one{Dotąd wypróbowałeś {count} przepis. Oto kolejny do sprawdzenia.} few{Dotąd wypróbowałeś {count} przepisy. Oto kolejny do sprawdzenia.} many{Dotąd wypróbowałeś {count} przepisów. Oto kolejny do sprawdzenia.} other{Dotąd wypróbowałeś {count} przepisów. Oto kolejny do sprawdzenia.}}",
-
   "notifMorningTitle": "Dzień dobry. Czas na kawę?",
   "notifMorningBody": "Zacznij dzień od dobrej filiżanki.",
   "notifMorningTitle2": "Pobudka i parzenie",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Wybierz przepis i zacznij parzyć.",
   "notifWeeklyTitle": "{count, plural, =0{Brak parzeń w tym tygodniu} one{{count} parzenie w tym tygodniu} few{{count} parzenia w tym tygodniu} many{{count} parzeń w tym tygodniu} other{{count} parzenia w tym tygodniu}}",
   "notifWeeklyBody": "{recipes, plural, =0{Spokojny tydzień — dotknij, aby zaplanować kolejne parzenie.} =1{Dotknij, aby zobaczyć statystyki tygodnia.} other{W ramach {recipes} przepisów. Dotknij, aby zobaczyć szczegóły.}}",
-
   "notifBeanFreshnessTitle": "Czas zaparzyć kawę",
   "notifBeanFreshnessRestBody": "{beanName} właśnie osiąga szczyt — nie zapomnij zaparzyć",
   "notifBeanFreshnessIdleBody": "Nie zapomnij zaparzyć {beanName}, zanim minie najlepszy moment",
-
   "notifBeanReviewNudgeTitle": "Jak smakowały ziarna {beanName} z palarni {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Jak smakowały ziarna {beanName}?",
   "notifBeanReviewDepletionTitle": "Ziarna {beanName} z palarni {roaster} już się skończyły — jak smakowały?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Analityka częściowo włączona",
   "settingsAnalyticsSummaryOff": "Analityka wyłączona",
   "daysAgo": "{count, plural, one{1 dzień temu} few{{count} dni temu} many{{count} dni temu} other{{count} dni temu}}",
-
   "aiScanLabel": "Skan AI",
   "reviewModerationFailedBody": "Twoja recenzja nie mogła zostać opublikowana, ponieważ: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Profil palarni",
   "roasterRecipes": "Przepisy",
   "roasterReviews": "Recenzje ziaren",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "Zobacz zasady dotyczące treści",
   "moderationDisplayNameFailedTitle": "Nazwa wyświetlana nie została zapisana",
   "moderationDisplayNameFailedBody": "Twoja nazwa wyświetlana nie mogła zostać zapisana, ponieważ: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Treści udostępniane w Timer.Coffee są sprawdzane automatycznie. Zgłoszenia mogą zostać odrzucone, jeśli zawierają:\n\n- **Linki lub dane kontaktowe**: adresy URL, numery telefonów, adresy e-mail albo ich ukryte wersje\n- **Treści nienawistne lub obraźliwe**: mowę nienawiści, nękanie albo dyskryminację dowolnego rodzaju\n- **Treści jednoznaczne**: materiały o charakterze seksualnym albo drastyczne opisy przemocy\n- **Treści niebezpieczne**: promowanie samookaleczeń lub innych niebezpiecznych działań\n\nTe zasady obowiązują podczas publikowania przepisu (prywatne przepisy nie są sprawdzane), w tekście recenzji ziaren, nazwie wyświetlanej i zdjęciach profilowych. Oceny oraz inne pola nietekstowe nie są objęte kontrolą.\n\nJeśli zgłoszenie zostanie odrzucone, zobaczysz powód i możesz je edytować oraz wysłać ponownie. Nie ma ręcznego procesu odwoławczego. Jeśli uważasz, że odrzucenie było pomyłką, spróbuj przeformułować treść.",
   "originalRecipeByPrefix": "Oryginalny przepis: ",
   "recipeByPrefix": "Przepis od ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, one{{count} palarnia} few{{count} palarnie} many{{count} palarni} other{{count} palarni}}",
   "roastersCatalogEmpty": "Nie znaleziono palarni",
   "roastersCatalogEmptySearch": "Żadna palarnia nie pasuje do \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Zweryfikowana palarnia",
   "retry": "Spróbuj ponownie",
   "mts_anniversaryTitle": "Rok świetnych parzeń ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Doprecyzuj, czy ta ilość dotyczy kawy czy wody.",
   "recipeCreationFormatIssueUnknown": "Ten krok wymaga korekty formatu.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Nie udało się ustalić, czy \"{amount}\" odnosi się do kawy czy wody.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Możesz też zapisać bez zmian — nierozstrzygnięte ilości pozostaną stałe i nie będą skalowane po zmianie liczby porcji.",
   "recipeCreationFormatIssuesSaveAsIs": "Zapisz bez zmian",
   "recipeCreationFormatIssuesEditSteps": "Edytuj kroki",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Żadne parzenie nie pasuje do tych filtrów.",
   "diaryLoadError": "Nie udało się wczytać dziennika parzeń.",
   "diaryAxisTimeline": "Oś czasu",
-    "diaryGroupByBean": "Według ziaren",
+  "diaryGroupByBean": "Według ziaren",
   "beanJourneyTitle": "Historia ziarna",
   "beanJourneyLastBrewed": "Ostatnie parzenie: {date}",
   "beanJourneyNoBrews": "Nie znaleziono parzeń powiązanych z tymi ziarnami.",
-      "diaryGroupDialedIn": "Dopasowane",
+  "diaryGroupDialedIn": "Dopasowane",
   "diaryGroupDialingIn": "W trakcie dopasowania",
   "diaryGroupBrewCount": "{count, plural, one{{count} parzenie} few{{count} parzenia} many{{count} parzeń} other{{count} parzenia}}",
   "diaryMonthBrews": "{count, plural, one{{count} parzenie} few{{count} parzenia} many{{count} parzeń} other{{count} parzenia}}",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Zaparz ponownie",
   "diaryBrewNotFound": "Nie znaleziono tego parzenia.",
   "diaryFiltersClearedForDay": "Wyczyszczono filtry, aby wyświetlić ten dzień.",
-  "journeyHeld": "{field} bez zmian", "journeyCompare": "Porównaj", "journeyCompareTitle": "Porównaj próby", "journeySelectTwo": "Wybierz dwie próby", "journeyBestCup": "Najlepsza filiżanka", "journeyRatioDelta": "Zmiana proporcji {delta}",
+  "journeyHeld": "{field} bez zmian",
+  "journeyCompare": "Porównaj",
+  "journeyCompareTitle": "Porównaj próby",
+  "journeySelectTwo": "Wybierz dwie próby",
+  "journeyBestCup": "Najlepsza filiżanka",
+  "journeyRatioDelta": "Zmiana proporcji {delta}",
   "journeyProgress": "Postęp",
   "journeyEvaluatedCount": "Oceniono {evaluated} z {total}",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Brak ocen} one{{count} ocenione} few{{count} ocenione} many{{count} ocenionych} other{{count} ocenionego}}",
   "journeyEvaluateLatest": "Oceń najnowsze parzenie",
   "journeyEditLatestRating": "Edytuj najnowszą ocenę",
-  "journeyChanged": "Zmieniono: {field}", "journeyBetterTaste": "Lepszy rezultat smakowy",
+  "journeyChanged": "Zmieniono: {field}",
+  "journeyBetterTaste": "Lepszy rezultat smakowy",
   "journeyMethodSelectorLabel": "Pokaż postęp dla",
   "journeyProgressChartLabel": "Postęp dla {method}: oceniono {evaluated} z {total} prób",
   "brewDiaryEditAmounts": "Edytuj dozę i wodę",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Nuty herbaciane",
   "stockFlavorWiney": "Winne",
   "stockFlavorEarthy": "Ziemiste",
+  "stockBrewStyleFilter": "Filtr",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Twój profil smakowy",
   "tasteProfileEntrySubtitle": "Co, naszym zdaniem, lubisz i jak sterować sugestiami ziaren",
   "tasteProfileIntro": "Obliczane na podstawie ziaren, które dodajesz i parzysz. Wpływa na twoje sugestie ziaren.",
-  "tasteNotEnoughHistory": "Dodaj co najmniej 3 ziarna i zapisz 5 parzeń, a wyliczymy, co lubisz. Już teraz możesz nam o tym powiedzieć poniżej.",
+  "tasteNotEnoughHistory": "Dodaj co najmniej 2 ziarna i zapisz 3 parzenia, a wyliczymy, co lubisz. Już teraz możesz nam o tym powiedzieć poniżej.",
   "tasteSummaryOrigins": "{shape, select, single{Pochodzenie, które pijesz najczęściej: {items}} other{Pochodzenia, które pijesz najczęściej: {items}}}",
   "tasteSummaryProcess": "Najczęstsza obróbka: {process}",
   "tasteSummaryRoast": "Najczęstsze palenie: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Średnio ciemne",
   "tasteRoastDark": "Ciemne",
   "tasteProcessOther": "Inna obróbka",
+  "tasteSectionBrewStyle": "Styl parzenia",
+  "tasteBrewStyleAuto": "Automatycznie",
+  "tasteBrewStyleAutoSubtitle": "Na podstawie twoich parzeń",
+  "tasteBrewStyleBoth": "Oba",
+  "tasteBrewStyleInferred": "Na podstawie twoich parzeń: {style}",
   "libraryContinueHere": "Nadal używaj tego konta",
   "libraryChooseAccount": "Wybierz konto, którego chcesz używać na tym urządzeniu.",
   "librarySignInAgain": "Zaloguj się ponownie, aby włączyć synchronizację",

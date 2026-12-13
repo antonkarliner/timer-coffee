@@ -24,7 +24,8 @@ abstract class BeanRecommendationClient {
   Future<void> dismiss(String stockId);
 
   /// Logs a click on a recommendation link (RPC `log_referred_click`).
-  /// [surface] is one of `for_you_card`, `roaster_profile`, `bean_detail`.
+  /// [surface] is one of `for_you_card`, `my_beans`, `roaster_profile`,
+  /// `bean_detail`.
   Future<void> logReferredClick(String stockId, String surface);
 
   /// Opt-out: deletes the user's stored picks and dismissals.
@@ -61,6 +62,10 @@ abstract class TasteProfileClient {
     String value,
     TastePreference? preference,
   );
+
+  /// RPC `set_my_taste_preference`: sets the user's explicit brew-style
+  /// preference (`filter` / `espresso` / `both`), or resets to Auto (`null`).
+  Future<void> setBrewStylePreference(BrewStylePreference? preference);
 }
 
 /// Thin wrapper around Supabase, mirroring `BeansLabelParserClient`.
@@ -158,6 +163,24 @@ class SupabaseBeanRecommendationClient
           'p_dimension': dimension.wire,
           'p_value': dimension.normalize(value),
           'p_preference': preference?.wire,
+        },
+      );
+    } on PostgrestException catch (e) {
+      // 54000 = program_limit_exceeded, raised at the 60-row cap.
+      if (e.code == '54000') throw const TastePreferenceLimitException();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> setBrewStylePreference(BrewStylePreference? preference) async {
+    try {
+      await supabase.rpc(
+        'set_my_taste_preference',
+        params: {
+          'p_dimension': 'brew_style',
+          'p_value': preference?.wire ?? 'auto',
+          'p_preference': preference != null ? 'more' : null,
         },
       );
     } on PostgrestException catch (e) {

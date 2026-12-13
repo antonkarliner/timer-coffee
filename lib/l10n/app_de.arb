@@ -12,7 +12,6 @@
   "scanUseAsCover": "Als Titelbild verwenden",
   "scanAddDate": "Datum hinzufügen",
   "scanNotNow": "Nicht jetzt",
-
   "@@locale": "de",
   "reviewRequiresOwnedBeans": "Füge einen Beutel dieser Rösterei hinzu, um eine Bewertung zu schreiben.",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "Röstdatum",
   "roastDateConfirmPrompt": "Etikett zeigt „{rawText}“ – bitte bestätigen",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Auf dem Etikett wurde kein Röstdatum gefunden. Möchtest du es hinzufügen?",
   "roastDateFromLabel": "Laut Etikett: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Bestätigen",
   "roastLevel": "Röstgrad",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Beenden",
   "done": "Fertig",
   "saving": "Wird gespeichert…",
-
   "notifBrewReminderTitle": "Vermisst du dein Kaffeeritual?",
   "notifBrewReminderBody": "Es sind ein paar Tage vergangen. Bereit für den nächsten Kaffee?",
   "notifBrewReminderTitle2": "Zeit für einen Kaffee?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Kein Stress. Dein Setup ist bereit, wenn du es bist.",
   "notifBrewEscalationTitle3": "Wieder Zeit für Kaffee?",
   "notifBrewEscalationBody3": "Eine richtig gute Tasse ist nur ein paar Minuten entfernt.",
-
   "notifDiscoverBeansTitle": "Behalte deine Bohnen im Blick",
   "notifDiscoverBeansBody": "Erfasse deine Bohnen und merke dir deine Favoriten.",
   "notifDiscoverPulseTitle": "Sieh, was andere gerade brühen",
   "notifDiscoverPulseBody": "Öffne Pulse, um Live-Brühvorgänge aus aller Welt zu sehen.",
-
   "notifBrewMilestoneTitle": "Du hast einen Meilenstein erreicht",
   "notifBrewMilestoneBody": "Du hast {count} Mal gebrüht. Tippe, um deinen Fortschritt zu sehen.",
-
   "notifExploreRecipesTitle": "Probiere ein neues Rezept für {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Bisher hast du 1 Rezept ausprobiert. Hier ist ein weiteres zum Testen.} other{Bisher hast du {count} Rezepte ausprobiert. Hier ist noch eins zum Testen.}}",
-
   "notifMorningTitle": "Guten Morgen. Bereit zum Brühen?",
   "notifMorningBody": "Starte den Tag mit einer guten Tasse.",
   "notifMorningTitle2": "Aufstehen und brühen",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Wähle ein Rezept und leg los.",
   "notifWeeklyTitle": "{count, plural, =0{Keine Brühvorgänge diese Woche} =1{1 Brühvorgang diese Woche} other{{count} Brühvorgänge diese Woche}}",
   "notifWeeklyBody": "{recipes, plural, =0{Ruhige Woche – tippe, um deinen nächsten Brühvorgang zu planen.} =1{Tippe, um deine Wochenstatistik zu sehen.} other{Über {recipes} Rezepte hinweg. Tippe, um die Aufschlüsselung zu sehen.}}",
-
   "notifBeanFreshnessTitle": "Zeit zu brühen",
   "notifBeanFreshnessRestBody": "{beanName} erreicht gerade den perfekten Punkt – vergiss nicht, sie zu brühen",
   "notifBeanFreshnessIdleBody": "Vergiss nicht, {beanName} zu brühen, bevor der beste Moment vorbei ist",
-
   "notifBeanReviewNudgeTitle": "Wie fandest du {beanName} von {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Wie fandest du {beanName}?",
   "notifBeanReviewDepletionTitle": "Du hast {beanName} von {roaster} aufgebraucht — wie fandest du ihn?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Analysen teilweise an",
   "settingsAnalyticsSummaryOff": "Analysen aus",
   "daysAgo": "{count, plural, one{vor 1 Tag} other{vor {count} Tagen}}",
-
   "aiScanLabel": "KI-Scan",
   "reviewModerationFailedBody": "Deine Bewertung konnte nicht veröffentlicht werden, weil: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Röstereiprofil",
   "roasterRecipes": "Rezepte",
   "roasterReviews": "Bohnenbewertungen",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "Inhaltsregeln ansehen",
   "moderationDisplayNameFailedTitle": "Anzeigename nicht gespeichert",
   "moderationDisplayNameFailedBody": "Dein Anzeigename konnte nicht gespeichert werden, weil: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Inhalte, die du auf Timer.Coffee teilst, werden automatisch geprüft. Beiträge können abgelehnt werden, wenn sie Folgendes enthalten:\n\n- **Links oder Kontaktdaten**: URLs, Telefonnummern, E-Mail-Adressen oder verschleierte Varianten davon\n- **Hasserfüllte oder beleidigende Inhalte**: Hassrede, Belästigung oder Diskriminierung jeder Art\n- **Explizite Inhalte**: sexuell explizites Material oder drastische Gewaltdarstellungen\n- **Gefährliche Inhalte**: Förderung von Selbstverletzung oder anderen gefährlichen Aktivitäten\n\nDiese Regeln gelten beim Veröffentlichen eines Rezepts (private Rezepte werden nicht geprüft), für Bewertungstexte zu Bohnen, deinen Anzeigenamen und Profilbilder. Bewertungen mit Sternen und andere nicht textliche Felder sind nicht betroffen.\n\nWenn dein Beitrag abgelehnt wird, siehst du einen Grund und kannst ihn bearbeiten und erneut einreichen. Es gibt kein manuelles Einspruchsverfahren. Wenn du glaubst, dass die Ablehnung ein Fehler war, formuliere deinen Inhalt um.",
   "originalRecipeByPrefix": "Originalrezept von ",
   "recipeByPrefix": "Rezept von ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, =1{1 Rösterei} other{{count} Röstereien}}",
   "roastersCatalogEmpty": "Keine Röstereien gefunden",
   "roastersCatalogEmptySearch": "Keine Röstereien passen zu \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Verifizierte Rösterei",
   "retry": "Erneut versuchen",
   "mts_anniversaryTitle": "Ein Jahr voller großartiger Brühungen ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Stelle klar, ob diese Menge zu Kaffee oder Wasser gehört.",
   "recipeCreationFormatIssueUnknown": "Dieser Schritt benötigt eine Formatkorrektur.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Es war nicht erkennbar, ob sich \"{amount}\" auf Kaffee oder Wasser bezieht.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Du kannst auch unverändert speichern — ungeklärte Mengen bleiben fest und werden nicht skaliert, wenn du die Portionen änderst.",
   "recipeCreationFormatIssuesSaveAsIs": "Unverändert speichern",
   "recipeCreationFormatIssuesEditSteps": "Schritte bearbeiten",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Keine Brühvorgänge entsprechen diesen Filtern.",
   "diaryLoadError": "Das Brühtagebuch konnte nicht geladen werden.",
   "diaryAxisTimeline": "Zeitleiste",
-    "diaryGroupByBean": "Nach Bohne",
+  "diaryGroupByBean": "Nach Bohne",
   "beanJourneyTitle": "Bohnenreise",
   "beanJourneyLastBrewed": "Zuletzt gebrüht: {date}",
   "beanJourneyNoBrews": "Keine verknüpften Brühvorgänge für diese Bohnen gefunden.",
-      "diaryGroupDialedIn": "Eingestellt",
+  "diaryGroupDialedIn": "Eingestellt",
   "diaryGroupDialingIn": "Wird eingestellt",
   "diaryGroupBrewCount": "{count, plural, =1{1 Brühvorgang} other{{count} Brühvorgänge}}",
   "diaryMonthBrews": "{count, plural, =1{1 Brühvorgang} other{{count} Brühvorgänge}}",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Erneut brühen",
   "diaryBrewNotFound": "Dieser Brühvorgang wurde nicht gefunden.",
   "diaryFiltersClearedForDay": "Die Filter wurden gelöscht, um diesen Tag anzuzeigen.",
-  "journeyHeld": "{field} beibehalten", "journeyCompare": "Vergleichen", "journeyCompareTitle": "Brühvorgänge vergleichen", "journeySelectTwo": "Zwei Brühvorgänge auswählen", "journeyBestCup": "Beste Tasse", "journeyRatioDelta": "Verhältnisänderung {delta}",
+  "journeyHeld": "{field} beibehalten",
+  "journeyCompare": "Vergleichen",
+  "journeyCompareTitle": "Brühvorgänge vergleichen",
+  "journeySelectTwo": "Zwei Brühvorgänge auswählen",
+  "journeyBestCup": "Beste Tasse",
+  "journeyRatioDelta": "Verhältnisänderung {delta}",
   "journeyProgress": "Fortschritt",
   "journeyEvaluatedCount": "{evaluated} von {total} bewertet",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Nicht bewertet} =1{1 bewertet} other{{count} bewertet}}",
   "journeyEvaluateLatest": "Neuesten Brühvorgang bewerten",
   "journeyEditLatestRating": "Neueste Bewertung bearbeiten",
-  "journeyChanged": "{field} geändert", "journeyBetterTaste": "Besseres Geschmacksergebnis",
+  "journeyChanged": "{field} geändert",
+  "journeyBetterTaste": "Besseres Geschmacksergebnis",
   "journeyMethodSelectorLabel": "Fortschritt anzeigen für",
   "journeyProgressChartLabel": "Fortschritt für {method}: {evaluated} von {total} Versuchen bewertet",
   "brewDiaryEditAmounts": "Dosis und Wasser bearbeiten",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Teeartig",
   "stockFlavorWiney": "Weinartig",
   "stockFlavorEarthy": "Erdig",
+  "stockBrewStyleFilter": "Filter",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Dein Geschmacksprofil",
   "tasteProfileEntrySubtitle": "Was dir wahrscheinlich schmeckt – und wie du deine Bohnen-Vorschläge steuerst",
   "tasteProfileIntro": "Wird aus den Bohnen berechnet, die du hinzufügst und brühst – und prägt deine Bohnen-Vorschläge.",
-  "tasteNotEnoughHistory": "Füge mindestens 3 Bohnen hinzu und erfasse 5 Brühvorgänge, dann rechnen wir aus, was dir schmeckt. Unten kannst du es uns schon jetzt sagen.",
+  "tasteNotEnoughHistory": "Füge mindestens 2 Bohnen hinzu und erfasse 3 Brühvorgänge, dann rechnen wir aus, was dir schmeckt. Unten kannst du es uns schon jetzt sagen.",
   "tasteSummaryOrigins": "{shape, select, single{Herkunft, die du am häufigsten trinkst: {items}} other{Herkünfte, die du am häufigsten trinkst: {items}}}",
   "tasteSummaryProcess": "Häufigste Aufbereitung: {process}",
   "tasteSummaryRoast": "Häufigster Röstgrad: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Mittel-dunkel",
   "tasteRoastDark": "Dunkel",
   "tasteProcessOther": "Andere Aufbereitung",
+  "tasteSectionBrewStyle": "Brühstil",
+  "tasteBrewStyleAuto": "Auto",
+  "tasteBrewStyleAutoSubtitle": "Aus deinen Brühvorgängen ableiten",
+  "tasteBrewStyleBoth": "Beides",
+  "tasteBrewStyleInferred": "Nach deinen Brühvorgängen: {style}",
   "libraryContinueHere": "Dieses Konto weiterverwenden",
   "libraryChooseAccount": "Wähle das Konto aus, das du auf diesem Gerät verwenden möchtest.",
   "librarySignInAgain": "Zum Synchronisieren erneut anmelden",

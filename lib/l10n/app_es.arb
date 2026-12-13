@@ -12,7 +12,6 @@
   "scanUseAsCover": "Usar como portada",
   "scanAddDate": "Añadir fecha",
   "scanNotNow": "Ahora no",
-
   "@@locale": "es",
   "reviewRequiresOwnedBeans": "Añade una bolsa de este tostador para escribir una reseña.",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "Fecha de tueste",
   "roastDateConfirmPrompt": "La etiqueta muestra «{rawText}» — confirma, por favor",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "No se encontró la fecha de tueste en la etiqueta. ¿Quieres añadirla?",
   "roastDateFromLabel": "Según la etiqueta: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Confirmar",
   "roastLevel": "Nivel de tueste",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Finalizar",
   "done": "Listo",
   "saving": "Guardando…",
-
   "notifBrewReminderTitle": "¿Extrañas tu ritual del café?",
   "notifBrewReminderBody": "Han pasado unos días. ¿Te apetece preparar otro café?",
   "notifBrewReminderTitle2": "¿Hora de preparar café?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Sin prisa. Tu equipo está listo cuando tú quieras.",
   "notifBrewEscalationTitle3": "¿Hora de café otra vez?",
   "notifBrewEscalationBody3": "Una taza realmente buena puede estar lista en solo unos minutos.",
-
   "notifDiscoverBeansTitle": "Lleva el control de tus granos",
   "notifDiscoverBeansBody": "Registra tus granos y recuerda los que más te gustaron.",
   "notifDiscoverPulseTitle": "Mira lo que otros están preparando",
   "notifDiscoverPulseBody": "Abre Pulso para ver preparaciones en vivo de todo el mundo.",
-
   "notifBrewMilestoneTitle": "Has alcanzado un hito",
   "notifBrewMilestoneBody": "Has preparado café {count} veces. Toca para ver tu progreso.",
-
   "notifExploreRecipesTitle": "Prueba una nueva receta de {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Hasta ahora has probado 1 receta. Aquí tienes otra para probar.} other{Hasta ahora has probado {count} recetas. Aquí tienes una más para probar.}}",
-
   "notifMorningTitle": "Buenos días. ¿Te apetece preparar café?",
   "notifMorningBody": "Empieza el día con una buena taza.",
   "notifMorningTitle2": "Arriba, a preparar café",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Elige una receta y ponte a preparar.",
   "notifWeeklyTitle": "{count, plural, =0{Sin preparaciones esta semana} =1{1 preparación esta semana} other{{count} preparaciones esta semana}}",
   "notifWeeklyBody": "{recipes, plural, =0{Semana tranquila — toca para planear tu próxima preparación.} =1{Toca para ver tus estadísticas semanales.} other{En {recipes} recetas. Toca para ver el desglose.}}",
-
   "notifBeanFreshnessTitle": "Hora de preparar café",
   "notifBeanFreshnessRestBody": "{beanName} está alcanzando su mejor momento: no olvides prepararlo",
   "notifBeanFreshnessIdleBody": "No olvides preparar {beanName} antes de que pase su mejor momento",
-
   "notifBeanReviewNudgeTitle": "¿Qué tal estuvo {beanName} de {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "¿Qué tal estuvo {beanName}?",
   "notifBeanReviewDepletionTitle": "Terminaste {beanName} de {roaster} — ¿qué tal estuvo?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Análisis parcialmente activados",
   "settingsAnalyticsSummaryOff": "Análisis desactivados",
   "daysAgo": "{count, plural, one{hace 1 día} other{hace {count} días}}",
-
   "aiScanLabel": "Escaneo con IA",
   "reviewModerationFailedBody": "Tu reseña no pudo publicarse porque: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Perfil de la tostaduría",
   "roasterRecipes": "Recetas",
   "roasterReviews": "Reseñas de granos",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "Ver reglas de contenido",
   "moderationDisplayNameFailedTitle": "Nombre visible no guardado",
   "moderationDisplayNameFailedBody": "Tu nombre visible no pudo guardarse porque: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "El contenido que compartes en Timer.Coffee se revisa automáticamente. Las publicaciones pueden rechazarse si contienen:\n\n- **Enlaces o datos de contacto**: URLs, números de teléfono, direcciones de correo electrónico o versiones ocultas de estos datos\n- **Contenido ofensivo o de odio**: discurso de odio, acoso o discriminación de cualquier tipo\n- **Contenido explícito**: material sexualmente explícito o descripciones gráficas de violencia\n- **Contenido peligroso**: promoción de autolesiones u otras actividades peligrosas\n\nEstas reglas se aplican al publicar una receta (las recetas privadas no se revisan), al texto de reseñas de granos, a tu nombre visible y a las fotos de perfil. Las calificaciones y otros campos que no son texto no se ven afectados.\n\nSi tu publicación se rechaza, verás el motivo y podrás editarla y enviarla de nuevo. No hay un proceso de apelación manual. Si crees que el rechazo fue un error, intenta reformular el contenido.",
   "originalRecipeByPrefix": "Receta original de ",
   "recipeByPrefix": "Receta de ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, =1{1 tostaduría} other{{count} tostadurías}}",
   "roastersCatalogEmpty": "No se encontraron tostadurías",
   "roastersCatalogEmptySearch": "Ninguna tostaduría coincide con \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Tostaduría verificada",
   "retry": "Reintentar",
   "mts_anniversaryTitle": "Un año de grandes preparaciones ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Aclara si esta cantidad corresponde al café o al agua.",
   "recipeCreationFormatIssueUnknown": "Este paso necesita una corrección de formato.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "No se pudo determinar si \"{amount}\" se refiere al café o al agua.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "También puedes guardar tal cual: las cantidades sin resolver quedarán fijas y no se ajustarán al cambiar las porciones.",
   "recipeCreationFormatIssuesSaveAsIs": "Guardar tal cual",
   "recipeCreationFormatIssuesEditSteps": "Editar pasos",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Ninguna preparación coincide con estos filtros.",
   "diaryLoadError": "No se pudo cargar el diario de preparaciones.",
   "diaryAxisTimeline": "Cronología",
-    "diaryGroupByBean": "Por café",
+  "diaryGroupByBean": "Por café",
   "beanJourneyTitle": "Recorrido del café",
   "beanJourneyLastBrewed": "Última preparación: {date}",
   "beanJourneyNoBrews": "No hay preparaciones vinculadas a este café.",
-      "diaryGroupDialedIn": "Ajustado",
+  "diaryGroupDialedIn": "Ajustado",
   "diaryGroupDialingIn": "En ajuste",
   "diaryGroupBrewCount": "{count, plural, =1{1 preparación} other{{count} preparaciones}}",
   "diaryMonthBrews": "{count, plural, =1{1 preparación} other{{count} preparaciones}}",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Preparar de nuevo",
   "diaryBrewNotFound": "No se ha encontrado esta preparación.",
   "diaryFiltersClearedForDay": "Se han borrado los filtros para mostrar este día.",
-  "journeyHeld": "{field} sin cambios", "journeyCompare": "Comparar", "journeyCompareTitle": "Comparar intentos", "journeySelectTwo": "Selecciona dos intentos", "journeyBestCup": "Mejor taza", "journeyRatioDelta": "Cambio de proporción {delta}",
+  "journeyHeld": "{field} sin cambios",
+  "journeyCompare": "Comparar",
+  "journeyCompareTitle": "Comparar intentos",
+  "journeySelectTwo": "Selecciona dos intentos",
+  "journeyBestCup": "Mejor taza",
+  "journeyRatioDelta": "Cambio de proporción {delta}",
   "journeyProgress": "Progreso",
   "journeyEvaluatedCount": "Se valoraron {evaluated} de {total}",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Sin valorar} =1{1 valorada} other{{count} valoradas}}",
   "journeyEvaluateLatest": "Valorar la preparación más reciente",
   "journeyEditLatestRating": "Editar la valoración más reciente",
-  "journeyChanged": "{field} cambió", "journeyBetterTaste": "Mejor resultado de sabor",
+  "journeyChanged": "{field} cambió",
+  "journeyBetterTaste": "Mejor resultado de sabor",
   "journeyMethodSelectorLabel": "Mostrar progreso para",
   "journeyProgressChartLabel": "Progreso de {method}: se valoraron {evaluated} de {total} intentos",
   "brewDiaryEditAmounts": "Editar dosis y agua",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Notas de té",
   "stockFlavorWiney": "Vinoso",
   "stockFlavorEarthy": "Terroso",
+  "stockBrewStyleFilter": "Filtro",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Tu perfil de sabor",
   "tasteProfileEntrySubtitle": "Lo que creemos que te gusta y cómo orientar tus sugerencias de granos",
   "tasteProfileIntro": "Se calcula a partir de los granos que añades y preparas. Da forma a tus sugerencias de granos.",
-  "tasteNotEnoughHistory": "Añade al menos 3 cafés y registra 5 preparaciones, y calcularemos lo que te gusta. Ya puedes indicárnoslo abajo.",
+  "tasteNotEnoughHistory": "Añade al menos 2 cafés y registra 3 preparaciones, y calcularemos lo que te gusta. Ya puedes indicárnoslo abajo.",
   "tasteSummaryOrigins": "{shape, select, single{Origen que más bebes: {items}} other{Orígenes que más bebes: {items}}}",
   "tasteSummaryProcess": "Proceso más común: {process}",
   "tasteSummaryRoast": "Tueste más común: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Medio-oscuro",
   "tasteRoastDark": "Oscuro",
   "tasteProcessOther": "Otro proceso",
+  "tasteSectionBrewStyle": "Estilo de preparación",
+  "tasteBrewStyleAuto": "Automático",
+  "tasteBrewStyleAutoSubtitle": "Calcularlo según tus preparaciones",
+  "tasteBrewStyleBoth": "Ambos",
+  "tasteBrewStyleInferred": "Según tus preparaciones: {style}",
   "libraryContinueHere": "Seguir usando esta cuenta",
   "libraryChooseAccount": "Elige la cuenta que quieres usar en este dispositivo.",
   "librarySignInAgain": "Vuelve a iniciar sesión para sincronizar",

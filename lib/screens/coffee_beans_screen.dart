@@ -340,6 +340,7 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
                     onTap: () => showForYouSheet(
                       context,
                       maxItems: _maxForYouPicks,
+                      surface: 'my_beans',
                     ),
                   )
                 : null,
@@ -363,6 +364,7 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen> {
                     onTap: () => showForYouSheet(
                       context,
                       maxItems: _maxForYouPicks,
+                      surface: 'my_beans',
                     ),
                   )
                 : null,

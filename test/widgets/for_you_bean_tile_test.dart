@@ -1,3 +1,5 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/bean_recommendation_model.dart';
 import 'package:coffee_timer/models/coffee_beans_model.dart';
@@ -5,12 +7,14 @@ import 'package:coffee_timer/models/ui_state/coffee_beans_view_state.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/recommendation_provider.dart';
+import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/clients/bean_recommendation_client.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/coffee_beans/coffee_beans_grid_view.dart';
 import 'package:coffee_timer/widgets/coffee_beans/for_you_bean_tile.dart';
 import 'package:coffee_timer/widgets/for_you_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
@@ -30,6 +34,7 @@ class _FakeRecommendationClient implements BeanRecommendationClient {
 
   List<BeanRecommendation> items;
   final List<String> dismissedIds = [];
+  final List<(String, String)> referredClicks = [];
   int deleteMineCount = 0;
 
   @override
@@ -53,10 +58,43 @@ class _FakeRecommendationClient implements BeanRecommendationClient {
   }
 
   @override
-  Future<void> logReferredClick(String stockId, String surface) async {}
+  Future<void> logReferredClick(String stockId, String surface) async {
+    referredClicks.add((stockId, surface));
+  }
 
   @override
   Future<void> deleteMine() async => deleteMineCount++;
+}
+
+class _CountingProvider extends RecommendationProvider {
+  _CountingProvider({
+    required super.client,
+    required super.currentUserId,
+    required super.featureFlagEnabled,
+    required super.countryCodeLookup,
+    required super.prefs,
+  });
+
+  int ensureLoadedCalls = 0;
+
+  @override
+  Future<void> ensureLoaded(String localeCode) {
+    ensureLoadedCalls++;
+    return super.ensureLoaded(localeCode);
+  }
+}
+
+class _RecordingStackRouter extends Mock implements StackRouter {
+  PageRouteInfo? pushedRoute;
+
+  @override
+  Future<T?> push<T extends Object?>(
+    PageRouteInfo route, {
+    OnNavigationFailure? onFailure,
+  }) async {
+    pushedRoute = route;
+    return null;
+  }
 }
 
 BeanRecommendation _pick(
@@ -65,6 +103,7 @@ BeanRecommendation _pick(
   required String roaster,
   String? reason,
   String? mode,
+  String? productUrl,
 }) => BeanRecommendation(
   stockId: id,
   beanName: name,
@@ -72,6 +111,7 @@ BeanRecommendation _pick(
   roasterSlug: 'slug-$id',
   reason: reason,
   mode: mode,
+  productUrl: productUrl,
 );
 
 List<CoffeeBeansModel> _ownedBeans(int count) => List.generate(
@@ -363,4 +403,146 @@ void main() {
       expect(provider.items, hasLength(1));
     },
   );
+
+  group('ForYouSheet surface attribution & route return', () {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      AnalyticsService.resetForTesting();
+      await AnalyticsService.initialize(await SharedPreferences.getInstance());
+      AnalyticsService.sendOverride = (_) async {};
+    });
+    tearDown(AnalyticsService.resetForTesting);
+
+    List<Map<String, dynamic>> events(String name) => AnalyticsService
+        .instance
+        .bufferedEventsForTesting
+        .where((e) => e['event_name'] == name)
+        .toList();
+
+    testWidgets(
+      'surface my_beans forwards to logLinkOpened, sheet opened, and row events',
+      (tester) async {
+        const channel = MethodChannel('plugins.flutter.io/url_launcher');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (_) async => true);
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+        final client = _FakeRecommendationClient([
+          _pick(
+            'r1',
+            name: 'Ethiopia Worka',
+            roaster: 'La Cabra',
+            mode: 'your_roaster',
+            productUrl: 'https://shop.example.com/r1',
+          ),
+          _pick(
+            'r2',
+            name: 'Kenya Kii AA',
+            roaster: 'Drop Coffee',
+            mode: 'near_you',
+          ),
+        ]);
+        final provider = await _readyProvider(client);
+        addTearDown(provider.dispose);
+
+        await tester.pumpWidget(
+          _app(
+            recommendations: provider,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () =>
+                      showForYouSheet(context, surface: 'my_beans'),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        expect(events('for_you_sheet_opened'), hasLength(1));
+        expect(events('for_you_sheet_opened').single['category'], 'beans');
+        expect(events('for_you_sheet_opened').single['properties'], {
+          'count': 2,
+          'modes': 'near_you,your_roaster',
+          'surface': 'my_beans',
+        });
+
+        await tester.tap(find.text('View at roaster'));
+        await tester.pumpAndSettle();
+
+        expect(client.referredClicks, [('r1', 'my_beans')]);
+        expect(events('for_you_link_opened').single['properties'], {
+          'stock_id': 'r1',
+          'position': 0,
+          'mode': 'your_roaster',
+          'surface': 'my_beans',
+        });
+
+        await tester.tap(find.text('Not for me').last);
+        await tester.pumpAndSettle();
+
+        expect(events('for_you_dismissed').single['properties'], {
+          'stock_id': 'r2',
+          'position': 1,
+          'mode': 'near_you',
+          'surface': 'my_beans',
+        });
+      },
+    );
+
+    testWidgets(
+      'opening TasteProfileRoute from sheet calls ensureLoaded upon return',
+      (tester) async {
+        final client = _FakeRecommendationClient([
+          _pick('r1', name: 'Ethiopia Worka', roaster: 'La Cabra'),
+        ]);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final provider = _CountingProvider(
+          client: client,
+          currentUserId: () => 'user-1',
+          featureFlagEnabled: () => true,
+          countryCodeLookup: (_) async => 'DE',
+          prefs: prefs,
+        );
+        addTearDown(provider.dispose);
+        await provider.ensureLoaded('en');
+        final callsBefore = provider.ensureLoadedCalls;
+        final router = _RecordingStackRouter();
+
+        await tester.pumpWidget(
+          StackRouterScope(
+            controller: router,
+            stateHash: 0,
+            child: _app(
+              recommendations: provider,
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => ElevatedButton(
+                    onPressed: () =>
+                        showForYouSheet(context, surface: 'my_beans'),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Your taste profile'));
+        await tester.pumpAndSettle();
+
+        expect(router.pushedRoute, isA<TasteProfileRoute>());
+        expect(provider.ensureLoadedCalls, callsBefore + 1);
+      },
+    );
+  });
 }

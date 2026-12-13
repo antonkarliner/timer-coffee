@@ -19,6 +19,7 @@ import 'hub_list_tile.dart';
 Future<void> showForYouSheet(
   BuildContext context, {
   int maxItems = 3,
+  String surface = 'for_you_card',
 }) {
   final parentMessenger = ScaffoldMessenger.maybeOf(context);
   return showModalBottomSheet<void>(
@@ -28,6 +29,7 @@ Future<void> showForYouSheet(
     showDragHandle: true,
     builder: (_) => ForYouSheetContent(
       maxItems: maxItems,
+      surface: surface,
       parentMessenger: parentMessenger,
     ),
   );
@@ -39,10 +41,12 @@ class ForYouSheetContent extends StatefulWidget {
   const ForYouSheetContent({
     super.key,
     this.maxItems = 3,
+    this.surface = 'for_you_card',
     this.parentMessenger,
   });
 
   final int maxItems;
+  final String surface;
   final ScaffoldMessengerState? parentMessenger;
 
   @override
@@ -66,6 +70,7 @@ class _ForYouSheetContentState extends State<ForYouSheetContent> {
         properties: {
           'count': available.length,
           'modes': modes.join(','),
+          'surface': widget.surface,
         },
       );
     });
@@ -91,10 +96,13 @@ class _ForYouSheetContentState extends State<ForYouSheetContent> {
     navigator.pop();
   }
 
-  void _openTasteProfile() {
+  Future<void> _openTasteProfile() async {
     final router = context.router;
+    final provider = context.read<RecommendationProvider>();
+    final localeTag = Localizations.localeOf(context).toLanguageTag();
     Navigator.of(context).pop();
-    unawaited(router.push(const TasteProfileRoute()));
+    await router.push(const TasteProfileRoute());
+    unawaited(provider.ensureLoaded(localeTag));
   }
 
   @override
@@ -192,7 +200,11 @@ class _ForYouSheetContentState extends State<ForYouSheetContent> {
                                 const SizedBox(height: AppSpacing.sm),
                               Semantics(
                                 identifier: 'forYouItem_$index',
-                                child: ForYouPickRow(item: item, index: index),
+                                child: ForYouPickRow(
+                                  item: item,
+                                  index: index,
+                                  surface: widget.surface,
+                                ),
                               ),
                             ],
                           ],
@@ -205,7 +217,7 @@ class _ForYouSheetContentState extends State<ForYouSheetContent> {
                         icon: Icons.tune,
                         title: l10n.tasteProfileTitle,
                         subtitle: l10n.tasteProfileEntrySubtitle,
-                        onTap: _openTasteProfile,
+                        onTap: () => unawaited(_openTasteProfile()),
                       ),
                     ],
                   ),

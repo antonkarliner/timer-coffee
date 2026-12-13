@@ -3348,6 +3348,18 @@
   "@stockFlavorEarthy": {
     "description": "Label for a flavour family shown on a roaster’s in-stock bean card; coffee-trade term — use the term roasters use in that language."
   },
+  "stockBrewStyleFilter": "Filter",
+  "@stockBrewStyleFilter": {
+    "description": "Brew style label for filter coffee on stock and recommendation cards, and in the taste profile brew style picker."
+  },
+  "stockBrewStyleEspresso": "Espresso",
+  "@stockBrewStyleEspresso": {
+    "description": "Brew style label for espresso on stock and recommendation cards, and in the taste profile brew style picker."
+  },
+  "stockBrewStyleOmni": "Omni",
+  "@stockBrewStyleOmni": {
+    "description": "Brew style label for omni-roast coffees suitable for both filter and espresso on stock and recommendation cards."
+  },
   "tasteProfileTitle": "Your taste profile",
   "@tasteProfileTitle": {
     "description": "Title of the taste profile screen: what the app thinks the user likes (origins, processes, roasts, flavors) and how they can steer their bean suggestions. Distinct from the brew-review Taste Profile screen."
@@ -3360,9 +3372,9 @@
   "@tasteProfileIntro": {
     "description": "First line of the taste profile screen’s summary; explains where the profile comes from."
   },
-  "tasteNotEnoughHistory": "Add at least 3 beans and log 5 brews, and we’ll work out what you like. You can already tell us below.",
+  "tasteNotEnoughHistory": "Add at least 2 beans and log 3 brews, and we’ll work out what you like. You can already tell us below.",
   "@tasteNotEnoughHistory": {
-    "description": "Shown instead of the summary lines when there is not enough history yet. The numbers (3 beans, 5 brews) are fixed thresholds — keep them."
+    "description": "Shown instead of the summary lines when there is not enough history yet. The numbers (2 beans, 3 brews) are fixed thresholds — keep them."
   },
   "tasteSummaryOrigins": "{shape, select, single{Origin you drink most: {items}} other{Origins you drink most: {items}}}",
   "@tasteSummaryOrigins": {
@@ -3545,6 +3557,31 @@
   "tasteProcessOther": "Other process",
   "@tasteProcessOther": {
     "description": "Label for the catch-all processing method on the taste profile screen; coffee-trade term."
+  },
+  "tasteSectionBrewStyle": "Brew style",
+  "@tasteSectionBrewStyle": {
+    "description": "Title of the brew style selector row and sheet on the taste profile screen."
+  },
+  "tasteBrewStyleAuto": "Auto",
+  "@tasteBrewStyleAuto": {
+    "description": "Option in the taste profile brew style selector that infers filter vs espresso automatically from the user’s brews."
+  },
+  "tasteBrewStyleAutoSubtitle": "Work it out from your brews",
+  "@tasteBrewStyleAutoSubtitle": {
+    "description": "Explanation shown under Auto in the brew style choice sheet."
+  },
+  "tasteBrewStyleBoth": "Both",
+  "@tasteBrewStyleBoth": {
+    "description": "Option in the taste profile brew style selector for users who brew both filter and espresso."
+  },
+  "tasteBrewStyleInferred": "Based on your brews: {style}",
+  "@tasteBrewStyleInferred": {
+    "description": "Subtitle on the brew style row when Auto is selected and a brew style was inferred from brew history.",
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
   },
   "libraryContinueHere": "Keep using this account",
   "libraryOpenGuest": "Open guest library",

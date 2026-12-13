@@ -16,6 +16,7 @@ void main() {
     'origin_country_codes': ['ET'],
     'process_family': 'washed',
     'roast_level': 'light',
+    'brew_style': 'filter',
     'flavor_families': ['berry', 'citrus'],
     'price_amount': 14.5,
     'currency': 'EUR',
@@ -46,6 +47,7 @@ void main() {
       expect(item.originCountryCodes, ['ET']);
       expect(item.processFamily, 'washed');
       expect(item.roastLevel, 'light');
+      expect(item.brewStyle, 'filter');
       expect(item.flavorFamilies, ['berry', 'citrus']);
       expect(item.priceAmount, 14.5);
       expect(item.currency, 'EUR');
@@ -69,6 +71,7 @@ void main() {
       expect(item.originCountryCodes, isEmpty);
       expect(item.processFamily, isNull);
       expect(item.roastLevel, isNull);
+      expect(item.brewStyle, isNull);
       expect(item.flavorFamilies, isEmpty);
       expect(item.priceAmount, isNull);
       expect(item.currency, isNull);
@@ -139,6 +142,25 @@ void main() {
       expect(item.stockId, 'stock-9');
       expect(item.beanName, 'Bean');
       expect(item.roasterName, 'Roaster');
+    });
+
+    test('parses brew_style defensively for all valid and invalid values', () {
+      for (final value in ['filter', 'espresso', 'omni']) {
+        expect(
+          BeanRecommendation.fromJson(
+            fullItemJson()..['brew_style'] = value,
+          )!.brewStyle,
+          value,
+        );
+      }
+      for (final invalid in [null, 42, true, <String>[]]) {
+        expect(
+          BeanRecommendation.fromJson(
+            fullItemJson()..['brew_style'] = invalid,
+          )!.brewStyle,
+          isNull,
+        );
+      }
     });
   });
 
@@ -231,6 +253,29 @@ void main() {
     });
   });
 
+  group('BrewStylePreference.fromWire', () {
+    test('maps known wire values', () {
+      expect(
+        BrewStylePreference.fromWire('filter'),
+        BrewStylePreference.filter,
+      );
+      expect(
+        BrewStylePreference.fromWire('espresso'),
+        BrewStylePreference.espresso,
+      );
+      expect(
+        BrewStylePreference.fromWire('both'),
+        BrewStylePreference.both,
+      );
+    });
+
+    test('returns null for auto, unknown, null, or non-string', () {
+      for (final raw in ['auto', 'omni', 'Filter', '', null, 1, false]) {
+        expect(BrewStylePreference.fromWire(raw), isNull, reason: 'raw: $raw');
+      }
+    });
+  });
+
   // The payload shape documented for RPC `get_roaster_stock` (plan 017
   // phase 5d).
   Map<String, dynamic> fullStockItemJson() => {
@@ -240,6 +285,7 @@ void main() {
     'origin_country_codes': ['ET', 'KE'],
     'process_family': 'washed',
     'roast_level': 'light',
+    'brew_style': 'filter',
     'flavor_families': ['berry', 'citrus'],
     'is_decaf': true,
     'price_amount': 14.5,
@@ -262,6 +308,7 @@ void main() {
       expect(item.originCountryCodes, ['ET', 'KE']);
       expect(item.processFamily, 'washed');
       expect(item.roastLevel, 'light');
+      expect(item.brewStyle, 'filter');
       expect(item.flavorFamilies, ['berry', 'citrus']);
       expect(item.isDecaf, isTrue);
       expect(item.priceAmount, 14.5);
@@ -281,6 +328,7 @@ void main() {
       expect(item.originCountryCodes, isEmpty);
       expect(item.processFamily, isNull);
       expect(item.roastLevel, isNull);
+      expect(item.brewStyle, isNull);
       expect(item.flavorFamilies, isEmpty);
       expect(item.isDecaf, isFalse);
       expect(item.priceAmount, isNull);
@@ -361,6 +409,25 @@ void main() {
         )!.firstSeenAt,
         isNull,
       );
+    });
+
+    test('parses brew_style defensively for valid and invalid values', () {
+      for (final value in ['filter', 'espresso', 'omni']) {
+        expect(
+          RoasterStockItem.fromJson(
+            fullStockItemJson()..['brew_style'] = value,
+          )!.brewStyle,
+          value,
+        );
+      }
+      for (final invalid in [null, 42, false, <String>[]]) {
+        expect(
+          RoasterStockItem.fromJson(
+            fullStockItemJson()..['brew_style'] = invalid,
+          )!.brewStyle,
+          isNull,
+        );
+      }
     });
   });
 

@@ -12,7 +12,6 @@
   "scanUseAsCover": "Kapak olarak kullan",
   "scanAddDate": "Tarih ekle",
   "scanNotNow": "Şimdi değil",
-
   "@@locale": "tr",
   "reviewRequiresOwnedBeans": "Yorum yazmak için bu kavurucudan bir paket ekleyin.",
   "@reviewRequiresOwnedBeans": {
@@ -187,12 +186,20 @@
   "roastDate": "Kavurma Tarihi",
   "roastDateConfirmPrompt": "Etikette “{rawText}” yazıyor — lütfen onaylayın",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Etikette kavurma tarihi bulunamadı. Eklemek ister misiniz?",
   "roastDateFromLabel": "Etikete göre: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Onayla",
   "roastLevel": "Kavurma Derecesi",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Bitir",
   "done": "Tamam",
   "saving": "Kaydediliyor…",
-
   "notifBrewReminderTitle": "Kahve ritüelini özledin mi?",
   "notifBrewReminderBody": "Birkaç gün oldu. Yeni bir demleme ister misin?",
   "notifBrewReminderTitle2": "Demleme zamanı?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Acele yok. Kurulumun hazır, ne zaman istersen.",
   "notifBrewEscalationTitle3": "Yine kahve zamanı mı?",
   "notifBrewEscalationBody3": "Gerçekten iyi bir fincan sadece birkaç dakikada hazır olabilir.",
-
   "notifDiscoverBeansTitle": "Çekirdeklerini takip et",
   "notifDiscoverBeansBody": "Çekirdeklerini kaydet ve en sevdiklerini hatırla.",
   "notifDiscoverPulseTitle": "Başkalarının ne demlediğini gör",
   "notifDiscoverPulseBody": "Dünyanın dört bir yanından canlı demlemeleri görmek için Nabız'ı aç.",
-
   "notifBrewMilestoneTitle": "Yeni bir dönüm noktası",
   "notifBrewMilestoneBody": "Toplam {count} kez demleme yaptın. İlerlemeni görmek için dokun.",
-
   "notifExploreRecipesTitle": "{methodName} için yeni bir tarif dene",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Şimdiye kadar 1 tarif denedin. İşte denemen için bir tane daha.} other{Şimdiye kadar {count} tarif denedin. İşte denemen için bir tane daha.}}",
-
   "notifMorningTitle": "Günaydın. Demlemeye hazır mısın?",
   "notifMorningBody": "Güne iyi bir fincanla başla.",
   "notifMorningTitle2": "Uyan ve demle",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Bir tarif seç ve demlemeye başla.",
   "notifWeeklyTitle": "{count, plural, =0{Bu hafta demleme yok} =1{Bu hafta 1 demleme} other{Bu hafta {count} demleme}}",
   "notifWeeklyBody": "{recipes, plural, =0{Sakin bir hafta — sonraki demlemeni planlamak için dokun.} =1{Haftalık istatistiklerini görmek için dokun.} other{Bu hafta {recipes} tarif kullandın. Ayrıntıları görmek için dokun.}}",
-
   "notifBeanFreshnessTitle": "Demleme vakti",
   "notifBeanFreshnessRestBody": "{beanName} en iyi zamanına ulaşıyor — demlemeyi unutma",
   "notifBeanFreshnessIdleBody": "{beanName} en iyi dönemi geçmeden demlemeyi unutma",
-
   "notifBeanReviewNudgeTitle": "{roaster} kavurucusundan {beanName} nasıldı?",
   "notifBeanReviewNudgeTitleNoRoaster": "{beanName} nasıldı?",
   "notifBeanReviewDepletionTitle": "{roaster} kavurucusundan {beanName} kahvesini bitirdin — nasıldı?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Analizler kısmen açık",
   "settingsAnalyticsSummaryOff": "Analizler kapalı",
   "daysAgo": "{count, plural, one{1 gün önce} other{{count} gün önce}}",
-
   "aiScanLabel": "AI taraması",
   "reviewModerationFailedBody": "Yorumun yayımlanamadı çünkü: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Kavurucu profili",
   "roasterRecipes": "Tarifler",
   "roasterReviews": "Çekirdek yorumları",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "İçerik kurallarını görüntüle",
   "moderationDisplayNameFailedTitle": "Görünen ad kaydedilmedi",
   "moderationDisplayNameFailedBody": "Görünen adın kaydedilemedi çünkü: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Timer.Coffee'de paylaştığın içerik otomatik olarak incelenir. Gönderiler şunları içerirse reddedilebilir:\n\n- **Bağlantılar veya iletişim bilgileri**: URL'ler, telefon numaraları, e-posta adresleri ya da bunların gizlenmiş sürümleri\n- **Nefret içeren veya saldırgan içerik**: nefret söylemi, taciz ya da herhangi bir tür ayrımcılık\n- **Açık içerik**: cinsel açıdan açık materyal veya şiddetin grafik anlatımları\n- **Tehlikeli içerik**: kendine zarar vermeyi veya diğer tehlikeli etkinlikleri teşvik etme\n\nBu kurallar bir tarifi yayımlarken (özel tarifler incelenmez), çekirdek yorumu metinlerinde, görünen adında ve profil fotoğraflarında geçerlidir. Puanlar ve diğer metin dışı alanlar etkilenmez.\n\nGönderin reddedilirse nedeni görür, içeriği düzenleyip yeniden gönderebilirsin. Manuel itiraz süreci yoktur. Reddin hata olduğunu düşünüyorsan içeriğini yeniden ifade etmeyi dene.",
   "originalRecipeByPrefix": "Orijinal tarif: ",
   "recipeByPrefix": "Tarif: ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, other{{count} kavurucu}}",
   "roastersCatalogEmpty": "Kavurucu bulunamadı",
   "roastersCatalogEmptySearch": "\"{query}\" ile eşleşen kavurucu yok",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Doğrulanmış kavurucu",
   "retry": "Tekrar dene",
   "mts_anniversaryTitle": "Harika demlemelerle bir yıl ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Bu miktarın kahveye mi suya mı ait olduğunu netleştirin.",
   "recipeCreationFormatIssueUnknown": "Bu adımda format düzeltmesi gerekiyor.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "\"{amount}\" miktarının kahveye mi suya mı ait olduğu anlaşılamadı.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Olduğu gibi de kaydedebilirsiniz — çözümlenmeyen miktarlar sabit kalır ve porsiyon sayısını değiştirdiğinizde ölçeklenmez.",
   "recipeCreationFormatIssuesSaveAsIs": "Olduğu gibi kaydet",
   "recipeCreationFormatIssuesEditSteps": "Adımları düzenle",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Bu filtrelerle eşleşen demleme yok.",
   "diaryLoadError": "Demleme günlüğü yüklenemedi.",
   "diaryAxisTimeline": "Zaman çizelgesi",
-    "diaryGroupByBean": "Çekirdeğe göre",
+  "diaryGroupByBean": "Çekirdeğe göre",
   "beanJourneyTitle": "Çekirdek yolculuğu",
   "beanJourneyLastBrewed": "Son demleme: {date}",
   "beanJourneyNoBrews": "Bu çekirdekle bağlantılı demleme bulunamadı.",
-      "diaryGroupDialedIn": "Ayarlı",
+  "diaryGroupDialedIn": "Ayarlı",
   "diaryGroupDialingIn": "Ayarlanıyor",
   "diaryGroupBrewCount": "{count} demleme",
   "diaryMonthBrews": "{count} demleme",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Yeniden demle",
   "diaryBrewNotFound": "Bu demleme bulunamadı.",
   "diaryFiltersClearedForDay": "Bu günü göstermek için filtreler temizlendi.",
-  "journeyHeld": "{field} değişmedi", "journeyCompare": "Karşılaştır", "journeyCompareTitle": "Denemeleri karşılaştır", "journeySelectTwo": "İki deneme seçin", "journeyBestCup": "En iyi fincan", "journeyRatioDelta": "Oran değişimi {delta}",
+  "journeyHeld": "{field} değişmedi",
+  "journeyCompare": "Karşılaştır",
+  "journeyCompareTitle": "Denemeleri karşılaştır",
+  "journeySelectTwo": "İki deneme seçin",
+  "journeyBestCup": "En iyi fincan",
+  "journeyRatioDelta": "Oran değişimi {delta}",
   "journeyProgress": "İlerleme",
   "journeyEvaluatedCount": "{total} demlemenin {evaluated} tanesi değerlendirildi",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Değerlendirilmedi} =1{1 değerlendirildi} other{{count} değerlendirildi}}",
   "journeyEvaluateLatest": "En son demlemeyi değerlendir",
   "journeyEditLatestRating": "En son puanı düzenle",
-  "journeyChanged": "{field} değişti", "journeyBetterTaste": "Daha iyi tat sonucu",
+  "journeyChanged": "{field} değişti",
+  "journeyBetterTaste": "Daha iyi tat sonucu",
   "journeyMethodSelectorLabel": "İlerlemeyi göster",
   "journeyProgressChartLabel": "{method} ilerlemesi: {total} denemenin {evaluated} tanesi değerlendirildi",
   "brewDiaryEditAmounts": "Doz ve suyu düzenle",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Çayımsı",
   "stockFlavorWiney": "Şarabımsı",
   "stockFlavorEarthy": "Topraksı",
+  "stockBrewStyleFilter": "Filtre",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Tat profiliniz",
   "tasteProfileEntrySubtitle": "Beğendiğinizi düşündüğümüz şeyler ve çekirdek önerilerinizi nasıl yönlendirebileceğiniz",
   "tasteProfileIntro": "Eklediğiniz ve demlediğiniz çekirdeklerden hesaplanır. Çekirdek önerilerinizi şekillendirir.",
-  "tasteNotEnoughHistory": "En az 3 çekirdek ekleyip 5 demleme kaydedin, neyi sevdiğinizi çıkaralım. Aşağıdan şimdiden bize söyleyebilirsiniz.",
+  "tasteNotEnoughHistory": "En az 2 çekirdek ekleyip 3 demleme kaydedin, neyi sevdiğinizi çıkaralım. Aşağıdan şimdiden bize söyleyebilirsiniz.",
   "tasteSummaryOrigins": "{shape, select, single{En çok içtiğiniz menşei: {items}} other{En çok içtiğiniz menşeler: {items}}}",
   "tasteSummaryProcess": "En yaygın işleme: {process}",
   "tasteSummaryRoast": "En yaygın kavurma: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Orta-koyu",
   "tasteRoastDark": "Koyu",
   "tasteProcessOther": "Diğer işleme",
+  "tasteSectionBrewStyle": "Demleme tarzı",
+  "tasteBrewStyleAuto": "Otomatik",
+  "tasteBrewStyleAutoSubtitle": "Demlemelerinizden belirlensin",
+  "tasteBrewStyleBoth": "Her ikisi",
+  "tasteBrewStyleInferred": "Demlemelerinize göre: {style}",
   "libraryContinueHere": "Bu hesabı kullanmaya devam et",
   "libraryChooseAccount": "Bu cihazda kullanmak istediğiniz hesabı seçin.",
   "librarySignInAgain": "Eşitlemek için tekrar oturum açın",

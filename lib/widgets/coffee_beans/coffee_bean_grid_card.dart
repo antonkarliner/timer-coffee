@@ -50,6 +50,19 @@ class CoffeeBeanGridCard extends StatelessWidget {
     this.sortOption = SortOption.dateAdded,
   });
 
+  String _metadataLine(AppLocalizations loc) {
+    if (sortOption == SortOption.roastDate) {
+      return bean.roastDate != null
+          ? '${loc.roastDate}: ${app_date_utils.DateUtils.formatMediumDate(bean.roastDate!)}'
+          : bean.origin;
+    }
+    final roast = bean.roastLevel?.trim();
+    if (roast == null || roast.isEmpty) return bean.origin;
+    return bean.origin.trim().isEmpty
+        ? roast
+        : '${bean.origin}${loc.summarySeparator}$roast';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -219,11 +232,7 @@ class CoffeeBeanGridCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2), // Reduced spacing
                           Text(
-                            sortOption == SortOption.roastDate
-                                ? (bean.roastDate != null
-                                      ? '${loc.roastDate}: ${app_date_utils.DateUtils.formatMediumDate(bean.roastDate!)}'
-                                      : bean.origin)
-                                : bean.origin,
+                            _metadataLine(loc),
                             style: TextStyle(
                               fontSize: 14,
                               color: Theme.of(context).colorScheme.outline,

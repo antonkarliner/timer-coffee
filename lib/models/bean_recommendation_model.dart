@@ -46,6 +46,7 @@ class BeanRecommendation {
   final List<String> originCountryCodes;
   final String? processFamily;
   final String? roastLevel;
+  final String? brewStyle;
   final List<String> flavorFamilies;
   final double? priceAmount;
   final String? currency;
@@ -70,6 +71,7 @@ class BeanRecommendation {
     this.originCountryCodes = const [],
     this.processFamily,
     this.roastLevel,
+    this.brewStyle,
     this.flavorFamilies = const [],
     this.priceAmount,
     this.currency,
@@ -102,6 +104,7 @@ class BeanRecommendation {
       originCountryCodes: _stringList(json['origin_country_codes']),
       processFamily: _stringOrNull(json['process_family']),
       roastLevel: _stringOrNull(json['roast_level']),
+      brewStyle: _stringOrNull(json['brew_style']),
       flavorFamilies: _stringList(json['flavor_families']),
       priceAmount: _doubleOrNull(json['price_amount']),
       currency: _stringOrNull(json['currency']),
@@ -177,6 +180,7 @@ class RoasterStockItem {
   final List<String> originCountryCodes;
   final String? processFamily;
   final String? roastLevel;
+  final String? brewStyle;
   final List<String> flavorFamilies;
   final bool isDecaf;
   final double? priceAmount;
@@ -191,6 +195,7 @@ class RoasterStockItem {
     this.originCountryCodes = const [],
     this.processFamily,
     this.roastLevel,
+    this.brewStyle,
     this.flavorFamilies = const [],
     this.isDecaf = false,
     this.priceAmount,
@@ -214,6 +219,7 @@ class RoasterStockItem {
       originCountryCodes: _stringList(json['origin_country_codes']),
       processFamily: _stringOrNull(json['process_family']),
       roastLevel: _stringOrNull(json['roast_level']),
+      brewStyle: _stringOrNull(json['brew_style']),
       flavorFamilies: _stringList(json['flavor_families']),
       isDecaf: json['is_decaf'] is bool ? json['is_decaf'] as bool : false,
       priceAmount: _doubleOrNull(json['price_amount']),
@@ -319,6 +325,25 @@ enum TastePreference {
   }
 }
 
+/// User's brew-style preference or inferred style (`filter`, `espresso`, or
+/// `both`). Null means Auto (unset preference) or unknown (inferred).
+enum BrewStylePreference {
+  filter('filter'),
+  espresso('espresso'),
+  both('both');
+
+  const BrewStylePreference(this.wire);
+
+  final String wire;
+
+  static BrewStylePreference? fromWire(Object? raw) {
+    for (final p in values) {
+      if (p.wire == raw) return p;
+    }
+    return null;
+  }
+}
+
 /// One entry of a computed taste distribution, e.g. `ET` at 0.43.
 class TasteShare {
   final String value;
@@ -355,12 +380,20 @@ class TasteProfile {
   final bool enoughHistory;
   final List<TasteAdjustment> preferences;
 
+  /// Server-inferred brew style from recent brews, or null if unknown.
+  final BrewStylePreference? brewStyleInferred;
+
+  /// Explicit brew-style preference set by the user, or null for Auto.
+  final BrewStylePreference? brewStylePreference;
+
   const TasteProfile({
     this.distributions = const {},
     this.beanCount = 0,
     this.brewCount = 0,
     this.enoughHistory = false,
     this.preferences = const [],
+    this.brewStyleInferred,
+    this.brewStylePreference,
   });
 
   List<TasteShare> sharesFor(TasteDimension dimension) =>
@@ -405,6 +438,22 @@ class TasteProfile {
       brewCount: brewCount,
       enoughHistory: enoughHistory,
       preferences: List.unmodifiable(next),
+      brewStyleInferred: brewStyleInferred,
+      brewStylePreference: brewStylePreference,
+    );
+  }
+
+  /// Copy with [brewStylePreference] set (`filter` / `espresso` / `both`) or
+  /// cleared to Auto (`null`).
+  TasteProfile withBrewStylePreference(BrewStylePreference? preference) {
+    return TasteProfile(
+      distributions: distributions,
+      beanCount: beanCount,
+      brewCount: brewCount,
+      enoughHistory: enoughHistory,
+      preferences: preferences,
+      brewStyleInferred: brewStyleInferred,
+      brewStylePreference: preference,
     );
   }
 
@@ -466,6 +515,12 @@ class TasteProfile {
       brewCount: count(json['brew_count']),
       enoughHistory: json['enough_history'] == true,
       preferences: List.unmodifiable(preferences),
+      brewStyleInferred: BrewStylePreference.fromWire(
+        json['brew_style_inferred'],
+      ),
+      brewStylePreference: BrewStylePreference.fromWire(
+        json['brew_style_preference'],
+      ),
     );
   }
 }

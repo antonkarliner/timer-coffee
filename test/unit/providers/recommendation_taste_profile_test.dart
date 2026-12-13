@@ -14,18 +14,34 @@ class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
   Object? profileError;
   Object? setError;
   Completer<void>? setGate;
+  int fetchCount = 0;
+  int generateCount = 0;
   int profileFetchCount = 0;
+  BeanRecommendationStatus generateStatus = BeanRecommendationStatus.ok;
   final List<(TasteDimension, String, TastePreference?)> setCalls = [];
+  final List<BrewStylePreference?> brewStyleCalls = [];
+  Future<RecommendationResult?> Function(String? locale)? fetchImpl;
+  Future<BeanRecommendationStatus> Function()? generateImpl;
 
   @override
-  Future<RecommendationResult?> fetch({String? locale}) async => fetchResult;
+  Future<RecommendationResult?> fetch({String? locale}) async {
+    fetchCount++;
+    final impl = fetchImpl;
+    if (impl != null) return impl(locale);
+    return fetchResult;
+  }
 
   @override
   Future<BeanRecommendationStatus> generate({
     required String locale,
     String? countryCode,
     bool forceRefresh = false,
-  }) async => BeanRecommendationStatus.ok;
+  }) async {
+    generateCount++;
+    final impl = generateImpl;
+    if (impl != null) return impl();
+    return generateStatus;
+  }
 
   @override
   Future<void> dismiss(String stockId) async {}
@@ -54,9 +70,21 @@ class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
     if (gate != null) await gate.future;
     if (setError != null) throw setError!;
   }
+
+  @override
+  Future<void> setBrewStylePreference(BrewStylePreference? preference) async {
+    brewStyleCalls.add(preference);
+    final gate = setGate;
+    if (gate != null) await gate.future;
+    if (setError != null) throw setError!;
+  }
 }
 
-Map<String, Object?> _profileJson({List<Object?> preferences = const []}) => {
+Map<String, Object?> _profileJson({
+  List<Object?> preferences = const [],
+  Object? brewStyleInferred,
+  Object? brewStylePreference,
+}) => {
   'origin': [
     {'value': 'KE', 'share': 0.2857},
     {'value': 'ET', 'share': 0.4286},
@@ -74,6 +102,8 @@ Map<String, Object?> _profileJson({List<Object?> preferences = const []}) => {
   'brew_count': 12,
   'enough_history': true,
   'preferences': preferences,
+  'brew_style_inferred': ?brewStyleInferred,
+  'brew_style_preference': ?brewStylePreference,
 };
 
 BeanRecommendation _item(
@@ -175,6 +205,40 @@ void main() {
       final cleared = never.withPreference(TasteDimension.origin, 'RW', null);
       expect(cleared.preferences, isEmpty);
       expect(base.preferences, isEmpty, reason: 'original untouched');
+    });
+
+    test('parses brew_style_inferred and brew_style_preference defensively', () {
+      final p = TasteProfile.fromJson(
+        _profileJson(
+          brewStyleInferred: 'filter',
+          brewStylePreference: 'espresso',
+        ),
+      )!;
+      expect(p.brewStyleInferred, BrewStylePreference.filter);
+      expect(p.brewStylePreference, BrewStylePreference.espresso);
+
+      final unknown = TasteProfile.fromJson(
+        _profileJson(brewStyleInferred: 'omni', brewStylePreference: 123),
+      )!;
+      expect(unknown.brewStyleInferred, isNull);
+      expect(unknown.brewStylePreference, isNull);
+
+      final updated = p.withBrewStylePreference(BrewStylePreference.both);
+      expect(updated.brewStylePreference, BrewStylePreference.both);
+      expect(updated.brewStyleInferred, BrewStylePreference.filter);
+
+      final reset = updated.withBrewStylePreference(null);
+      expect(reset.brewStylePreference, isNull);
+      expect(reset.brewStyleInferred, BrewStylePreference.filter);
+
+      // withPreference preserves brewStyle fields.
+      final withDim = p.withPreference(
+        TasteDimension.origin,
+        'ET',
+        TastePreference.more,
+      );
+      expect(withDim.brewStyleInferred, BrewStylePreference.filter);
+      expect(withDim.brewStylePreference, BrewStylePreference.espresso);
     });
   });
 
@@ -529,5 +593,419 @@ void main() {
       );
       expect(notifications, greaterThan(before));
     });
+
+    for (final (label, preference) in [
+      ('More', TastePreference.more),
+      ('Less', TastePreference.less),
+      ('Never', TastePreference.never),
+      ('clear', null),
+    ]) {
+      test(
+        'successful $label invalidates _decided and clears 6h throttle without forceRefresh',
+        () async {
+          var now = DateTime(2026, 11, 16, 12);
+          final prodClient = _FakeClient()
+            ..profile = TasteProfile.fromJson(
+              _profileJson(
+                preferences: preference == null
+                    ? [
+                        {
+                          'dimension': 'origin',
+                          'value': 'CO',
+                          'preference': 'more',
+                        },
+                      ]
+                    : const [],
+              ),
+            );
+          final prodProvider = RecommendationProvider(
+            client: prodClient,
+            currentUserId: () => userId,
+            featureFlagEnabled: () => true,
+            countryCodeLookup: (_) async => 'DE',
+            prefs: prefs,
+            clock: () => now,
+          );
+          addTearDown(prodProvider.dispose);
+
+          // Simulate a recent generate stamp (within the 6h client throttle,
+          // past the 1h server floor).
+          await prefs.setInt(
+            'bean_recs_last_generate_user-1',
+            now.subtract(const Duration(hours: 2)).millisecondsSinceEpoch,
+          );
+          prodClient.fetchResult = RecommendationResult(
+            hasRecommendations: true,
+            items: [_item('old', origins: ['KE'])],
+          );
+          await prodProvider.ensureLoaded('en');
+          await prodProvider.loadTasteProfile();
+          expect(prodClient.fetchCount, 1);
+
+          final statesDuringReload = <RecommendationState>[];
+          prodProvider.addListener(
+            () => statesDuringReload.add(prodProvider.state),
+          );
+
+          final writeResult = await prodProvider.setTastePreference(
+            TasteDimension.origin,
+            'CO',
+            preference,
+          );
+          expect(writeResult, TastePreferenceWriteResult.ok);
+          expect(
+            prefs.getInt('bean_recs_last_generate_user-1'),
+            isNull,
+            reason: '6h client throttle must be cleared on taste edit',
+          );
+
+          final fetchGate = Completer<RecommendationResult?>();
+          prodClient.fetchImpl = (_) {
+            if (prodClient.fetchCount == 2) return fetchGate.future;
+            return Future.value(
+              RecommendationResult(
+                hasRecommendations: true,
+                items: [_item('rebuilt', origins: ['ET'])],
+              ),
+            );
+          };
+
+          final reload = prodProvider.ensureLoaded('en');
+          await settle();
+          // Existing items stay visible while re-checking get_my_recommendations.
+          expect(prodProvider.state, RecommendationState.ready);
+          expect(statesDuringReload, isNot(contains(RecommendationState.loading)));
+
+          fetchGate.complete(
+            RecommendationResult(
+              hasRecommendations: true,
+              stale: true,
+              items: [_item('old', origins: ['KE'])],
+            ),
+          );
+          await reload;
+          await settle();
+
+          expect(prodClient.generateCount, 1);
+          expect(prodProvider.items.single.stockId, 'rebuilt');
+        },
+      );
+    }
+
+    test('failed setTastePreference keeps _decided and 6h throttle intact', () async {
+      final now = DateTime(2026, 11, 16, 12);
+      final prodClient = _FakeClient()
+        ..profile = TasteProfile.fromJson(_profileJson())
+        ..fetchResult = RecommendationResult(
+          hasRecommendations: true,
+          items: [_item('old', origins: ['KE'])],
+        );
+      final prodProvider = RecommendationProvider(
+        client: prodClient,
+        currentUserId: () => userId,
+        featureFlagEnabled: () => true,
+        countryCodeLookup: (_) async => 'DE',
+        prefs: prefs,
+        clock: () => now,
+      );
+      addTearDown(prodProvider.dispose);
+
+      await prefs.setInt(
+        'bean_recs_last_generate_user-1',
+        now.millisecondsSinceEpoch,
+      );
+      await prodProvider.ensureLoaded('en');
+      await prodProvider.loadTasteProfile();
+      prodClient.setError = Exception('500');
+
+      final result = await prodProvider.setTastePreference(
+        TasteDimension.origin,
+        'CO',
+        TastePreference.more,
+      );
+      expect(result, TastePreferenceWriteResult.failed);
+      expect(
+        prefs.getInt('bean_recs_last_generate_user-1'),
+        now.millisecondsSinceEpoch,
+      );
+
+      await prodProvider.ensureLoaded('en');
+      expect(
+        prodClient.fetchCount,
+        1,
+        reason: 'failed write must not invalidate _decided',
+      );
+    });
+
+    test('Never exhausting all picks recovers after 1h floor without looping',
+        () async {
+      var now = DateTime(2026, 11, 16, 12);
+      final prodClient = _FakeClient()
+        ..profile = TasteProfile.fromJson(_profileJson())
+        ..fetchResult = RecommendationResult(
+          hasRecommendations: true,
+          items: [_item('et', origins: ['ET'])],
+        );
+      final prodProvider = RecommendationProvider(
+        client: prodClient,
+        currentUserId: () => userId,
+        featureFlagEnabled: () => true,
+        countryCodeLookup: (_) async => 'DE',
+        prefs: prefs,
+        clock: () => now,
+      );
+      addTearDown(prodProvider.dispose);
+
+      await prodProvider.ensureLoaded('en');
+      await prodProvider.loadTasteProfile();
+
+      await prodProvider.setTastePreference(
+        TasteDimension.origin,
+        'ET',
+        TastePreference.never,
+      );
+      expect(prodProvider.items, isEmpty);
+      expect(prodProvider.state, RecommendationState.hidden);
+
+      // Server is within 1h floor (cached: true returning still-stale data).
+      prodClient.fetchImpl = (_) async => RecommendationResult(
+        hasRecommendations: true,
+        stale: true,
+        items: [_item('et', origins: ['ET'])],
+      );
+      await prodProvider.ensureLoaded('en');
+      await settle();
+      expect(prodProvider.state, RecommendationState.hidden);
+      expect(prodProvider.items, isEmpty);
+      expect(prodClient.generateCount, 1);
+
+      // Within the 1h floor: no loop on repeated ensureLoaded.
+      now = now.add(const Duration(minutes: 30));
+      await prodProvider.ensureLoaded('en');
+      await settle();
+      expect(prodClient.generateCount, 1);
+
+      // Past the 1h floor in the same session: regenerates and shows new pick.
+      now = now.add(const Duration(minutes: 35));
+      prodClient.fetchImpl = (_) async => prodClient.fetchCount <= 4
+          ? RecommendationResult(hasRecommendations: true, stale: true)
+          : RecommendationResult(
+              hasRecommendations: true,
+              items: [_item('kenya', origins: ['KE'])],
+            );
+      await prodProvider.ensureLoaded('en');
+      await settle();
+
+      expect(prodClient.generateCount, 2);
+      expect(prodProvider.state, RecommendationState.ready);
+      expect(prodProvider.items.single.stockId, 'kenya');
+    });
+
+    test('setBrewStylePreference updates optimistically, rolls back on error, '
+        'and invalidates recommendation cache on success', () async {
+      final now = DateTime(2026, 11, 16, 12);
+      final prodClient = _FakeClient()
+        ..profile = TasteProfile.fromJson(
+          _profileJson(brewStyleInferred: 'filter'),
+        )
+        ..fetchResult = RecommendationResult(
+          hasRecommendations: true,
+          items: [_item('old', origins: ['KE'])],
+        );
+      final prodProvider = RecommendationProvider(
+        client: prodClient,
+        currentUserId: () => userId,
+        featureFlagEnabled: () => true,
+        countryCodeLookup: (_) async => 'DE',
+        prefs: prefs,
+        clock: () => now,
+      );
+      addTearDown(prodProvider.dispose);
+
+      await prefs.setInt(
+        'bean_recs_last_generate_user-1',
+        now.millisecondsSinceEpoch,
+      );
+      await prodProvider.ensureLoaded('en');
+      await prodProvider.loadTasteProfile();
+
+      // No-op when unchanged.
+      expect(
+        await prodProvider.setBrewStylePreference(null),
+        TastePreferenceWriteResult.ok,
+      );
+      expect(prodClient.brewStyleCalls, isEmpty);
+
+      // Optimistic update before server responds, then confirmed + invalidated.
+      prodClient.setGate = Completer<void>();
+      final write = prodProvider.setBrewStylePreference(
+        BrewStylePreference.espresso,
+      );
+      expect(
+        prodProvider.tasteProfile!.brewStylePreference,
+        BrewStylePreference.espresso,
+      );
+      prodClient.setGate!.complete();
+      expect(await write, TastePreferenceWriteResult.ok);
+      expect(prodClient.brewStyleCalls, [BrewStylePreference.espresso]);
+      expect(prefs.getInt('bean_recs_last_generate_user-1'), isNull);
+
+      // Failure rolls back to last confirmed (espresso).
+      prodClient
+        ..setGate = null
+        ..setError = Exception('500');
+      expect(
+        await prodProvider.setBrewStylePreference(null),
+        TastePreferenceWriteResult.failed,
+      );
+      expect(
+        prodProvider.tasteProfile!.brewStylePreference,
+        BrewStylePreference.espresso,
+      );
+
+      // Successful reset to Auto (null).
+      prodClient.setError = null;
+      expect(
+        await prodProvider.setBrewStylePreference(null),
+        TastePreferenceWriteResult.ok,
+      );
+      expect(prodProvider.tasteProfile!.brewStylePreference, isNull);
+      expect(prodClient.brewStyleCalls.last, isNull);
+    });
+
+    test(
+      'cold-start unlock: saving >= 2 More preferences after '
+      'insufficient_history clears cached status/throttle and generates picks',
+      () async {
+        final now = DateTime(2026, 11, 16, 12);
+        final prodClient = _FakeClient()
+          ..profile = TasteProfile.fromJson({
+            ..._profileJson(),
+            'bean_count': 0,
+            'brew_count': 0,
+            'enough_history': false,
+          })
+          ..fetchResult = const RecommendationResult(hasRecommendations: false)
+          ..generateStatus = BeanRecommendationStatus.insufficientHistory;
+        final prodProvider = RecommendationProvider(
+          client: prodClient,
+          currentUserId: () => userId,
+          featureFlagEnabled: () => true,
+          countryCodeLookup: (_) async => 'DE',
+          prefs: prefs,
+          clock: () => now,
+        );
+        addTearDown(prodProvider.dispose);
+
+        // Initial load hits insufficient_history and sets 6h throttle.
+        await prodProvider.ensureLoaded('en');
+        expect(prodProvider.state, RecommendationState.hidden);
+        expect(prodProvider.unavailableStatus, 'insufficient_history');
+        expect(prodClient.generateCount, 1);
+        expect(prefs.getInt('bean_recs_last_generate_user-1'), isNotNull);
+
+        // Repeated ensureLoaded before edits stays cached (no extra fetch).
+        await prodProvider.ensureLoaded('en');
+        expect(prodClient.fetchCount, 1);
+
+        // User opens taste profile and saves 2 More preferences.
+        await prodProvider.loadTasteProfile();
+        expect(
+          await prodProvider.setTastePreference(
+            TasteDimension.origin,
+            'ET',
+            TastePreference.more,
+          ),
+          TastePreferenceWriteResult.ok,
+        );
+        expect(
+          await prodProvider.setTastePreference(
+            TasteDimension.process,
+            'washed',
+            TastePreference.more,
+          ),
+          TastePreferenceWriteResult.ok,
+        );
+        expect(prodProvider.unavailableStatus, isNull);
+        expect(prefs.getInt('bean_recs_last_generate_user-1'), isNull);
+
+        // Backend now unlocks recommendations on generate + refetch.
+        prodClient.generateStatus = BeanRecommendationStatus.ok;
+        prodClient.fetchImpl = (_) async => prodClient.generateCount < 2
+            ? const RecommendationResult(hasRecommendations: false)
+            : RecommendationResult(
+                hasRecommendations: true,
+                items: [_item('unlocked', origins: ['ET'])],
+              );
+
+        await prodProvider.ensureLoaded('en');
+        await settle();
+
+        expect(prodClient.generateCount, 2);
+        expect(prodProvider.state, RecommendationState.ready);
+        expect(prodProvider.unavailableStatus, isNull);
+        expect(prodProvider.items.single.stockId, 'unlocked');
+      },
+    );
+
+    test(
+      'taste edit during an in-flight insufficient_history load prevents '
+      'stale throttle/decision from blocking the follow-up load',
+      () async {
+        final now = DateTime(2026, 11, 16, 12);
+        final generateGate = Completer<BeanRecommendationStatus>();
+        final prodClient = _FakeClient()
+          ..profile = TasteProfile.fromJson(_profileJson())
+          ..fetchResult = const RecommendationResult(hasRecommendations: false)
+          ..generateImpl = () => generateGate.future;
+        final prodProvider = RecommendationProvider(
+          client: prodClient,
+          currentUserId: () => userId,
+          featureFlagEnabled: () => true,
+          countryCodeLookup: (_) async => 'DE',
+          prefs: prefs,
+          clock: () => now,
+        );
+        addTearDown(prodProvider.dispose);
+
+        await prodProvider.loadTasteProfile();
+        final initialLoad = prodProvider.ensureLoaded('en');
+        await settle();
+        expect(prodClient.generateCount, 1);
+
+        // Taste edit succeeds while initial generate is still in flight.
+        expect(
+          await prodProvider.setTastePreference(
+            TasteDimension.origin,
+            'ET',
+            TastePreference.more,
+          ),
+          TastePreferenceWriteResult.ok,
+        );
+
+        // Old load finishes with insufficient_history.
+        generateGate.complete(BeanRecommendationStatus.insufficientHistory);
+        await initialLoad;
+        expect(prefs.getInt('bean_recs_last_generate_user-1'), isNull);
+
+        // Follow-up ensureLoaded runs fresh instead of staying locked.
+        prodClient
+          ..generateImpl = null
+          ..generateStatus = BeanRecommendationStatus.ok
+          ..fetchImpl = (_) async => prodClient.generateCount < 2
+              ? const RecommendationResult(hasRecommendations: false)
+              : RecommendationResult(
+                  hasRecommendations: true,
+                  items: [_item('fresh-pick')],
+                );
+
+        await prodProvider.ensureLoaded('en');
+        await settle();
+
+        expect(prodClient.generateCount, 2);
+        expect(prodProvider.state, RecommendationState.ready);
+        expect(prodProvider.items.single.stockId, 'fresh-pick');
+      },
+    );
   });
 }

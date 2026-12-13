@@ -12,6 +12,29 @@ String? stockProcessLabel(AppLocalizations l10n, String? value) =>
       _ => null,
     };
 
+/// Roast level labels for the stock feed and taste profile’s vocabulary.
+/// Unknown values remain absent rather than exposing server identifiers.
+String? stockRoastLabel(AppLocalizations l10n, String? value) =>
+    switch (value) {
+      'light' => l10n.tasteRoastLight,
+      'medium_light' => l10n.tasteRoastMediumLight,
+      'medium' => l10n.tasteRoastMedium,
+      'medium_dark' => l10n.tasteRoastMediumDark,
+      'dark' => l10n.tasteRoastDark,
+      _ => null,
+    };
+
+/// Brew-style labels for the stock feed’s vocabulary (`filter`, `espresso`,
+/// `omni`). Unknown values remain absent rather than exposing server
+/// identifiers.
+String? stockBrewStyleLabel(AppLocalizations l10n, String? value) =>
+    switch (value) {
+      'filter' => l10n.stockBrewStyleFilter,
+      'espresso' => l10n.stockBrewStyleEspresso,
+      'omni' => l10n.stockBrewStyleOmni,
+      _ => null,
+    };
+
 /// Flavour labels shared with the flavour wheel where the meanings match.
 String? stockFlavorLabel(AppLocalizations l10n, String? value) =>
     switch (value) {

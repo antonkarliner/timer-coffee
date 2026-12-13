@@ -12,7 +12,6 @@
   "scanUseAsCover": "Käytä kansikuvana",
   "scanAddDate": "Lisää päivämäärä",
   "scanNotNow": "Ei nyt",
-
   "@@locale": "fi",
   "reviewRequiresOwnedBeans": "Lisää tämän paahtimon pussi kirjoittaaksesi arvostelun.",
   "@reviewRequiresOwnedBeans": {
@@ -121,12 +120,20 @@
   "roastDate": "Paahtopäivä",
   "roastDateConfirmPrompt": "Etiketissä lukee ”{rawText}” — vahvista",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Etiketistä ei löytynyt paahtopäivää. Haluatko lisätä sen?",
   "roastDateFromLabel": "Etiketin mukaan: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Vahvista",
   "roastLevel": "Paahtoaste",
@@ -895,7 +902,6 @@
   "brewingSkipStepLabel": "Lopeta",
   "done": "Valmis",
   "saving": "Tallennetaan…",
-
   "notifBrewReminderTitle": "Kaipaatko kahvirituaaliasi?",
   "notifBrewReminderBody": "Edellisestä kerrasta on muutama päivä. Tekisikö mieli taas keittää?",
   "notifBrewReminderTitle2": "Olisiko aika keittää kahvia?",
@@ -908,15 +914,12 @@
   "notifBrewEscalationBody2": "Ei kiirettä. Välineesi odottavat, kun olet valmis.",
   "notifBrewEscalationTitle3": "Kahvin aika taas?",
   "notifBrewEscalationBody3": "Todella hyvä kuppi voi olla valmis muutamassa minuutissa.",
-
   "notifDiscoverBeansTitle": "Pidä pavuistasi kirjaa",
   "notifDiscoverBeansBody": "Kirjaa pavut ylös ja muista ne, joista pidit eniten.",
   "notifDiscoverPulseTitle": "Katso, mitä muut valmistavat",
   "notifDiscoverPulseBody": "Avaa Syke ja katso, mitä muualla keitetään reaaliajassa.",
-
   "notifBrewMilestoneTitle": "Saavutit merkkipaalun",
   "notifBrewMilestoneBody": "Olet valmistanut kahvia {count} kertaa. Napauta nähdäksesi edistymisesi.",
-
   "notifExploreRecipesTitle": "Kokeile uutta {methodName}-reseptiä",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -926,7 +929,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Olet kokeillut tähän mennessä 1 reseptiä. Tässä on vielä yksi kokeiltavaksi.} other{Olet kokeillut tähän mennessä {count} reseptiä. Tässä on vielä yksi kokeiltavaksi.}}",
-
   "notifMorningTitle": "Huomenta. Valmis valmistamaan kahvia?",
   "notifMorningBody": "Aloita päivä hyvällä kupillisella.",
   "notifMorningTitle2": "Ylös ja kahville",
@@ -935,11 +937,9 @@
   "notifMorningBody3": "Valitse resepti ja aloita valmistus.",
   "notifWeeklyTitle": "{count, plural, =0{Ei valmistuksia tällä viikolla} =1{1 valmistus tällä viikolla} other{{count} valmistusta tällä viikolla}}",
   "notifWeeklyBody": "{recipes, plural, =0{Hiljainen viikko — napauta suunnitellaksesi seuraavaa valmistusta.} =1{Napauta nähdäksesi viikkotilastosi.} other{Yhteensä {recipes} reseptiä. Napauta nähdäksesi erittelyn.}}",
-
   "notifBeanFreshnessTitle": "Aika keittää kahvia",
   "notifBeanFreshnessRestBody": "{beanName} on parhaimmillaan – muista keittää se",
   "notifBeanFreshnessIdleBody": "Muista keittää {beanName}, ennen kuin paras hetki menee ohi",
-
   "notifBeanReviewNudgeTitle": "Miltä {beanName} paahtimolta {roaster} maistui?",
   "notifBeanReviewNudgeTitleNoRoaster": "Miltä {beanName} maistui?",
   "notifBeanReviewDepletionTitle": "Käytit kahvin {beanName} paahtimolta {roaster} loppuun — miltä se maistui?",
@@ -981,10 +981,15 @@
   "settingsAnalyticsSummaryPartial": "Analytiikka osittain käytössä",
   "settingsAnalyticsSummaryOff": "Analytiikka pois käytöstä",
   "daysAgo": "{count, plural, one{1 päivä sitten} other{{count} päivää sitten}}",
-
   "aiScanLabel": "AI-skannaus",
   "reviewModerationFailedBody": "Arvosteluasi ei voitu julkaista, koska: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Paahtimon profiili",
   "roasterRecipes": "Reseptit",
   "roasterReviews": "Papuarvostelut",
@@ -1081,7 +1086,13 @@
   "moderationRulesLearnMore": "Näytä sisältösäännöt",
   "moderationDisplayNameFailedTitle": "Näyttönimeä ei tallennettu",
   "moderationDisplayNameFailedBody": "Näyttönimeäsi ei voitu tallentaa, koska: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Timer.Coffeessa jakamasi sisältö tarkistetaan automaattisesti. Lähetykset voidaan hylätä, jos ne sisältävät:\n\n- **Linkkejä tai yhteystietoja**: URL-osoitteita, puhelinnumeroita, sähköpostiosoitteita tai niiden peiteltyjä versioita\n- **Vihamielistä tai loukkaavaa sisältöä**: vihapuhetta, häirintää tai kaikenlaista syrjintää\n- **Eksplisiittistä sisältöä**: seksuaalisesti eksplisiittistä materiaalia tai graafisia väkivaltakuvauksia\n- **Vaarallista sisältöä**: itsensä vahingoittamisen tai muiden vaarallisten toimien edistämistä\n\nNämä säännöt koskevat reseptin julkaisemista (yksityisiä reseptejä ei tarkisteta), papuarvostelujen tekstiä, näyttönimeäsi ja profiilikuvia. Arvosanat ja muut ei-tekstikentät eivät vaikutu.\n\nJos lähetyksesi hylätään, näet syyn ja voit muokata sisältöä ja lähettää sen uudelleen. Manuaalista valitusprosessia ei ole. Jos uskot hylkäyksen olleen virhe, kokeile muotoilla sisältö uudelleen.",
   "originalRecipeByPrefix": "Alkuperäinen resepti: ",
   "recipeByPrefix": "Resepti paahtimolta ",
@@ -1095,7 +1106,13 @@
   "roasterCountryCount": "{count, plural, one{1 paahtimo} other{{count} paahtimoa}}",
   "roastersCatalogEmpty": "Paahtimoita ei löytynyt",
   "roastersCatalogEmptySearch": "Mikään paahtimo ei vastaa hakua \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Vahvistettu paahtimo",
   "retry": "Yritä uudelleen",
   "mts_anniversaryTitle": "Vuosi hienoja uuttoja ☕️",
@@ -1127,7 +1144,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Selvennä, kuuluuko tämä määrä kahville vai vedelle.",
   "recipeCreationFormatIssueUnknown": "Tämä vaihe tarvitsee muotokorjauksen.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Ei voitu päätellä, viittaako \"{amount}\" kahviin vai veteen.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Voit myös tallentaa sellaisenaan – epäselvät määrät pysyvät kiinteinä eivätkä skaalaudu, kun muutat annoksia.",
   "recipeCreationFormatIssuesSaveAsIs": "Tallenna sellaisenaan",
   "recipeCreationFormatIssuesEditSteps": "Muokkaa vaiheita",
@@ -1270,11 +1293,11 @@
   "diaryNoMatches": "Yksikään valmistus ei vastaa näitä suodattimia.",
   "diaryLoadError": "Valmistuspäiväkirjaa ei voitu ladata.",
   "diaryAxisTimeline": "Aikajana",
-    "diaryGroupByBean": "Pavun mukaan",
+  "diaryGroupByBean": "Pavun mukaan",
   "beanJourneyTitle": "Kahvipavun matka",
   "beanJourneyLastBrewed": "Viimeksi uutettu {date}",
   "beanJourneyNoBrews": "Näihin papuihin linkitettyjä uuttoja ei löytynyt.",
-      "diaryGroupDialedIn": "Säädöt kohdallaan",
+  "diaryGroupDialedIn": "Säädöt kohdallaan",
   "diaryGroupDialingIn": "Säätö käynnissä",
   "diaryGroupBrewCount": "{count, plural, =1{1 valmistus} other{{count} valmistusta}}",
   "diaryMonthBrews": "{count, plural, =1{1 valmistus} other{{count} valmistusta}}",
@@ -1294,13 +1317,19 @@
   "brewAgain": "Valmista uudelleen",
   "diaryBrewNotFound": "Tätä valmistusta ei löytynyt.",
   "diaryFiltersClearedForDay": "Suodattimet tyhjennettiin tämän päivän näyttämiseksi.",
-  "journeyHeld": "{field} ennallaan", "journeyCompare": "Vertaa", "journeyCompareTitle": "Vertaa yrityksiä", "journeySelectTwo": "Valitse kaksi yritystä", "journeyBestCup": "Paras kupillinen", "journeyRatioDelta": "Suhteen muutos {delta}",
+  "journeyHeld": "{field} ennallaan",
+  "journeyCompare": "Vertaa",
+  "journeyCompareTitle": "Vertaa yrityksiä",
+  "journeySelectTwo": "Valitse kaksi yritystä",
+  "journeyBestCup": "Paras kupillinen",
+  "journeyRatioDelta": "Suhteen muutos {delta}",
   "journeyProgress": "Edistyminen",
   "journeyEvaluatedCount": "Arvioitu {evaluated}/{total}",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Ei arvioitu} =1{1 arvioitu} other{{count} arvioitu}}",
   "journeyEvaluateLatest": "Arvioi uusin valmistus",
   "journeyEditLatestRating": "Muokkaa uusinta arviota",
-  "journeyChanged": "{field} muuttui", "journeyBetterTaste": "Parempi makutulos",
+  "journeyChanged": "{field} muuttui",
+  "journeyBetterTaste": "Parempi makutulos",
   "journeyMethodSelectorLabel": "Näytä edistyminen menetelmälle",
   "journeyProgressChartLabel": "Menetelmän {method} edistyminen: {evaluated}/{total} yritystä arvioitu",
   "brewDiaryEditAmounts": "Muokkaa annosta ja vettä",
@@ -1462,10 +1491,13 @@
   "stockFlavorTeaLike": "Teemäinen",
   "stockFlavorWiney": "Viinimäinen",
   "stockFlavorEarthy": "Maanläheinen",
+  "stockBrewStyleFilter": "Suodatin",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Makuprofiilisi",
   "tasteProfileEntrySubtitle": "Mitä luulemme, että pidät, ja miten voit ohjata papusuositustasi",
   "tasteProfileIntro": "Lasketaan lisäämistäsi ja valmistamistasi pavuista. Se ohjaa papusuositustasi.",
-  "tasteNotEnoughHistory": "Lisää vähintään 3 papua ja kirjaa 5 uuttoa, niin laskemme, mitä pidät. Voit kertoa sen meille jo alla.",
+  "tasteNotEnoughHistory": "Lisää vähintään 2 papua ja kirjaa 3 uuttoa, niin laskemme, mitä pidät. Voit kertoa sen meille jo alla.",
   "tasteSummaryOrigins": "{shape, select, single{Alkuperä, jota juot eniten: {items}} other{Alkuperät, joita juot eniten: {items}}}",
   "tasteSummaryProcess": "Yleisin käsittely: {process}",
   "tasteSummaryRoast": "Yleisin paahto: {roast}",
@@ -1500,6 +1532,11 @@
   "tasteRoastMediumDark": "Keskitumma",
   "tasteRoastDark": "Tumma",
   "tasteProcessOther": "Muu käsittely",
+  "tasteSectionBrewStyle": "Uuttotyyli",
+  "tasteBrewStyleAuto": "Automaattinen",
+  "tasteBrewStyleAutoSubtitle": "Päättele uutoistasi",
+  "tasteBrewStyleBoth": "Molemmat",
+  "tasteBrewStyleInferred": "Uuttojesi perusteella: {style}",
   "libraryContinueHere": "Jatka tämän tilin käyttöä",
   "libraryChooseAccount": "Valitse tällä laitteella käytettävä tili.",
   "librarySignInAgain": "Kirjaudu uudelleen synkronointia varten",

@@ -117,6 +117,7 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
   /// `taste_profile_viewed` exactly once per visit.
   bool _loadScheduled = false;
   bool _viewedTracked = false;
+  bool _preferenceSaved = false;
 
   @override
   void didChangeDependencies() {
@@ -163,10 +164,16 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
     final state = provider.tasteProfileState;
     _scheduleViewedAnalytics(provider);
 
-    return SettingsPageScaffold(
-      title: l10n.tasteProfileTitle,
-      titleIcon: Icons.tune,
-      children: [
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && _preferenceSaved) {
+          unawaited(provider.ensureLoaded(locale.toLanguageTag()));
+        }
+      },
+      child: SettingsPageScaffold(
+        title: l10n.tasteProfileTitle,
+        titleIcon: Icons.tune,
+        children: [
         // First slot: spinner while loading, load-failure with retry, or
         // nothing once a profile exists — a reload keeps the profile visible.
         if (profile == null &&
@@ -218,6 +225,7 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
         else
           const SizedBox.shrink(),
         _summarySection(l10n, locale, profile),
+        _brewStyleSection(context, provider, profile),
         _dimensionSection(
           context,
           provider,
@@ -247,7 +255,8 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
           addLabel: l10n.tasteAddFlavor,
           footer: l10n.tasteTimingNote,
         ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -288,6 +297,36 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
                   ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  /// Single-choice brew-style selector (Auto / Filter / Espresso / Both).
+  /// Shows the inferred style as a subtle subtitle while Auto is active.
+  Widget _brewStyleSection(
+    BuildContext context,
+    RecommendationProvider provider,
+    TasteProfile? profile,
+  ) {
+    if (profile == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context)!;
+    final inferred = profile.brewStyleInferred;
+    final subtitle = profile.brewStylePreference == null && inferred != null
+        ? l10n.tasteBrewStyleInferred(_brewStyleLabel(l10n, inferred))
+        : null;
+    // No header: a single-row section would only repeat the row's title.
+    return SettingsSection(
+      children: [
+        SettingsChoiceRow<_BrewStyleChoice>(
+          identifier: 'tasteBrewStyleRow',
+          title: l10n.tasteSectionBrewStyle,
+          subtitle: subtitle,
+          sheetTitle: l10n.tasteSectionBrewStyle,
+          current: _BrewStyleChoice.of(profile.brewStylePreference),
+          options: _brewStyleOptions(l10n),
+          onChanged: (choice) =>
+              unawaited(_saveBrewStyle(context, provider, choice.preference)),
         ),
       ],
     );
@@ -471,6 +510,9 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context)!;
     final result = await provider.setTastePreference(dim, value, preference);
+    if (result == TastePreferenceWriteResult.ok) {
+      _preferenceSaved = true;
+    }
     AnalyticsService.maybeInstance?.track(
       'taste_preference_changed',
       properties: {
@@ -486,7 +528,84 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
       messenger.showSnackBar(SnackBar(content: Text(l10n.tasteSaveFailed)));
     }
   }
+
+  /// Saves the brew-style preference (`filter` / `espresso` / `both`, or null
+  /// for Auto) with optimistic update and rollback handled by the provider.
+  Future<void> _saveBrewStyle(
+    BuildContext context,
+    RecommendationProvider provider,
+    BrewStylePreference? preference,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final result = await provider.setBrewStylePreference(preference);
+    if (result == TastePreferenceWriteResult.ok) {
+      _preferenceSaved = true;
+    }
+    AnalyticsService.maybeInstance?.track(
+      'taste_preference_changed',
+      properties: {
+        'dimension': 'brew_style',
+        'preference': preference?.wire ?? 'auto',
+        'source': 'item',
+        'result': result.name,
+      },
+    );
+    if (result == TastePreferenceWriteResult.limitReached) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.tasteLimitReached)));
+    } else if (result == TastePreferenceWriteResult.failed) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.tasteSaveFailed)));
+    }
+  }
 }
+
+/// Auto (clears the explicit override), then Filter / Espresso / Both.
+enum _BrewStyleChoice {
+  auto(null),
+  filter(BrewStylePreference.filter),
+  espresso(BrewStylePreference.espresso),
+  both(BrewStylePreference.both);
+
+  const _BrewStyleChoice(this.preference);
+
+  final BrewStylePreference? preference;
+
+  static _BrewStyleChoice of(BrewStylePreference? preference) =>
+      values.firstWhere((c) => c.preference == preference);
+}
+
+List<SettingsChoiceOption<_BrewStyleChoice>> _brewStyleOptions(
+  AppLocalizations l10n,
+) => [
+  SettingsChoiceOption<_BrewStyleChoice>(
+    value: _BrewStyleChoice.auto,
+    label: l10n.tasteBrewStyleAuto,
+    subtitle: l10n.tasteBrewStyleAutoSubtitle,
+    identifier: 'tasteSheetBrewStyle_auto',
+  ),
+  SettingsChoiceOption<_BrewStyleChoice>(
+    value: _BrewStyleChoice.filter,
+    label: l10n.stockBrewStyleFilter,
+    identifier: 'tasteSheetBrewStyle_filter',
+  ),
+  SettingsChoiceOption<_BrewStyleChoice>(
+    value: _BrewStyleChoice.espresso,
+    label: l10n.stockBrewStyleEspresso,
+    identifier: 'tasteSheetBrewStyle_espresso',
+  ),
+  SettingsChoiceOption<_BrewStyleChoice>(
+    value: _BrewStyleChoice.both,
+    label: l10n.tasteBrewStyleBoth,
+    identifier: 'tasteSheetBrewStyle_both',
+  ),
+];
+
+String _brewStyleLabel(AppLocalizations l10n, BrewStylePreference pref) =>
+    switch (pref) {
+      BrewStylePreference.filter => l10n.stockBrewStyleFilter,
+      BrewStylePreference.espresso => l10n.stockBrewStyleEspresso,
+      BrewStylePreference.both => l10n.tasteBrewStyleBoth,
+    };
 
 /// No change (clears an adjustment), then More / Less / Never.
 /// A preference choice with a real value for "No change": the shared choice
@@ -550,23 +669,13 @@ String? _labelFor(
 ) => switch (dim) {
   TasteDimension.origin => localizedCountryName(value, locale),
   TasteDimension.process => _processLabel(l10n, value),
-  TasteDimension.roast => _roastLabel(l10n, value),
+  TasteDimension.roast => stockRoastLabel(l10n, value),
   TasteDimension.flavor => stockFlavorLabel(l10n, value),
 };
 
 /// Process labels; the shared stock labels do not know `other`.
 String? _processLabel(AppLocalizations l10n, String value) =>
     value == 'other' ? l10n.tasteProcessOther : stockProcessLabel(l10n, value);
-
-/// Roast labels (coffee-trade terms) — no shared helper exists yet.
-String? _roastLabel(AppLocalizations l10n, String value) => switch (value) {
-  'light' => l10n.tasteRoastLight,
-  'medium_light' => l10n.tasteRoastMediumLight,
-  'medium' => l10n.tasteRoastMedium,
-  'medium_dark' => l10n.tasteRoastMediumDark,
-  'dark' => l10n.tasteRoastDark,
-  _ => null,
-};
 
 /// The summary lines, top values per dimension, 0–2 items each; a line with
 /// no labelled value is omitted. Reads correctly with 0, 1 and 2 items.
@@ -603,7 +712,7 @@ List<String> _summaryLines(
 
   final roasts = profile.sharesFor(TasteDimension.roast);
   if (roasts.isNotEmpty) {
-    final label = _roastLabel(l10n, roasts.first.value);
+    final label = stockRoastLabel(l10n, roasts.first.value);
     if (label != null) lines.add(l10n.tasteSummaryRoast(label));
   }
 

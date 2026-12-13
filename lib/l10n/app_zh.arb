@@ -12,7 +12,6 @@
   "scanUseAsCover": "用作封面",
   "scanAddDate": "添加日期",
   "scanNotNow": "暂时不用",
-
   "@@locale": "zh",
   "reviewRequiresOwnedBeans": "添加该烘焙商的咖啡豆即可撰写评价。",
   "@reviewRequiresOwnedBeans": {
@@ -187,12 +186,20 @@
   "roastDate": "烘焙日期",
   "roastDateConfirmPrompt": "标签显示为“{rawText}”——请确认",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "未在标签上找到烘焙日期。要添加吗？",
   "roastDateFromLabel": "标签显示：{rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "确认",
   "roastLevel": "烘焙程度",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "结束",
   "done": "完成",
   "saving": "正在保存…",
-
   "notifBrewReminderTitle": "最近想喝咖啡了吗？",
   "notifBrewReminderBody": "好几天没冲了。准备再来一杯吗？",
   "notifBrewReminderTitle2": "该来一杯了吗？",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "不用着急。器具已经准备好了，就等你。",
   "notifBrewEscalationTitle3": "又到咖啡时间了吗？",
   "notifBrewEscalationBody3": "一杯真正好喝的咖啡，几分钟就能开始。",
-
   "notifDiscoverBeansTitle": "记录你的咖啡豆",
   "notifDiscoverBeansBody": "把咖啡豆记下来，别忘了那些你最喜欢的。",
   "notifDiscoverPulseTitle": "看看大家都在冲什么",
   "notifDiscoverPulseBody": "打开动态，看看世界各地的实时冲煮。",
-
   "notifBrewMilestoneTitle": "你刷新记录了",
   "notifBrewMilestoneBody": "你已经冲煮了{count}次。点按查看进度。",
-
   "notifExploreRecipesTitle": "试试新的{methodName}配方",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{到目前为止，你已经试过1个配方。再给你一个试试。} other{到目前为止，你已经试过{count}个配方。再给你一个试试。}}",
-
   "notifMorningTitle": "早安。准备开始冲煮了吗？",
   "notifMorningBody": "用一杯好咖啡开启一天。",
   "notifMorningTitle2": "起床，开冲",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "选个配方，开始冲吧。",
   "notifWeeklyTitle": "{count, plural, =0{本周没有冲煮} =1{本周冲煮 1 次} other{本周冲煮 {count} 次}}",
   "notifWeeklyBody": "{recipes, plural, =0{安静的一周 — 点按计划下一次冲煮。} =1{点按查看你的每周统计。} other{你试过 {recipes} 个配方。点按查看详情。}}",
-
   "notifBeanFreshnessTitle": "该冲煮了",
   "notifBeanFreshnessRestBody": "{beanName} 正进入最佳风味期，别忘了冲煮",
   "notifBeanFreshnessIdleBody": "别忘了在最佳风味期结束前冲煮 {beanName}",
-
   "notifBeanReviewNudgeTitle": "{roaster} 的 {beanName} 怎么样？",
   "notifBeanReviewNudgeTitleNoRoaster": "{beanName} 怎么样？",
   "notifBeanReviewDepletionTitle": "你喝完了 {roaster} 的 {beanName}，感觉怎么样？",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "分析部分开启",
   "settingsAnalyticsSummaryOff": "分析已关闭",
   "daysAgo": "{count, plural, other{{count}天前}}",
-
   "aiScanLabel": "AI 扫描",
   "reviewModerationFailedBody": "你的评价无法发布，原因：{reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "烘焙商资料",
   "roasterRecipes": "配方",
   "roasterReviews": "咖啡豆评价",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "查看内容规则",
   "moderationDisplayNameFailedTitle": "显示名称未保存",
   "moderationDisplayNameFailedBody": "你的显示名称无法保存，原因：{reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "你在 Timer.Coffee 分享的内容会自动审核。如包含以下内容，提交可能会被拒绝：\n\n- **链接或联系方式**：URL、电话号码、电子邮件地址，或任何变形隐藏写法\n- **仇恨或冒犯性内容**：仇恨言论、骚扰或任何形式的歧视\n- **露骨内容**：露骨的性内容或对暴力的细节描写\n- **危险内容**：宣扬自伤或其他危险活动\n\n这些规则适用于发布配方时（私人配方不会审核）、咖啡豆评价文本、显示名称和头像。评分及其他非文本字段不受影响。\n\n如果你的提交被拒绝，你会看到原因，并可以编辑后重新提交。当前没有人工申诉流程。如果你认为这是误判，请尝试改写内容。",
   "originalRecipeByPrefix": "原食谱作者：",
   "recipeByPrefix": "配方来自 ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, other{{count} 家烘焙商}}",
   "roastersCatalogEmpty": "未找到烘焙商",
   "roastersCatalogEmptySearch": "没有与“{query}”匹配的烘焙商",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "已认证烘焙商",
   "retry": "重试",
   "mts_anniversaryTitle": "精彩冲煮一周年 ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "请说明此用量属于咖啡还是水。",
   "recipeCreationFormatIssueUnknown": "此步骤需要修正格式。",
   "recipeCreationFormatIssueAmbiguousAmountValue": "无法判断“{amount}”指的是咖啡还是水。",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "你也可以按原样保存：未解决的用量会保持固定，在更改份数时不会缩放。",
   "recipeCreationFormatIssuesSaveAsIs": "按原样保存",
   "recipeCreationFormatIssuesEditSteps": "编辑步骤",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "没有符合这些筛选条件的冲煮记录。",
   "diaryLoadError": "无法加载冲煮日记。",
   "diaryAxisTimeline": "时间线",
-    "diaryGroupByBean": "按咖啡豆",
+  "diaryGroupByBean": "按咖啡豆",
   "beanJourneyTitle": "咖啡豆历程",
   "beanJourneyLastBrewed": "上次冲煮：{date}",
   "beanJourneyNoBrews": "未找到与这款咖啡豆关联的冲煮记录。",
-      "diaryGroupDialedIn": "已调至理想状态",
+  "diaryGroupDialedIn": "已调至理想状态",
   "diaryGroupDialingIn": "正在调整",
   "diaryGroupBrewCount": "{count} 次冲煮",
   "diaryMonthBrews": "{count} 次冲煮",
@@ -1442,13 +1465,19 @@
   "brewAgain": "再次冲煮",
   "diaryBrewNotFound": "找不到这条冲煮记录。",
   "diaryFiltersClearedForDay": "已清除筛选条件以显示这一天。",
-  "journeyHeld": "{field}保持不变", "journeyCompare": "比较", "journeyCompareTitle": "比较尝试", "journeySelectTwo": "选择两次尝试", "journeyBestCup": "最佳一杯", "journeyRatioDelta": "比例变化 {delta}",
+  "journeyHeld": "{field}保持不变",
+  "journeyCompare": "比较",
+  "journeyCompareTitle": "比较尝试",
+  "journeySelectTwo": "选择两次尝试",
+  "journeyBestCup": "最佳一杯",
+  "journeyRatioDelta": "比例变化 {delta}",
   "journeyProgress": "进度",
   "journeyEvaluatedCount": "{total} 次中已有 {evaluated} 次评分",
   "journeyEvaluatedBrewCount": "{count, plural, =0{未评分} =1{已评分 1 次} other{已评分 {count} 次}}",
   "journeyEvaluateLatest": "为最近一次冲煮评分",
   "journeyEditLatestRating": "编辑最近一次评分",
-  "journeyChanged": "{field}已更改", "journeyBetterTaste": "更佳风味结果",
+  "journeyChanged": "{field}已更改",
+  "journeyBetterTaste": "更佳风味结果",
   "journeyMethodSelectorLabel": "显示以下方式的进展",
   "journeyProgressChartLabel": "{method}进度：{total} 次中已有 {evaluated} 次评分",
   "brewDiaryEditAmounts": "编辑粉量和水量",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "茶感",
   "stockFlavorWiney": "酒香",
   "stockFlavorEarthy": "泥土风味",
+  "stockBrewStyleFilter": "手冲",
+  "stockBrewStyleEspresso": "意式浓缩",
+  "stockBrewStyleOmni": "综合烘焙",
   "tasteProfileTitle": "你的口味档案",
   "tasteProfileEntrySubtitle": "我们认为你喜欢什么，以及如何调整咖啡豆推荐",
   "tasteProfileIntro": "根据你添加和冲煮的咖啡豆计算，决定你的咖啡豆推荐。",
-  "tasteNotEnoughHistory": "添加至少 3 款咖啡豆并记录 5 次冲煮，我们就能算出你的喜好。你现在就可以在下方告诉我们。",
+  "tasteNotEnoughHistory": "添加至少 2 款咖啡豆并记录 3 次冲煮，我们就能算出你的喜好。你现在就可以在下方告诉我们。",
   "tasteSummaryOrigins": "{shape, select, single{你最常喝的产地：{items}} other{你最常喝的产地：{items}}}",
   "tasteSummaryProcess": "最常见处理法：{process}",
   "tasteSummaryRoast": "最常见烘焙度：{roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "中深烘焙",
   "tasteRoastDark": "深烘焙",
   "tasteProcessOther": "其他处理法",
+  "tasteSectionBrewStyle": "冲煮方式",
+  "tasteBrewStyleAuto": "自动",
+  "tasteBrewStyleAutoSubtitle": "根据你的冲煮记录自动判断",
+  "tasteBrewStyleBoth": "两者兼顾",
+  "tasteBrewStyleInferred": "根据你的冲煮记录：{style}",
   "libraryContinueHere": "继续使用当前账号",
   "libraryChooseAccount": "请选择要在这台设备上使用的账号。",
   "librarySignInAgain": "重新登录以同步",

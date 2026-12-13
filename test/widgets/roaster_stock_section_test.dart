@@ -128,6 +128,8 @@ RoasterStockItem stock(
   String? imageUrl,
   List<String> origins = const [],
   String? processFamily,
+  String? roastLevel,
+  String? brewStyle,
   List<String> flavorFamilies = const [],
   bool isDecaf = false,
   String? productUrl,
@@ -138,6 +140,8 @@ RoasterStockItem stock(
       imageUrl: imageUrl,
       originCountryCodes: origins,
       processFamily: processFamily,
+      roastLevel: roastLevel,
+      brewStyle: brewStyle,
       flavorFamilies: flavorFamilies,
       isDecaf: isDecaf,
       productUrl: productUrl,
@@ -684,6 +688,57 @@ void registerStockTests({bool securityCasesOnly = false}) {
           'Ethiopia · Natural · Berry, Floral, Citrus · Decaf · For you');
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'roastLevel and brewStyle sit between process and flavours, omitting unknowns',
+      (tester) async {
+        final picks = await _picksProvider([pick('s1')]);
+        addTearDown(picks.dispose);
+        final client = _FakeStockClient(
+          result: RoasterStockResult(items: [
+            stock(
+              's1',
+              origins: ['ET'],
+              processFamily: 'washed',
+              roastLevel: 'light',
+              brewStyle: 'filter',
+              flavorFamilies: ['floral', 'citrus'],
+            ),
+            stock(
+              's2',
+              roastLevel: 'dark',
+              brewStyle: 'espresso',
+            ),
+            stock(
+              's3',
+              origins: ['CO'],
+              roastLevel: 'unknown',
+              brewStyle: 'omni',
+            ),
+            stock(
+              's4',
+              roastLevel: 'unknown',
+              brewStyle: 'unknown',
+            ),
+          ]),
+        );
+        await _pumpSection(tester, client: client, picks: picks);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widgetList<StockBeanCard>(find.byType(StockBeanCard))
+              .map((card) => card.subtitle),
+          [
+            'Ethiopia · Washed · Light · Filter · Floral, Citrus · For you',
+            'Dark · Espresso',
+            'Colombia · Omni',
+            null,
+          ],
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('attributes work without origins; empty and unknown stay absent',
         (tester) async {

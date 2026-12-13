@@ -12,7 +12,6 @@
   "scanUseAsCover": "Сделать обложкой",
   "scanAddDate": "Добавить дату",
   "scanNotNow": "Не сейчас",
-
   "@@locale": "ru",
   "reviewRequiresOwnedBeans": "Добавьте пачку этого обжарщика, чтобы написать отзыв.",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "Дата обжарки",
   "roastDateConfirmPrompt": "На этикетке указано «{rawText}» — пожалуйста, подтвердите",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "На этикетке не найдена дата обжарки. Хотите её добавить?",
   "roastDateFromLabel": "По этикетке: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Подтвердить",
   "roastLevel": "Степень обжарки",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Завершить",
   "done": "Готово",
   "saving": "Сохранение…",
-
   "notifBrewReminderTitle": "Соскучились по кофейному ритуалу?",
   "notifBrewReminderBody": "Прошло несколько дней. Готовы снова заварить кофе?",
   "notifBrewReminderTitle2": "Пора заварить кофе?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Без спешки. Всё готово, когда будете готовы.",
   "notifBrewEscalationTitle3": "Снова время для кофе?",
   "notifBrewEscalationBody3": "По-настоящему хорошую чашку можно приготовить всего за несколько минут.",
-
   "notifDiscoverBeansTitle": "Следите за своими зёрнами",
   "notifDiscoverBeansBody": "Добавляйте зёрна и запоминайте те, что понравились больше всего.",
   "notifDiscoverPulseTitle": "Посмотрите, что заваривают другие",
   "notifDiscoverPulseBody": "Откройте Пульс, чтобы увидеть живые заваривания со всего мира.",
-
   "notifBrewMilestoneTitle": "Вы достигли нового рубежа",
   "notifBrewMilestoneBody": "Вы заварили кофе {count, plural, one{{count} раз} few{{count} раза} many{{count} раз} other{{count} раза}}. Нажмите, чтобы посмотреть прогресс.",
-
   "notifExploreRecipesTitle": "Попробуйте новый рецепт для {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, one{Вы уже попробовали {count} рецепт. Вот ещё один для следующей чашки.} few{Вы уже попробовали {count} рецепта. Вот ещё один для следующей чашки.} many{Вы уже попробовали {count} рецептов. Вот ещё один для следующей чашки.} other{Вы уже попробовали {count} рецепта. Вот ещё один для следующей чашки.}}",
-
   "notifMorningTitle": "Доброе утро. Готовы заварить кофе?",
   "notifMorningBody": "Начните день с хорошей чашки.",
   "notifMorningTitle2": "Просыпайтесь и заваривайте",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Выберите рецепт и начинайте.",
   "notifWeeklyTitle": "{count, plural, =0{На этой неделе завариваний нет} one{{count} заваривание на этой неделе} few{{count} заваривания на этой неделе} many{{count} завариваний на этой неделе} other{{count} заваривания на этой неделе}}",
   "notifWeeklyBody": "{recipes, plural, =0{Спокойная неделя — нажмите, чтобы спланировать следующее заваривание.} =1{Нажмите, чтобы посмотреть статистику за неделю.} other{В {recipes} рецептах. Нажмите, чтобы посмотреть детали.}}",
-
   "notifBeanFreshnessTitle": "Пора заваривать кофе",
   "notifBeanFreshnessRestBody": "{beanName} выходит на пик вкуса — не забудьте заварить",
   "notifBeanFreshnessIdleBody": "Не забудьте заварить {beanName}, пока пик вкуса не прошёл",
-
   "notifBeanReviewNudgeTitle": "Как вам {beanName} от {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Как вам {beanName}?",
   "notifBeanReviewDepletionTitle": "Вы допили {beanName} от {roaster} — как вам?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Аналитика частично вкл",
   "settingsAnalyticsSummaryOff": "Аналитика выкл",
   "daysAgo": "{count, plural, one{{count} день назад} few{{count} дня назад} many{{count} дней назад} other{{count} дня назад}}",
-
   "aiScanLabel": "AI-сканирование",
   "reviewModerationFailedBody": "Ваш отзыв не удалось опубликовать, потому что: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Профиль обжарщика",
   "roasterRecipes": "Рецепты",
   "roasterReviews": "Отзывы о зёрнах",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "Посмотреть правила контента",
   "moderationDisplayNameFailedTitle": "Отображаемое имя не сохранено",
   "moderationDisplayNameFailedBody": "Ваше отображаемое имя не удалось сохранить, потому что: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Контент, которым вы делитесь в Timer.Coffee, автоматически проверяется. Публикации могут быть отклонены, если содержат:\n\n- **Ссылки или контактные данные**: URL, номера телефонов, адреса электронной почты или любые замаскированные варианты\n- **Ненавистнический или оскорбительный контент**: язык вражды, травлю или дискриминацию любого рода\n- **Откровенный контент**: материалы сексуального характера или графические описания насилия\n- **Опасный контент**: пропаганду самоповреждения или других опасных действий\n\nЭти правила действуют при публикации рецепта (приватные рецепты не проверяются), для текста отзывов о зёрнах, вашего отображаемого имени и фотографий профиля. Рейтинги и другие нетекстовые поля не затрагиваются.\n\nЕсли ваша публикация отклонена, вы увидите причину и сможете отредактировать её и отправить снова. Ручной процедуры апелляции нет. Если вы считаете, что отклонение было ошибкой, попробуйте переформулировать текст.",
   "originalRecipeByPrefix": "Автор оригинального рецепта: ",
   "recipeByPrefix": "Рецепт от ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, one{{count} обжарщик} few{{count} обжарщика} many{{count} обжарщиков} other{{count} обжарщика}}",
   "roastersCatalogEmpty": "Обжарщики не найдены",
   "roastersCatalogEmptySearch": "Нет обжарщиков по запросу \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Проверенный обжарщик",
   "retry": "Повторить",
   "mts_anniversaryTitle": "Год отличных заварок ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Уточните, относится ли это количество к кофе или воде.",
   "recipeCreationFormatIssueUnknown": "Для этого шага нужно исправить формат.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Не удалось понять, относится ли \"{amount}\" к кофе или воде.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Можно также сохранить как есть — нераспознанные количества останутся фиксированными и не будут масштабироваться при изменении количества порций.",
   "recipeCreationFormatIssuesSaveAsIs": "Сохранить как есть",
   "recipeCreationFormatIssuesEditSteps": "Редактировать шаги",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Нет завариваний, соответствующих этим фильтрам.",
   "diaryLoadError": "Не удалось загрузить дневник завариваний.",
   "diaryAxisTimeline": "Хронология",
-    "diaryGroupByBean": "По зерну",
+  "diaryGroupByBean": "По зерну",
   "beanJourneyTitle": "Путь зерна",
   "beanJourneyLastBrewed": "Последняя заварка: {date}",
   "beanJourneyNoBrews": "Нет заварок, связанных с этим зерном.",
-      "diaryGroupDialedIn": "Настроено",
+  "diaryGroupDialedIn": "Настроено",
   "diaryGroupDialingIn": "В процессе настройки",
   "diaryGroupBrewCount": "{count, plural, one{{count} заваривание} few{{count} заваривания} many{{count} завариваний} other{{count} заваривания}}",
   "diaryMonthBrews": "{count, plural, one{{count} заваривание} few{{count} заваривания} many{{count} завариваний} other{{count} заваривания}}",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Заварить снова",
   "diaryBrewNotFound": "Эта запись о заваривании не найдена.",
   "diaryFiltersClearedForDay": "Фильтры сброшены, чтобы показать этот день.",
-  "journeyHeld": "{field} без изменений", "journeyCompare": "Сравнить", "journeyCompareTitle": "Сравнить заваривания", "journeySelectTwo": "Выберите два заваривания", "journeyBestCup": "Лучшая чашка", "journeyRatioDelta": "Изменение соотношения {delta}",
+  "journeyHeld": "{field} без изменений",
+  "journeyCompare": "Сравнить",
+  "journeyCompareTitle": "Сравнить заваривания",
+  "journeySelectTwo": "Выберите два заваривания",
+  "journeyBestCup": "Лучшая чашка",
+  "journeyRatioDelta": "Изменение соотношения {delta}",
   "journeyProgress": "Прогресс",
   "journeyEvaluatedCount": "Оценено: {evaluated} из {total}",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Без оценки} one{Оценено {count} заваривание} few{Оценено {count} заваривания} many{Оценено {count} завариваний} other{Оценено {count} заваривания}}",
   "journeyEvaluateLatest": "Оценить последнее заваривание",
   "journeyEditLatestRating": "Изменить последнюю оценку",
-  "journeyChanged": "Изменено: {field}", "journeyBetterTaste": "Лучший вкусовой результат",
+  "journeyChanged": "Изменено: {field}",
+  "journeyBetterTaste": "Лучший вкусовой результат",
   "journeyMethodSelectorLabel": "Показать прогресс для",
   "journeyProgressChartLabel": "Прогресс для {method}: оценено {evaluated} из {total} попыток",
   "brewDiaryEditAmounts": "Изменить дозу и воду",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Чайные ноты",
   "stockFlavorWiney": "Винные ноты",
   "stockFlavorEarthy": "Землистые ноты",
+  "stockBrewStyleFilter": "Фильтр",
+  "stockBrewStyleEspresso": "Эспрессо",
+  "stockBrewStyleOmni": "Омни",
   "tasteProfileTitle": "Ваш вкусовой профиль",
   "tasteProfileEntrySubtitle": "Что, по нашему мнению, вам нравится, и как направлять рекомендации зерна",
   "tasteProfileIntro": "Вычисляется на основе зерна, которое вы добавляете и завариваете. Он формирует ваши рекомендации зерна.",
-  "tasteNotEnoughHistory": "Добавьте минимум 3 зерна и запишите 5 завариваний — и мы поймём, что вам нравится. Свои предпочтения уже можно указать ниже.",
+  "tasteNotEnoughHistory": "Добавьте минимум 2 зерна и запишите 3 заваривания — и мы поймём, что вам нравится. Свои предпочтения уже можно указать ниже.",
   "tasteSummaryOrigins": "{shape, select, single{Происхождение, которое вы пьёте чаще всего: {items}} other{Происхождения, которые вы пьёте чаще всего: {items}}}",
   "tasteSummaryProcess": "Самая частая обработка: {process}",
   "tasteSummaryRoast": "Самая частая обжарка: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Средне-тёмная",
   "tasteRoastDark": "Тёмная",
   "tasteProcessOther": "Другая обработка",
+  "tasteSectionBrewStyle": "Стиль заваривания",
+  "tasteBrewStyleAuto": "Авто",
+  "tasteBrewStyleAutoSubtitle": "Определять по вашим завариваниям",
+  "tasteBrewStyleBoth": "Оба варианта",
+  "tasteBrewStyleInferred": "По вашим завариваниям: {style}",
   "libraryContinueHere": "Продолжить с этим аккаунтом",
   "libraryChooseAccount": "Выберите аккаунт для этого устройства.",
   "librarySignInAgain": "Войдите снова, чтобы включить синхронизацию",

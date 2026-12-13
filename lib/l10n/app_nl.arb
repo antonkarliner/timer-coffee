@@ -12,7 +12,6 @@
   "scanUseAsCover": "Als omslag gebruiken",
   "scanAddDate": "Datum toevoegen",
   "scanNotNow": "Niet nu",
-
   "@@locale": "nl",
   "reviewRequiresOwnedBeans": "Voeg een zak van deze brander toe om een review te schrijven.",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "Branddatum",
   "roastDateConfirmPrompt": "Op het etiket staat “{rawText}” — bevestig dit",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Geen branddatum gevonden op het etiket. Wil je die toevoegen?",
   "roastDateFromLabel": "Volgens etiket: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Bevestigen",
   "roastLevel": "Branding",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Voltooien",
   "done": "Klaar",
   "saving": "Opslaan…",
-
   "notifBrewReminderTitle": "Mis je je koffieritueel?",
   "notifBrewReminderBody": "Het is een paar dagen geleden. Zin in nog een kop koffie?",
   "notifBrewReminderTitle2": "Tijd voor koffie?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Geen haast. Je set-up staat klaar wanneer jij er klaar voor bent.",
   "notifBrewEscalationTitle3": "Weer tijd voor koffie?",
   "notifBrewEscalationBody3": "Een echt goede kop koffie begint binnen een paar minuten.",
-
   "notifDiscoverBeansTitle": "Houd je bonen bij",
   "notifDiscoverBeansBody": "Log je bonen en onthoud welke je favoriet waren.",
   "notifDiscoverPulseTitle": "Zie wat anderen zetten",
   "notifDiscoverPulseBody": "Open Pulse om live zetbeurten van over de hele wereld te zien.",
-
   "notifBrewMilestoneTitle": "Je hebt een mijlpaal bereikt",
   "notifBrewMilestoneBody": "Je hebt {count} keer gezet. Tik om je voortgang te bekijken.",
-
   "notifExploreRecipesTitle": "Probeer een nieuw {methodName}-recept",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Tot nu toe heb je 1 recept geprobeerd. Hier is er nog een om te proberen.} other{Tot nu toe heb je {count} recepten geprobeerd. Hier is er nog een om te proberen.}}",
-
   "notifMorningTitle": "Goedemorgen. Klaar om te zetten?",
   "notifMorningBody": "Begin de dag met een goede kop koffie.",
   "notifMorningTitle2": "Opstaan en zetten",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Kies een recept en ga aan de slag.",
   "notifWeeklyTitle": "{count, plural, =0{Geen zetbeurten deze week} =1{1 zetbeurt deze week} other{{count} zetbeurten deze week}}",
   "notifWeeklyBody": "{recipes, plural, =0{Rustige week — tik om je volgende zetbeurt te plannen.} =1{Tik om je weekstatistieken te bekijken.} other{Over {recipes} recepten verspreid. Tik om de verdeling te bekijken.}}",
-
   "notifBeanFreshnessTitle": "Tijd om koffie te zetten",
   "notifBeanFreshnessRestBody": "{beanName} komt op zijn best — vergeet niet om het te zetten",
   "notifBeanFreshnessIdleBody": "Vergeet {beanName} niet te zetten voordat de beste periode voorbij is",
-
   "notifBeanReviewNudgeTitle": "Hoe was {beanName} van {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Hoe was {beanName}?",
   "notifBeanReviewDepletionTitle": "Je hebt {beanName} van {roaster} opgemaakt — wat vond je ervan?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Analyses deels aan",
   "settingsAnalyticsSummaryOff": "Analyses uit",
   "daysAgo": "{count, plural, one{1 dag geleden} other{{count} dagen geleden}}",
-
   "aiScanLabel": "AI-scan",
   "reviewModerationFailedBody": "Je review kon niet worden gepubliceerd omdat: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Branderijprofiel",
   "roasterRecipes": "Recepten",
   "roasterReviews": "Bonenreviews",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "Contentregels bekijken",
   "moderationDisplayNameFailedTitle": "Weergavenaam niet opgeslagen",
   "moderationDisplayNameFailedBody": "Je weergavenaam kon niet worden opgeslagen omdat: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Content die je op Timer.Coffee deelt, wordt automatisch beoordeeld. Inzendingen kunnen worden geweigerd als ze het volgende bevatten:\n\n- **Links of contactgegevens**: URL's, telefoonnummers, e-mailadressen of verhulde varianten daarvan\n- **Haatdragende of beledigende content**: haatspraak, intimidatie of discriminatie van welke aard dan ook\n- **Expliciete content**: seksueel expliciet materiaal of grafische beschrijvingen van geweld\n- **Gevaarlijke content**: aanmoediging van zelfbeschadiging of andere gevaarlijke activiteiten\n\nDeze regels gelden bij het publiceren van een recept (privérecepten worden niet beoordeeld), voor tekst in bonenreviews, je weergavenaam en profielfoto's. Beoordelingen en andere niet-tekstvelden worden niet beïnvloed.\n\nAls je inzending wordt geweigerd, zie je een reden en kun je deze aanpassen en opnieuw verzenden. Er is geen handmatige beroepsprocedure. Als je denkt dat de weigering een vergissing was, probeer je content dan anders te formuleren.",
   "originalRecipeByPrefix": "Oorspronkelijk recept van ",
   "recipeByPrefix": "Recept van ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, =1{1 branderij} other{{count} branderijen}}",
   "roastersCatalogEmpty": "Geen branderijen gevonden",
   "roastersCatalogEmptySearch": "Geen branderijen gevonden voor \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Geverifieerde branderij",
   "retry": "Opnieuw proberen",
   "mts_anniversaryTitle": "Een jaar vol mooie zettingen ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Maak duidelijk of deze hoeveelheid bij koffie of water hoort.",
   "recipeCreationFormatIssueUnknown": "Deze stap heeft een formaatcorrectie nodig.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Kon niet bepalen of \"{amount}\" naar koffie of water verwijst.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Je kunt ook opslaan zoals het is: onopgeloste hoeveelheden blijven vast en schalen niet mee wanneer je het aantal porties wijzigt.",
   "recipeCreationFormatIssuesSaveAsIs": "Opslaan zoals het is",
   "recipeCreationFormatIssuesEditSteps": "Stappen bewerken",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Geen zetbeurten voldoen aan deze filters.",
   "diaryLoadError": "Het zetdagboek kon niet worden geladen.",
   "diaryAxisTimeline": "Tijdlijn",
-    "diaryGroupByBean": "Op boon",
+  "diaryGroupByBean": "Op boon",
   "beanJourneyTitle": "Bonenreis",
   "beanJourneyLastBrewed": "Laatst gezet op {date}",
   "beanJourneyNoBrews": "Geen gekoppelde zetbeurten gevonden voor deze bonen.",
-      "diaryGroupDialedIn": "Afgesteld",
+  "diaryGroupDialedIn": "Afgesteld",
   "diaryGroupDialingIn": "Bezig met afstellen",
   "diaryGroupBrewCount": "{count, plural, =1{1 zetbeurt} other{{count} zetbeurten}}",
   "diaryMonthBrews": "{count, plural, =1{1 zetbeurt} other{{count} zetbeurten}}",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Opnieuw zetten",
   "diaryBrewNotFound": "Deze zetbeurt kon niet worden gevonden.",
   "diaryFiltersClearedForDay": "De filters zijn gewist om deze dag te tonen.",
-  "journeyHeld": "{field} ongewijzigd", "journeyCompare": "Vergelijken", "journeyCompareTitle": "Pogingen vergelijken", "journeySelectTwo": "Kies twee pogingen", "journeyBestCup": "Beste kop", "journeyRatioDelta": "Verhoudingsverschil {delta}",
+  "journeyHeld": "{field} ongewijzigd",
+  "journeyCompare": "Vergelijken",
+  "journeyCompareTitle": "Pogingen vergelijken",
+  "journeySelectTwo": "Kies twee pogingen",
+  "journeyBestCup": "Beste kop",
+  "journeyRatioDelta": "Verhoudingsverschil {delta}",
   "journeyProgress": "Voortgang",
   "journeyEvaluatedCount": "{evaluated} van {total} beoordeeld",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Niet beoordeeld} =1{1 beoordeeld} other{{count} beoordeeld}}",
   "journeyEvaluateLatest": "Nieuwste zetbeurt beoordelen",
   "journeyEditLatestRating": "Nieuwste beoordeling bewerken",
-  "journeyChanged": "{field} gewijzigd", "journeyBetterTaste": "Beter smaakresultaat",
+  "journeyChanged": "{field} gewijzigd",
+  "journeyBetterTaste": "Beter smaakresultaat",
   "journeyMethodSelectorLabel": "Voortgang tonen voor",
   "journeyProgressChartLabel": "Voortgang voor {method}: {evaluated} van {total} pogingen beoordeeld",
   "brewDiaryEditAmounts": "Dosis en water bewerken",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Theeachtig",
   "stockFlavorWiney": "Wijnachtig",
   "stockFlavorEarthy": "Aards",
+  "stockBrewStyleFilter": "Filter",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Jouw smaakprofiel",
   "tasteProfileEntrySubtitle": "Wat we denken dat je leuk vindt en hoe je je bonensuggesties stuurt",
   "tasteProfileIntro": "Wordt berekend op basis van de bonen die je toevoegt en zet. Het stuurt je bonensuggesties.",
-  "tasteNotEnoughHistory": "Voeg minstens 3 bonen toe en registreer 5 zetbeurten, dan berekenen we wat je leuk vindt. Je kunt het hieronder al vertellen.",
+  "tasteNotEnoughHistory": "Voeg minstens 2 bonen toe en registreer 3 zetbeurten, dan berekenen we wat je leuk vindt. Je kunt het hieronder al vertellen.",
   "tasteSummaryOrigins": "{shape, select, single{Oorsprong die je het vaakst drinkt: {items}} other{Oorsprongen die je het vaakst drinkt: {items}}}",
   "tasteSummaryProcess": "Meest gebruikte verwerking: {process}",
   "tasteSummaryRoast": "Meest gebruikte branding: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Medium-donker",
   "tasteRoastDark": "Donker",
   "tasteProcessOther": "Andere verwerking",
+  "tasteSectionBrewStyle": "Zetstijl",
+  "tasteBrewStyleAuto": "Automatisch",
+  "tasteBrewStyleAutoSubtitle": "Afleiden uit je zetbeurten",
+  "tasteBrewStyleBoth": "Beide",
+  "tasteBrewStyleInferred": "Op basis van je zetbeurten: {style}",
   "libraryContinueHere": "Dit account blijven gebruiken",
   "libraryChooseAccount": "Kies het account dat je op dit apparaat wilt gebruiken.",
   "librarySignInAgain": "Log opnieuw in om te synchroniseren",

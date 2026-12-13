@@ -2,6 +2,7 @@ import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/bean_recommendation_model.dart';
 import 'package:coffee_timer/providers/recommendation_provider.dart';
 import 'package:coffee_timer/screens/taste_profile_screen.dart';
+import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/clients/bean_recommendation_client.dart';
 import 'package:coffee_timer/widgets/settings/settings_list.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _intro =
     'Worked out from the beans you add and brew. It shapes your bean suggestions.';
 const _notEnough =
-    'Add at least 3 beans and log 5 brews, and we’ll work out what you like. '
+    'Add at least 2 beans and log 3 brews, and we’ll work out what you like. '
     'You can already tell us below.';
 const _twoOrigins = 'Origins you drink most: Ethiopia and Kenya';
 const _oneOrigin = 'Origin you drink most: Ethiopia';
@@ -41,11 +42,16 @@ class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
   TasteProfile? profile;
   Object? profileError;
   Object? setError;
+  int fetchCount = 0;
   int profileFetchCount = 0;
   final List<(TasteDimension, String, TastePreference?)> setCalls = [];
+  final List<BrewStylePreference?> brewStyleCalls = [];
 
   @override
-  Future<RecommendationResult?> fetch({String? locale}) async => null;
+  Future<RecommendationResult?> fetch({String? locale}) async {
+    fetchCount++;
+    return null;
+  }
 
   @override
   Future<BeanRecommendationStatus> generate({
@@ -79,6 +85,12 @@ class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
     setCalls.add((dimension, value, preference));
     if (setError != null) throw setError!;
   }
+
+  @override
+  Future<void> setBrewStylePreference(BrewStylePreference? preference) async {
+    brewStyleCalls.add(preference);
+    if (setError != null) throw setError!;
+  }
 }
 
 Map<String, Object?> _profileJson({
@@ -100,6 +112,8 @@ Map<String, Object?> _profileJson({
     {'value': 'berry', 'share': 0.5},
   ],
   List<Object?> preferences = const [],
+  Object? brewStyleInferred,
+  Object? brewStylePreference,
 }) => {
   'origin': origin,
   'process': process,
@@ -109,6 +123,8 @@ Map<String, Object?> _profileJson({
   'brew_count': 12,
   'enough_history': enoughHistory,
   'preferences': preferences,
+  'brew_style_inferred': ?brewStyleInferred,
+  'brew_style_preference': ?brewStylePreference,
 };
 
 Future<RecommendationProvider> _makeProvider(_FakeClient client) async {
@@ -307,6 +323,8 @@ void main() {
 
   testWidgets('not enough history shows the note instead of summary lines '
       'and keeps the add rows (plus added adjustments)', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final client = _FakeClient()
       ..profile = TasteProfile.fromJson(
         _profileJson(
@@ -426,7 +444,8 @@ void main() {
       ..profile = TasteProfile.fromJson(_profileJson());
     await pumpWith(tester, client);
 
-    await tester.ensureVisible(addRow('origin'));
+    await tester.ensureVisible(find.text(_addOrigin));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(_addOrigin));
     await tester.pumpAndSettle();
 
@@ -494,5 +513,209 @@ void main() {
       expect(addRow(dim), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('popping after saving a preference calls ensureLoaded', (
+    tester,
+  ) async {
+    final client = _FakeClient()
+      ..profile = TasteProfile.fromJson(_profileJson());
+    final provider = await _makeProvider(client);
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<RecommendationProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TasteProfileScreen(),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(client.fetchCount, 0);
+
+    await tester.ensureVisible(find.text('Ethiopia'));
+    await tester.tap(find.text('Ethiopia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_more));
+    await tester.pumpAndSettle();
+
+    Navigator.of(tester.element(find.byType(TasteProfileScreen))).pop();
+    await tester.pumpAndSettle();
+
+    expect(client.fetchCount, 1);
+  });
+
+  group('brew style selector', () {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      AnalyticsService.resetForTesting();
+      await AnalyticsService.initialize(await SharedPreferences.getInstance());
+      AnalyticsService.sendOverride = (_) async {};
+    });
+    tearDown(AnalyticsService.resetForTesting);
+
+    testWidgets(
+      'shows Auto with inferred subtitle when brewStyleInferred is set, '
+      'and hides subtitle once an explicit brew style is chosen',
+      (tester) async {
+        final client = _FakeClient()
+          ..profile = TasteProfile.fromJson(
+            _profileJson(brewStyleInferred: 'filter'),
+          );
+        await pumpWith(tester, client);
+
+        final row = _row(tester, 'tasteBrewStyleRow');
+        expect(row.title, 'Brew style');
+        expect(row.subtitle, 'Based on your brews: Filter');
+        expect(_choice(tester, 'tasteBrewStyleRow'), 'auto');
+        expect(row.options.map((o) => o.label), [
+          'Auto',
+          'Filter',
+          'Espresso',
+          'Both',
+        ]);
+
+        // Choose Espresso.
+        await tester.tap(find.text('Brew style'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Espresso'));
+        await tester.pumpAndSettle();
+
+        expect(client.brewStyleCalls, [BrewStylePreference.espresso]);
+        expect(_choice(tester, 'tasteBrewStyleRow'), 'espresso');
+        expect(_row(tester, 'tasteBrewStyleRow').subtitle, isNull);
+
+        final tracked = AnalyticsService.instance.bufferedEventsForTesting
+            .where((e) => e['event_name'] == 'taste_preference_changed')
+            .toList();
+        expect(tracked.single['properties'], {
+          'dimension': 'brew_style',
+          'preference': 'espresso',
+          'source': 'item',
+          'result': 'ok',
+        });
+
+        // Reset back to Auto -> restores inferred subtitle and logs 'auto'.
+        await tester.tap(find.text('Brew style'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Auto'));
+        await tester.pumpAndSettle();
+
+        expect(client.brewStyleCalls, [BrewStylePreference.espresso, null]);
+        expect(_choice(tester, 'tasteBrewStyleRow'), 'auto');
+        expect(
+          _row(tester, 'tasteBrewStyleRow').subtitle,
+          'Based on your brews: Filter',
+        );
+        final lastEvent = AnalyticsService.instance.bufferedEventsForTesting
+            .where((e) => e['event_name'] == 'taste_preference_changed')
+            .last;
+        expect(lastEvent['properties'], {
+          'dimension': 'brew_style',
+          'preference': 'auto',
+          'source': 'item',
+          'result': 'ok',
+        });
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'brew style selector rolls back and shows snackbar on save failure',
+      (tester) async {
+        final client = _FakeClient()
+          ..profile = TasteProfile.fromJson(
+            _profileJson(brewStyleInferred: 'espresso'),
+          )
+          ..setError = Exception('500');
+        await pumpWith(tester, client);
+
+        await tester.tap(find.text('Brew style'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Both'));
+        await tester.pumpAndSettle();
+
+        expect(client.brewStyleCalls, [BrewStylePreference.both]);
+        expect(find.text(_saveFailed), findsOneWidget);
+        expect(_choice(tester, 'tasteBrewStyleRow'), 'auto');
+        expect(
+          _row(tester, 'tasteBrewStyleRow').subtitle,
+          'Based on your brews: Espresso',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'brew style selector is available without enough history and triggers '
+      'ensureLoaded when popping after a save',
+      (tester) async {
+        final client = _FakeClient()
+          ..profile = TasteProfile.fromJson(
+            _profileJson(enoughHistory: false),
+          );
+        final provider = await _makeProvider(client);
+        addTearDown(provider.dispose);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<RecommendationProvider>.value(
+            value: provider,
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('en'),
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TasteProfileScreen(),
+                      ),
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(_hasRow(tester, 'tasteBrewStyleRow'), isTrue);
+        expect(_row(tester, 'tasteBrewStyleRow').subtitle, isNull);
+
+        await tester.tap(find.text('Brew style'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Filter'));
+        await tester.pumpAndSettle();
+
+        Navigator.of(tester.element(find.byType(TasteProfileScreen))).pop();
+        await tester.pumpAndSettle();
+
+        expect(client.brewStyleCalls, [BrewStylePreference.filter]);
+        expect(client.fetchCount, 1);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -326,8 +326,9 @@ class _RoasterStockSectionState extends State<RoasterStockSection> {
     );
   }
 
-  /// Origins, process, up to three recognized flavours, then decaf and the
-  /// "For you" marker. The flavour list stays together as one summary part.
+  /// Origins, process, roast level, brew style, up to three recognized
+  /// flavours, then decaf and the "For you" marker. The flavour list stays
+  /// together as one summary part.
   String? _secondaryLine(
     BuildContext context,
     AppLocalizations l10n,
@@ -342,6 +343,10 @@ class _RoasterStockSectionState extends State<RoasterStockSection> {
     }
     final process = stockProcessLabel(l10n, item.processFamily);
     if (process != null) names.add(process);
+    final roast = stockRoastLabel(l10n, item.roastLevel);
+    if (roast != null) names.add(roast);
+    final brewStyle = stockBrewStyleLabel(l10n, item.brewStyle);
+    if (brewStyle != null) names.add(brewStyle);
     final flavors = item.flavorFamilies
         .map((value) => stockFlavorLabel(l10n, value))
         .whereType<String>()

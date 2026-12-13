@@ -12,7 +12,6 @@
   "scanUseAsCover": "カバーに設定",
   "scanAddDate": "日付を追加",
   "scanNotNow": "今はしない",
-
   "@@locale": "ja",
   "reviewRequiresOwnedBeans": "レビューを書くには、このロースターの豆を追加してください。",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "焙煎日",
   "roastDateConfirmPrompt": "ラベルには「{rawText}」と表示されています — ご確認ください",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "ラベルに焙煎日が見つかりませんでした。追加しますか？",
   "roastDateFromLabel": "ラベルの表示: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "確認",
   "roastLevel": "焙煎度",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "終了",
   "done": "完了",
   "saving": "保存中…",
-
   "notifBrewReminderTitle": "最近、コーヒーを飲んでいませんか？",
   "notifBrewReminderBody": "ここ数日淹れていません。もう一杯いかがですか？",
   "notifBrewReminderTitle2": "そろそろ一杯いかがですか？",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "急がなくて大丈夫。準備はいつでもできています。",
   "notifBrewEscalationTitle3": "またコーヒーの時間ですか？",
   "notifBrewEscalationBody3": "本当においしい一杯も、ほんの数分で始められます。",
-
   "notifDiscoverBeansTitle": "豆を記録しておきましょう",
   "notifDiscoverBeansBody": "豆を記録して、お気に入りを忘れずに。",
   "notifDiscoverPulseTitle": "みんなが何を淹れているか見てみましょう",
   "notifDiscoverPulseBody": "パルスを開くと、世界中のライブ抽出が見られます。",
-
   "notifBrewMilestoneTitle": "新記録です",
   "notifBrewMilestoneBody": "これまでに{count}回淹れました。タップして進捗を見ましょう。",
-
   "notifExploreRecipesTitle": "新しい{methodName}レシピを試してみませんか？",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{これまでに試したレシピは1つです。次に試せるレシピはこちら。} other{これまでに{count}件のレシピを試しました。次に試せるレシピはこちら。}}",
-
   "notifMorningTitle": "おはようございます。淹れる準備はできていますか？",
   "notifMorningBody": "いい一杯で一日を始めましょう。",
   "notifMorningTitle2": "起きて、淹れましょう",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "レシピを選んで、淹れ始めましょう。",
   "notifWeeklyTitle": "{count, plural, =0{今週は抽出なし} =1{今週の抽出は1回} other{今週の抽出は{count}回}}",
   "notifWeeklyBody": "{recipes, plural, =0{静かな一週間 — タップして次の抽出を計画しましょう。} =1{タップして今週の統計を見ましょう。} other{レシピ{recipes}件分です。タップして内訳を見ましょう。}}",
-
   "notifBeanFreshnessTitle": "コーヒーを淹れましょう",
   "notifBeanFreshnessRestBody": "{beanName} がおいしくなる頃です。淹れるのをお忘れなく",
   "notifBeanFreshnessIdleBody": "おいしい時期が過ぎる前に {beanName} を淹れましょう",
-
   "notifBeanReviewNudgeTitle": "{roaster}の{beanName}はいかがでしたか？",
   "notifBeanReviewNudgeTitleNoRoaster": "{beanName}はいかがでしたか？",
   "notifBeanReviewDepletionTitle": "{roaster}の{beanName}を飲み切りました。いかがでしたか？",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "分析は一部オン",
   "settingsAnalyticsSummaryOff": "分析オフ",
   "daysAgo": "{count, plural, other{{count}日前}}",
-
   "aiScanLabel": "AIスキャン",
   "reviewModerationFailedBody": "レビューを公開できませんでした。理由: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "ロースターのプロフィール",
   "roasterRecipes": "レシピ",
   "roasterReviews": "豆のレビュー",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "コンテンツルールを見る",
   "moderationDisplayNameFailedTitle": "表示名を保存できませんでした",
   "moderationDisplayNameFailedBody": "表示名を保存できませんでした。理由: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Timer.Coffeeで共有するコンテンツは自動的に確認されます。次の内容を含む投稿は拒否されることがあります:\n\n- **リンクまたは連絡先情報**: URL、電話番号、メールアドレス、またはそれらを隠した表記\n- **憎悪的または攻撃的な内容**: ヘイトスピーチ、嫌がらせ、あらゆる種類の差別\n- **露骨な内容**: 性的に露骨な素材、または暴力の生々しい描写\n- **危険な内容**: 自傷行為やその他の危険な行為の助長\n\nこれらのルールは、レシピの公開時（非公開レシピは確認されません）、豆レビューの本文、表示名、プロフィール写真に適用されます。評価やその他のテキスト以外の項目には影響しません。\n\n投稿が拒否された場合は理由が表示され、編集して再送信できます。手動の異議申し立て手続きはありません。拒否が誤りだと思う場合は、内容を言い換えてみてください。",
   "originalRecipeByPrefix": "元のレシピ提供: ",
   "recipeByPrefix": "レシピ提供: ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, other{{count}件のロースター}}",
   "roastersCatalogEmpty": "ロースターが見つかりません",
   "roastersCatalogEmptySearch": "\"{query}\"に一致するロースターはありません",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "認証済みロースター",
   "retry": "再試行",
   "mts_anniversaryTitle": "すばらしい抽出から1年 ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "この分量がコーヒーか水かを明確にしてください。",
   "recipeCreationFormatIssueUnknown": "この手順は形式の修正が必要です。",
   "recipeCreationFormatIssueAmbiguousAmountValue": "「{amount}」がコーヒー用か水用かを判別できませんでした。",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "そのまま保存することもできます。未解決の分量は固定され、杯数を変更しても調整されません。",
   "recipeCreationFormatIssuesSaveAsIs": "そのまま保存",
   "recipeCreationFormatIssuesEditSteps": "手順を編集",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "このフィルターに一致する抽出はありません。",
   "diaryLoadError": "抽出日記を読み込めませんでした。",
   "diaryAxisTimeline": "タイムライン",
-    "diaryGroupByBean": "豆別",
+  "diaryGroupByBean": "豆別",
   "beanJourneyTitle": "豆の抽出履歴",
   "beanJourneyLastBrewed": "最終抽出日：{date}",
   "beanJourneyNoBrews": "この豆に紐づく抽出記録はありません。",
-      "diaryGroupDialedIn": "調整済み",
+  "diaryGroupDialedIn": "調整済み",
   "diaryGroupDialingIn": "調整中",
   "diaryGroupBrewCount": "{count}回の抽出",
   "diaryMonthBrews": "{count}回の抽出",
@@ -1442,13 +1465,19 @@
   "brewAgain": "もう一度淹れる",
   "diaryBrewNotFound": "この抽出記録が見つかりませんでした。",
   "diaryFiltersClearedForDay": "この日を表示するため、フィルターを解除しました。",
-  "journeyHeld": "{field}を維持", "journeyCompare": "比較", "journeyCompareTitle": "抽出記録を比較", "journeySelectTwo": "2件の抽出記録を選択", "journeyBestCup": "ベストカップ", "journeyRatioDelta": "比率の変化 {delta}",
+  "journeyHeld": "{field}を維持",
+  "journeyCompare": "比較",
+  "journeyCompareTitle": "抽出記録を比較",
+  "journeySelectTwo": "2件の抽出記録を選択",
+  "journeyBestCup": "ベストカップ",
+  "journeyRatioDelta": "比率の変化 {delta}",
   "journeyProgress": "進捗",
   "journeyEvaluatedCount": "{total}件中{evaluated}件を評価済み",
   "journeyEvaluatedBrewCount": "{count, plural, =0{未評価} =1{1件評価済み} other{{count}件評価済み}}",
   "journeyEvaluateLatest": "最新の抽出を評価",
   "journeyEditLatestRating": "最新の評価を編集",
-  "journeyChanged": "{field}を変更", "journeyBetterTaste": "より良い味わい",
+  "journeyChanged": "{field}を変更",
+  "journeyBetterTaste": "より良い味わい",
   "journeyMethodSelectorLabel": "進捗を表示する抽出方法",
   "journeyProgressChartLabel": "{method}の進捗：{total}回中{evaluated}回を評価済み",
   "brewDiaryEditAmounts": "粉量と湯量を編集",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "紅茶のような",
   "stockFlavorWiney": "ワインのような",
   "stockFlavorEarthy": "アーシー",
+  "stockBrewStyleFilter": "フィルター",
+  "stockBrewStyleEspresso": "エスプレッソ",
+  "stockBrewStyleOmni": "オムニ",
   "tasteProfileTitle": "あなたの好みのプロファイル",
   "tasteProfileEntrySubtitle": "あなたの好みと、豆のおすすめの調整方法",
   "tasteProfileIntro": "追加・抽出した豆から算出され、豆のおすすめに反映されます。",
-  "tasteNotEnoughHistory": "豆を3つ以上追加して抽出を5回記録すると、あなたの好みを把握できます。下から今すぐ指定することもできます。",
+  "tasteNotEnoughHistory": "豆を2つ以上追加して抽出を3回記録すると、あなたの好みを把握できます。下から今すぐ指定することもできます。",
   "tasteSummaryOrigins": "{shape, select, single{最もよく飲む産地: {items}} other{最もよく飲む産地: {items}}}",
   "tasteSummaryProcess": "最も多いプロセス: {process}",
   "tasteSummaryRoast": "最も多い焙煎度: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "中深煎り",
   "tasteRoastDark": "深煎り",
   "tasteProcessOther": "その他のプロセス",
+  "tasteSectionBrewStyle": "抽出スタイル",
+  "tasteBrewStyleAuto": "自動",
+  "tasteBrewStyleAutoSubtitle": "抽出履歴から自動で判定します",
+  "tasteBrewStyleBoth": "両方",
+  "tasteBrewStyleInferred": "あなたの抽出履歴から判定：{style}",
   "libraryContinueHere": "このアカウントを使い続ける",
   "libraryChooseAccount": "この端末で使用するアカウントを選んでください。",
   "librarySignInAgain": "再度ログインして同期",

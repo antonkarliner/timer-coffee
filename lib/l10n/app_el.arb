@@ -12,7 +12,6 @@
   "scanUseAsCover": "Χρήση ως εξώφυλλο",
   "scanAddDate": "Προσθήκη ημερομηνίας",
   "scanNotNow": "Όχι τώρα",
-
   "@@locale": "el",
   "reviewRequiresOwnedBeans": "Προσθέστε μια συσκευασία από αυτό το καβουρδιστήριο για να γράψετε αξιολόγηση.",
   "@reviewRequiresOwnedBeans": {
@@ -280,12 +279,20 @@
   "roastDate": "Ημερομηνία καβουρδίσματος",
   "roastDateConfirmPrompt": "Η ετικέτα δείχνει «{rawText}» — παρακαλώ επιβεβαιώστε",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Δεν βρέθηκε ημερομηνία καβουρδίσματος στην ετικέτα. Θέλετε να την προσθέσετε;",
   "roastDateFromLabel": "Από την ετικέτα: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Επιβεβαίωση",
   "roastLevel": "Βαθμός καβουρδίσματος",
@@ -1313,7 +1320,6 @@
   "brewingSkipStepLabel": "Ολοκλήρωση",
   "done": "Τέλος",
   "saving": "Αποθήκευση…",
-
   "notifBrewReminderTitle": "Σου λείπει το τελετουργικό του καφέ;",
   "notifBrewReminderBody": "Πέρασαν λίγες μέρες. Θες να φτιάξεις έναν ακόμη καφέ;",
   "notifBrewReminderTitle2": "Ώρα για καφέ;",
@@ -1326,15 +1332,12 @@
   "notifBrewEscalationBody2": "Χωρίς βιασύνη. Ο εξοπλισμός σου είναι έτοιμος όποτε θελήσεις.",
   "notifBrewEscalationTitle3": "Ώρα για καφέ ξανά;",
   "notifBrewEscalationBody3": "Ένα πραγματικά καλό φλιτζάνι μπορεί να είναι έτοιμο σε λίγα λεπτά.",
-
   "notifDiscoverBeansTitle": "Παρακολούθησε τους κόκκους σου",
   "notifDiscoverBeansBody": "Κατέγραψε τους κόκκους σου και θυμήσου εκείνους που αγάπησες.",
   "notifDiscoverPulseTitle": "Δες τι φτιάχνουν οι άλλοι",
   "notifDiscoverPulseBody": "Άνοιξε τον Παλμό για να δεις ζωντανές παρασκευές από όλο τον κόσμο.",
-
   "notifBrewMilestoneTitle": "Έφτασες σε ένα ορόσημο",
   "notifBrewMilestoneBody": "Έχεις φτιάξει καφέ {count} φορές. Πάτησε για να δεις την πρόοδό σου.",
-
   "notifExploreRecipesTitle": "Δοκίμασε μια νέα συνταγή για {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1344,7 +1347,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Μέχρι τώρα έχεις δοκιμάσει 1 συνταγή. Ορίστε άλλη μία για να δοκιμάσεις.} other{Μέχρι τώρα έχεις δοκιμάσει {count} συνταγές. Ορίστε άλλη μία για να δοκιμάσεις.}}",
-
   "notifMorningTitle": "Καλημέρα. Ώρα για καφέ;",
   "notifMorningBody": "Ξεκίνα τη μέρα με ένα καλό φλιτζάνι.",
   "notifMorningTitle2": "Σήκω και φτιάξε καφέ",
@@ -1353,11 +1355,9 @@
   "notifMorningBody3": "Διάλεξε μια συνταγή και ξεκίνα.",
   "notifWeeklyTitle": "{count, plural, =0{Καμία παρασκευή αυτή την εβδομάδα} =1{1 παρασκευή αυτή την εβδομάδα} other{{count} παρασκευές αυτή την εβδομάδα}}",
   "notifWeeklyBody": "{recipes, plural, =0{Ήσυχη εβδομάδα — πάτησε για να σχεδιάσεις την επόμενη παρασκευή σου.} =1{Πάτησε για να δεις τα εβδομαδιαία στατιστικά σου.} other{Σε {recipes} συνταγές συνολικά. Πάτησε για να δεις την ανάλυση.}}",
-
   "notifBeanFreshnessTitle": "Ώρα να φτιάξεις καφέ",
   "notifBeanFreshnessRestBody": "Ο καφές {beanName} φτάνει στα καλύτερά του — μην ξεχάσεις να τον φτιάξεις",
   "notifBeanFreshnessIdleBody": "Μην ξεχάσεις να φτιάξεις τον καφέ {beanName} πριν περάσει η καλύτερη στιγμή του",
-
   "notifBeanReviewNudgeTitle": "Πώς σας φάνηκε το {beanName} από {roaster};",
   "notifBeanReviewNudgeTitleNoRoaster": "Πώς σας φάνηκε το {beanName};",
   "notifBeanReviewDepletionTitle": "Τελειώσατε το {beanName} από {roaster} — πώς σας φάνηκε;",
@@ -1399,10 +1399,15 @@
   "settingsAnalyticsSummaryPartial": "Αναλυτικά στοιχεία μερικώς ενεργά",
   "settingsAnalyticsSummaryOff": "Αναλυτικά στοιχεία ανενεργά",
   "daysAgo": "{count, plural, one{πριν 1 ημέρα} other{πριν {count} ημέρες}}",
-
   "aiScanLabel": "Σάρωση AI",
   "reviewModerationFailedBody": "Η αξιολόγησή σας δεν μπόρεσε να δημοσιευτεί επειδή: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Προφίλ καβουρδιστηρίου",
   "roasterRecipes": "Συνταγές",
   "roasterReviews": "Αξιολογήσεις κόκκων",
@@ -1499,7 +1504,13 @@
   "moderationRulesLearnMore": "Προβολή κανόνων περιεχομένου",
   "moderationDisplayNameFailedTitle": "Το εμφανιζόμενο όνομα δεν αποθηκεύτηκε",
   "moderationDisplayNameFailedBody": "Το εμφανιζόμενο όνομά σας δεν μπόρεσε να αποθηκευτεί επειδή: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Το περιεχόμενο που μοιράζεστε στο Timer.Coffee ελέγχεται αυτόματα. Οι υποβολές μπορεί να απορριφθούν αν περιέχουν:\n\n- **Συνδέσμους ή στοιχεία επικοινωνίας**: URL, αριθμούς τηλεφώνου, διευθύνσεις email ή οποιεσδήποτε συγκαλυμμένες εκδοχές τους\n- **Μισαλλόδοξο ή προσβλητικό περιεχόμενο**: ρητορική μίσους, παρενόχληση ή διακρίσεις οποιουδήποτε είδους\n- **Ρητό περιεχόμενο**: σεξουαλικά ρητό υλικό ή γραφικές περιγραφές βίας\n- **Επικίνδυνο περιεχόμενο**: προώθηση αυτοτραυματισμού ή άλλων επικίνδυνων δραστηριοτήτων\n\nΑυτοί οι κανόνες ισχύουν κατά τη δημοσίευση μιας συνταγής (οι ιδιωτικές συνταγές δεν ελέγχονται), για το κείμενο αξιολογήσεων κόκκων, το εμφανιζόμενο όνομά σας και τις φωτογραφίες προφίλ. Οι βαθμολογίες και άλλα μη κειμενικά πεδία δεν επηρεάζονται.\n\nΑν η υποβολή σας απορριφθεί, θα δείτε τον λόγο και μπορείτε να την επεξεργαστείτε και να την υποβάλετε ξανά. Δεν υπάρχει διαδικασία χειροκίνητης ένστασης. Αν πιστεύετε ότι η απόρριψη ήταν λάθος, δοκιμάστε να αναδιατυπώσετε το περιεχόμενό σας.",
   "originalRecipeByPrefix": "Πρωτότυπη συνταγή από ",
   "recipeByPrefix": "Συνταγή από ",
@@ -1513,7 +1524,13 @@
   "roasterCountryCount": "{count, plural, one{1 καβουρδιστήριο} other{{count} καβουρδιστήρια}}",
   "roastersCatalogEmpty": "Δεν βρέθηκαν καβουρδιστήρια",
   "roastersCatalogEmptySearch": "Κανένα καβουρδιστήριο δεν ταιριάζει με \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Επαληθευμένο καβουρδιστήριο",
   "retry": "Δοκιμή ξανά",
   "mts_anniversaryTitle": "Ένας χρόνος υπέροχων παρασκευών ☕️",
@@ -1545,7 +1562,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Διευκρινίστε αν αυτή η ποσότητα αφορά καφέ ή νερό.",
   "recipeCreationFormatIssueUnknown": "Αυτό το βήμα χρειάζεται διόρθωση μορφής.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Δεν ήταν σαφές αν το \"{amount}\" αφορά καφέ ή νερό.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Μπορείτε επίσης να αποθηκεύσετε ως έχει — οι μη διευκρινισμένες ποσότητες θα παραμείνουν σταθερές και δεν θα κλιμακώνονται όταν αλλάζετε τις μερίδες.",
   "recipeCreationFormatIssuesSaveAsIs": "Αποθήκευση ως έχει",
   "recipeCreationFormatIssuesEditSteps": "Επεξεργασία βημάτων",
@@ -1688,11 +1711,11 @@
   "diaryNoMatches": "Καμία παρασκευή δεν ταιριάζει με αυτά τα φίλτρα.",
   "diaryLoadError": "Δεν ήταν δυνατή η φόρτωση του ημερολογίου παρασκευών.",
   "diaryAxisTimeline": "Χρονολόγιο",
-    "diaryGroupByBean": "Ανά καφέ",
+  "diaryGroupByBean": "Ανά καφέ",
   "beanJourneyTitle": "Διαδρομή καφέ",
   "beanJourneyLastBrewed": "Τελευταία παρασκευή: {date}",
   "beanJourneyNoBrews": "Δεν βρέθηκαν παρασκευές συνδεδεμένες με αυτόν τον καφέ.",
-      "diaryGroupDialedIn": "Ρυθμίστηκε",
+  "diaryGroupDialedIn": "Ρυθμίστηκε",
   "diaryGroupDialingIn": "Υπό ρύθμιση",
   "diaryGroupBrewCount": "{count, plural, =1{1 παρασκευή} other{{count} παρασκευές}}",
   "diaryMonthBrews": "{count, plural, =1{1 παρασκευή} other{{count} παρασκευές}}",
@@ -1712,13 +1735,19 @@
   "brewAgain": "Παρασκευή ξανά",
   "diaryBrewNotFound": "Αυτή η παρασκευή δεν βρέθηκε.",
   "diaryFiltersClearedForDay": "Τα φίλτρα καταργήθηκαν για να εμφανιστεί αυτή η ημέρα.",
-  "journeyHeld": "{field} χωρίς αλλαγή", "journeyCompare": "Σύγκριση", "journeyCompareTitle": "Σύγκριση προσπαθειών", "journeySelectTwo": "Επιλέξτε δύο προσπάθειες", "journeyBestCup": "Καλύτερο φλιτζάνι", "journeyRatioDelta": "Μεταβολή αναλογίας {delta}",
+  "journeyHeld": "{field} χωρίς αλλαγή",
+  "journeyCompare": "Σύγκριση",
+  "journeyCompareTitle": "Σύγκριση προσπαθειών",
+  "journeySelectTwo": "Επιλέξτε δύο προσπάθειες",
+  "journeyBestCup": "Καλύτερο φλιτζάνι",
+  "journeyRatioDelta": "Μεταβολή αναλογίας {delta}",
   "journeyProgress": "Πρόοδος",
   "journeyEvaluatedCount": "Βαθμολογήθηκαν {evaluated} από {total}",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Χωρίς βαθμολογία} =1{1 με βαθμολογία} other{{count} με βαθμολογία}}",
   "journeyEvaluateLatest": "Βαθμολόγηση τελευταίας παρασκευής",
   "journeyEditLatestRating": "Επεξεργασία τελευταίας βαθμολογίας",
-  "journeyChanged": "Άλλαξε: {field}", "journeyBetterTaste": "Καλύτερο γευστικό αποτέλεσμα",
+  "journeyChanged": "Άλλαξε: {field}",
+  "journeyBetterTaste": "Καλύτερο γευστικό αποτέλεσμα",
   "journeyMethodSelectorLabel": "Εμφάνιση προόδου για",
   "journeyProgressChartLabel": "Πρόοδος για {method}: βαθμολογήθηκαν {evaluated} από {total} προσπάθειες",
   "brewDiaryEditAmounts": "Επεξεργασία δόσης και νερού",
@@ -1880,10 +1909,13 @@
   "stockFlavorTeaLike": "Νότες τσαγιού",
   "stockFlavorWiney": "Νότες κρασιού",
   "stockFlavorEarthy": "Γήινος",
+  "stockBrewStyleFilter": "Φίλτρο",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Το γευστικό σας προφίλ",
   "tasteProfileEntrySubtitle": "Τι πιστεύουμε ότι σας αρέσει και πώς να κατευθύνετε τις προτάσεις κόκκων σας",
   "tasteProfileIntro": "Υπολογίζεται από τους κόκκους που προσθέτετε και παρασκευάζετε. Διαμορφώνει τις προτάσεις κόκκων σας.",
-  "tasteNotEnoughHistory": "Προσθέστε τουλάχιστον 3 κόκκους και καταγράψτε 5 παρασκευές και θα καταλάβουμε τι σας αρέσει. Μπορείτε ήδη να μας το πείτε παρακάτω.",
+  "tasteNotEnoughHistory": "Προσθέστε τουλάχιστον 2 κόκκους και καταγράψτε 3 παρασκευές και θα καταλάβουμε τι σας αρέσει. Μπορείτε ήδη να μας το πείτε παρακάτω.",
   "tasteSummaryOrigins": "{shape, select, single{Προέλευση που πίνετε πιο συχνά: {items}} other{Προελεύσεις που πίνετε πιο συχνά: {items}}}",
   "tasteSummaryProcess": "Πιο συνηθισμένη επεξεργασία: {process}",
   "tasteSummaryRoast": "Πιο συνηθισμένο καβούρδισμα: {roast}",
@@ -1918,6 +1950,11 @@
   "tasteRoastMediumDark": "Μέτριο-σκούρο",
   "tasteRoastDark": "Σκούρο",
   "tasteProcessOther": "Άλλη επεξεργασία",
+  "tasteSectionBrewStyle": "Τρόπος παρασκευής",
+  "tasteBrewStyleAuto": "Αυτόματο",
+  "tasteBrewStyleAutoSubtitle": "Υπολογίζεται από τις παρασκευές σας",
+  "tasteBrewStyleBoth": "Και τα δύο",
+  "tasteBrewStyleInferred": "Με βάση τις παρασκευές σας: {style}",
   "libraryContinueHere": "Συνέχεια με αυτόν τον λογαριασμό",
   "libraryChooseAccount": "Επίλεξε τον λογαριασμό που θέλεις να χρησιμοποιήσεις σε αυτή τη συσκευή.",
   "librarySignInAgain": "Συνδέσου ξανά για συγχρονισμό",

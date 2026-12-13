@@ -116,6 +116,8 @@ BeanRecommendation rec(
   String? mode,
   String? productUrl,
   List<String> origins = const [],
+  String? roastLevel,
+  String? brewStyle,
   String? slug = 'roaster-slug',
 }) => BeanRecommendation(
       stockId: id,
@@ -126,6 +128,8 @@ BeanRecommendation rec(
       mode: mode,
       productUrl: productUrl,
       originCountryCodes: origins,
+      roastLevel: roastLevel,
+      brewStyle: brewStyle,
     );
 
 class _Harness extends StatelessWidget {
@@ -366,6 +370,7 @@ void main() {
             'stock_id': 's2',
             'position': 1,
             'mode': 'near_you',
+            'surface': 'for_you_card',
           });
         }
         expect(env.client.clickedIds, ['s2']);
@@ -376,6 +381,7 @@ void main() {
           'stock_id': 's1',
           'position': 0,
           'mode': 'your_roaster',
+          'surface': 'for_you_card',
         });
         expect(
           events('for_you_pick_tapped'),
@@ -667,6 +673,52 @@ void main() {
     });
 
     testWidgets(
+      'subtitle appends localized roastLevel and brewStyle inline and omits nulls/unknowns',
+      (tester) async {
+        await _pumpCard(
+          tester,
+          items: [
+            rec(
+              's1',
+              roaster: 'Coffee Collective',
+              mode: 'your_roaster',
+              roastLevel: 'light',
+              brewStyle: 'filter',
+            ),
+            rec(
+              's2',
+              roaster: 'Tim Wendelboe',
+              mode: 'near_you',
+              roastLevel: 'medium_light',
+              brewStyle: 'espresso',
+            ),
+            rec(
+              's3',
+              roaster: 'La Cabra',
+              mode: 'your_roaster',
+              roastLevel: 'unknown_roast',
+              brewStyle: 'omni',
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(_showMoreLabel));
+        await tester.pumpAndSettle();
+
+        final subtitles = tester
+            .widgetList<StockBeanCard>(find.byType(StockBeanCard))
+            .map((card) => card.subtitle)
+            .toList();
+        expect(subtitles, [
+          'Coffee Collective · $_yourRoasterMarker · Light · Filter',
+          'Tim Wendelboe · Medium-light · Espresso',
+          'La Cabra · $_yourRoasterMarker · Omni',
+        ]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
         'no productUrl (null, empty, javascript:, ftp:) → no view button',
         (tester) async {
       for (final url in [
@@ -843,6 +895,26 @@ void main() {
       );
       expect(env.provider.ensureLoadedCalls, 2);
       expect(env.provider.locales, ['en', 'de']);
+    });
+
+    testWidgets('returning from TasteProfileScreen triggers ensureLoaded', (
+      tester,
+    ) async {
+      final router = _RecordingStackRouter();
+      final env = await _pumpCard(
+        tester,
+        router: router,
+        items: [rec('s1', name: 'Bean A')],
+      );
+      await tester.pumpAndSettle();
+      final callsBefore = env.provider.ensureLoadedCalls;
+
+      await tester.tap(find.text('Your taste profile'));
+      await tester.pumpAndSettle();
+
+      expect(router.pushedRoute, isA<TasteProfileRoute>());
+      expect(env.provider.ensureLoadedCalls, callsBefore + 1);
+      expect(env.provider.locales.last, 'en');
     });
   });
 

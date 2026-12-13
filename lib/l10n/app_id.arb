@@ -12,7 +12,6 @@
   "scanUseAsCover": "Gunakan sebagai sampul",
   "scanAddDate": "Tambahkan tanggal",
   "scanNotNow": "Jangan sekarang",
-
   "@@locale": "id",
   "reviewRequiresOwnedBeans": "Tambahkan biji kopi dari roaster ini untuk menulis ulasan.",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "Tanggal sangrai",
   "roastDateConfirmPrompt": "Label menunjukkan “{rawText}” — mohon konfirmasi",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Tanggal sangrai tidak ditemukan pada label. Ingin menambahkannya?",
   "roastDateFromLabel": "Dari label: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Konfirmasi",
   "roastLevel": "Tingkat sangrai",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Selesai",
   "done": "Selesai",
   "saving": "Menyimpan…",
-
   "notifBrewReminderTitle": "Kangen ritual kopimu?",
   "notifBrewReminderBody": "Sudah beberapa hari. Siap seduh lagi?",
   "notifBrewReminderTitle2": "Waktunya seduh kopi?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Tidak perlu buru-buru. Peralatanmu siap kapan pun kamu siap.",
   "notifBrewEscalationTitle3": "Waktunya ngopi lagi?",
   "notifBrewEscalationBody3": "Secangkir yang benar-benar enak bisa siap hanya dalam beberapa menit.",
-
   "notifDiscoverBeansTitle": "Pantau biji kopimu",
   "notifDiscoverBeansBody": "Catat biji kopimu dan ingat mana yang paling kamu suka.",
   "notifDiscoverPulseTitle": "Lihat apa yang sedang diseduh orang lain",
   "notifDiscoverPulseBody": "Buka Pulse untuk melihat seduhan langsung dari seluruh dunia.",
-
   "notifBrewMilestoneTitle": "Kamu meraih pencapaian baru",
   "notifBrewMilestoneBody": "Kamu sudah menyeduh {count} kali. Ketuk untuk melihat progresmu.",
-
   "notifExploreRecipesTitle": "Coba resep {methodName} baru",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Sejauh ini kamu sudah mencoba 1 resep. Ini satu lagi buat dicoba.} other{Sejauh ini kamu sudah mencoba {count} resep. Ini satu lagi buat dicoba.}}",
-
   "notifMorningTitle": "Selamat pagi. Siap menyeduh?",
   "notifMorningBody": "Mulai hari dengan secangkir yang enak.",
   "notifMorningTitle2": "Bangun dan seduh",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Pilih resep dan mulai menyeduh.",
   "notifWeeklyTitle": "{count, plural, =0{Tidak ada seduhan minggu ini} =1{1 seduhan minggu ini} other{{count} seduhan minggu ini}}",
   "notifWeeklyBody": "{recipes, plural, =0{Minggu yang tenang — ketuk untuk merencanakan seduhan berikutnya.} =1{Ketuk untuk melihat statistik mingguanmu.} other{Hasil dari {recipes} resep. Ketuk untuk melihat rinciannya.}}",
-
   "notifBeanFreshnessTitle": "Waktunya menyeduh",
   "notifBeanFreshnessRestBody": "{beanName} sedang mencapai puncaknya — jangan lupa diseduh",
   "notifBeanFreshnessIdleBody": "Jangan lupa seduh {beanName} sebelum masa terbaiknya lewat",
-
   "notifBeanReviewNudgeTitle": "Bagaimana {beanName} dari {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Bagaimana {beanName}?",
   "notifBeanReviewDepletionTitle": "Anda sudah menghabiskan {beanName} dari {roaster} — bagaimana rasanya?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Analitik sebagian aktif",
   "settingsAnalyticsSummaryOff": "Analitik nonaktif",
   "daysAgo": "{count, plural, other{{count} hari yang lalu}}",
-
   "aiScanLabel": "Pindai AI",
   "reviewModerationFailedBody": "Ulasan Anda tidak dapat diterbitkan karena: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Profil roaster",
   "roasterRecipes": "Resep",
   "roasterReviews": "Ulasan biji kopi",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "Lihat aturan konten",
   "moderationDisplayNameFailedTitle": "Nama tampilan tidak disimpan",
   "moderationDisplayNameFailedBody": "Nama tampilan Anda tidak dapat disimpan karena: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Konten yang Anda bagikan di Timer.Coffee ditinjau secara otomatis. Kiriman dapat ditolak jika berisi:\n\n- **Tautan atau detail kontak**: URL, nomor telepon, alamat email, atau versi yang disamarkan\n- **Konten kebencian atau ofensif**: ujaran kebencian, pelecehan, atau diskriminasi apa pun\n- **Konten eksplisit**: materi seksual eksplisit atau deskripsi grafis tentang kekerasan\n- **Konten berbahaya**: promosi tindakan menyakiti diri sendiri atau aktivitas berbahaya lainnya\n\nAturan ini berlaku saat menerbitkan resep (resep pribadi tidak ditinjau), untuk teks ulasan biji, nama tampilan, dan foto profil. Peringkat dan bidang nonteks lainnya tidak terpengaruh.\n\nJika kiriman Anda ditolak, Anda akan melihat alasannya dan dapat mengedit serta mengirim ulang. Tidak ada proses banding manual. Jika Anda merasa penolakan itu keliru, coba susun ulang konten Anda.",
   "originalRecipeByPrefix": "Resep asli oleh ",
   "recipeByPrefix": "Resep dari ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, other{{count} roaster}}",
   "roastersCatalogEmpty": "Roaster tidak ditemukan",
   "roastersCatalogEmptySearch": "Tidak ada roaster yang cocok dengan \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Roaster terverifikasi",
   "retry": "Coba lagi",
   "mts_anniversaryTitle": "Setahun seduhan hebat ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Perjelas apakah jumlah ini untuk kopi atau air.",
   "recipeCreationFormatIssueUnknown": "Langkah ini membutuhkan perbaikan format.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Tidak dapat memastikan apakah \"{amount}\" merujuk pada kopi atau air.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Anda juga bisa menyimpan apa adanya — jumlah yang belum terselesaikan akan tetap dan tidak akan diskalakan saat jumlah sajian diubah.",
   "recipeCreationFormatIssuesSaveAsIs": "Simpan apa adanya",
   "recipeCreationFormatIssuesEditSteps": "Edit langkah",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Tidak ada seduhan yang cocok dengan filter ini.",
   "diaryLoadError": "Diari seduhan tidak dapat dimuat.",
   "diaryAxisTimeline": "Linimasa",
-    "diaryGroupByBean": "Menurut biji kopi",
+  "diaryGroupByBean": "Menurut biji kopi",
   "beanJourneyTitle": "Perjalanan biji kopi",
   "beanJourneyLastBrewed": "Terakhir diseduh {date}",
   "beanJourneyNoBrews": "Tidak ada seduhan yang terhubung dengan biji kopi ini.",
-      "diaryGroupDialedIn": "Sudah pas",
+  "diaryGroupDialedIn": "Sudah pas",
   "diaryGroupDialingIn": "Sedang disetel",
   "diaryGroupBrewCount": "{count} seduhan",
   "diaryMonthBrews": "{count} seduhan",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Seduh lagi",
   "diaryBrewNotFound": "Seduhan ini tidak ditemukan.",
   "diaryFiltersClearedForDay": "Filter dihapus untuk menampilkan hari ini.",
-  "journeyHeld": "{field} tetap", "journeyCompare": "Bandingkan", "journeyCompareTitle": "Bandingkan percobaan", "journeySelectTwo": "Pilih dua percobaan", "journeyBestCup": "Cangkir terbaik", "journeyRatioDelta": "Perubahan rasio {delta}",
+  "journeyHeld": "{field} tetap",
+  "journeyCompare": "Bandingkan",
+  "journeyCompareTitle": "Bandingkan percobaan",
+  "journeySelectTwo": "Pilih dua percobaan",
+  "journeyBestCup": "Cangkir terbaik",
+  "journeyRatioDelta": "Perubahan rasio {delta}",
   "journeyProgress": "Progres",
   "journeyEvaluatedCount": "{evaluated} dari {total} dinilai",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Belum dinilai} =1{1 dinilai} other{{count} dinilai}}",
   "journeyEvaluateLatest": "Nilai seduhan terbaru",
   "journeyEditLatestRating": "Edit nilai terbaru",
-  "journeyChanged": "{field} berubah", "journeyBetterTaste": "Hasil rasa yang lebih baik",
+  "journeyChanged": "{field} berubah",
+  "journeyBetterTaste": "Hasil rasa yang lebih baik",
   "journeyMethodSelectorLabel": "Tampilkan progres untuk",
   "journeyProgressChartLabel": "Progres {method}: {evaluated} dari {total} percobaan dinilai",
   "brewDiaryEditAmounts": "Edit dosis dan air",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Seperti teh",
   "stockFlavorWiney": "Seperti anggur",
   "stockFlavorEarthy": "Tanah",
+  "stockBrewStyleFilter": "Filter",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Profil selera Anda",
   "tasteProfileEntrySubtitle": "Apa yang kami kira Anda sukai dan cara mengarahkan saran biji Anda",
   "tasteProfileIntro": "Dihitung dari biji yang Anda tambahkan dan seduh. Ini membentuk saran biji Anda.",
-  "tasteNotEnoughHistory": "Tambahkan minimal 3 biji dan catat 5 penyeduhan, dan kami akan mengetahui apa yang Anda sukai. Anda sudah bisa memberi tahu kami di bawah.",
+  "tasteNotEnoughHistory": "Tambahkan minimal 2 biji dan catat 3 penyeduhan, dan kami akan mengetahui apa yang Anda sukai. Anda sudah bisa memberi tahu kami di bawah.",
   "tasteSummaryOrigins": "{shape, select, single{Asal yang paling sering Anda minum: {items}} other{Asal yang paling sering Anda minum: {items}}}",
   "tasteSummaryProcess": "Proses paling umum: {process}",
   "tasteSummaryRoast": "Sangrai paling umum: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Sedang-gelap",
   "tasteRoastDark": "Gelap",
   "tasteProcessOther": "Proses lainnya",
+  "tasteSectionBrewStyle": "Gaya seduh",
+  "tasteBrewStyleAuto": "Otomatis",
+  "tasteBrewStyleAutoSubtitle": "Tentukan dari catatan seduhan Anda",
+  "tasteBrewStyleBoth": "Keduanya",
+  "tasteBrewStyleInferred": "Berdasarkan seduhan Anda: {style}",
   "libraryContinueHere": "Tetap gunakan akun ini",
   "libraryChooseAccount": "Pilih akun yang ingin Anda gunakan di perangkat ini.",
   "librarySignInAgain": "Masuk lagi untuk menyinkronkan data",

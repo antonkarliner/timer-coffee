@@ -12,7 +12,6 @@
   "scanUseAsCover": "커버로 사용",
   "scanAddDate": "날짜 추가",
   "scanNotNow": "나중에",
-
   "@@locale": "ko",
   "reviewRequiresOwnedBeans": "리뷰를 작성하려면 이 로스터의 원두를 추가하세요.",
   "@reviewRequiresOwnedBeans": {
@@ -209,12 +208,20 @@
   "roastDate": "로스팅 날짜",
   "roastDateConfirmPrompt": "라벨에 “{rawText}”라고 표시되어 있습니다 — 확인해 주세요",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "라벨에서 로스팅 날짜를 찾을 수 없습니다. 추가하시겠어요?",
   "roastDateFromLabel": "라벨 표시: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "확인",
   "roastLevel": "로스팅 레벨",
@@ -1163,7 +1170,6 @@
   "brewingSkipStepLabel": "마치기",
   "done": "완료",
   "saving": "저장 중…",
-
   "notifBrewReminderTitle": "요즘 커피가 생각나시나요?",
   "notifBrewReminderBody": "며칠째 커피를 안 내리셨네요. 다시 한 잔 어떠세요?",
   "notifBrewReminderTitle2": "커피 내릴 시간인가요?",
@@ -1176,15 +1182,12 @@
   "notifBrewEscalationBody2": "서두르지 않아도 됩니다. 준비는 언제든 되어 있어요.",
   "notifBrewEscalationTitle3": "다시 커피 시간인가요?",
   "notifBrewEscalationBody3": "정말 좋은 한 잔도 몇 분이면 준비할 수 있어요.",
-
   "notifDiscoverBeansTitle": "원두를 기록해 보세요",
   "notifDiscoverBeansBody": "원두를 기록하고 마음에 들었던 것들을 기억해 두세요.",
   "notifDiscoverPulseTitle": "다른 사람들이 무엇을 내리는지 확인해 보세요",
   "notifDiscoverPulseBody": "펄스를 열어 전 세계의 실시간 추출을 확인해 보세요.",
-
   "notifBrewMilestoneTitle": "새 기록을 세웠어요",
   "notifBrewMilestoneBody": "{count}번 추출했어요. 탭해서 진행 상황을 확인해 보세요.",
-
   "notifExploreRecipesTitle": "새로운 {methodName} 레시피를 시도해 보세요",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1194,7 +1197,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{지금까지 1개의 레시피를 시도했어요. 하나 더 추천해 드릴게요.} other{지금까지 {count}개의 레시피를 시도했어요. 하나 더 추천해 드릴게요.}}",
-
   "notifMorningTitle": "좋은 아침이에요. 커피 내릴 준비 되셨나요?",
   "notifMorningBody": "좋은 한 잔으로 하루를 시작해 보세요.",
   "notifMorningTitle2": "일어나서 한 잔 내려보세요",
@@ -1203,11 +1205,9 @@
   "notifMorningBody3": "레시피를 고르고 바로 추출해 보세요.",
   "notifWeeklyTitle": "{count, plural, =0{이번 주 추출 없음} =1{이번 주 추출 1회} other{이번 주 추출 {count}회}}",
   "notifWeeklyBody": "{recipes, plural, =0{조용한 한 주 — 탭해서 다음 추출을 계획해 보세요.} =1{탭해서 주간 통계를 확인해 보세요.} other{{recipes}개 레시피에서의 결과예요. 탭해서 자세히 보세요.}}",
-
   "notifBeanFreshnessTitle": "커피 내릴 시간이에요",
   "notifBeanFreshnessRestBody": "{beanName} 원두가 가장 맛있어질 때예요 — 잊지 말고 내려 보세요",
   "notifBeanFreshnessIdleBody": "가장 맛있는 시기가 지나기 전에 {beanName} 원두를 내려 보세요",
-
   "notifBeanReviewNudgeTitle": "{roaster}의 {beanName}는 어땠나요?",
   "notifBeanReviewNudgeTitleNoRoaster": "{beanName}는 어땠나요?",
   "notifBeanReviewDepletionTitle": "{roaster}의 {beanName}, 다 마셨네요. 어땠나요?",
@@ -1249,10 +1249,15 @@
   "settingsAnalyticsSummaryPartial": "분석 일부 켜짐",
   "settingsAnalyticsSummaryOff": "분석 꺼짐",
   "daysAgo": "{count, plural, other{{count}일 전}}",
-
   "aiScanLabel": "AI 스캔",
   "reviewModerationFailedBody": "리뷰를 게시할 수 없습니다. 이유: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "로스터리 프로필",
   "roasterRecipes": "레시피",
   "roasterReviews": "원두 리뷰",
@@ -1349,7 +1354,13 @@
   "moderationRulesLearnMore": "콘텐츠 규칙 보기",
   "moderationDisplayNameFailedTitle": "표시 이름이 저장되지 않음",
   "moderationDisplayNameFailedBody": "표시 이름을 저장할 수 없습니다. 이유: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Timer.Coffee에 공유하는 콘텐츠는 자동으로 검토됩니다. 제출 내용에 다음이 포함되면 거부될 수 있습니다:\n\n- **링크 또는 연락처 정보**: URL, 전화번호, 이메일 주소 또는 이를 숨긴 표현\n- **혐오 또는 공격적인 콘텐츠**: 혐오 표현, 괴롭힘 또는 모든 종류의 차별\n- **노골적인 콘텐츠**: 성적으로 노골적인 자료 또는 폭력에 대한 상세한 묘사\n- **위험한 콘텐츠**: 자해 또는 기타 위험한 활동의 조장\n\n이 규칙은 레시피를 게시할 때(비공개 레시피는 검토되지 않음), 원두 리뷰 텍스트, 표시 이름, 프로필 사진에 적용됩니다. 평점과 기타 텍스트가 아닌 필드는 영향을 받지 않습니다.\n\n제출 내용이 거부되면 이유가 표시되며, 수정 후 다시 제출할 수 있습니다. 수동 이의 제기 절차는 없습니다. 거부가 실수라고 생각되면 내용을 다시 표현해 보세요.",
   "originalRecipeByPrefix": "원본 레시피 작성자: ",
   "recipeByPrefix": "레시피 제공: ",
@@ -1363,7 +1374,13 @@
   "roasterCountryCount": "{count, plural, other{로스터리 {count}곳}}",
   "roastersCatalogEmpty": "로스터리를 찾을 수 없습니다",
   "roastersCatalogEmptySearch": "\"{query}\"와 일치하는 로스터리가 없습니다",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "인증된 로스터리",
   "retry": "다시 시도",
   "mts_anniversaryTitle": "멋진 추출 1년 ☕️",
@@ -1395,7 +1412,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "이 양이 커피인지 물인지 명확히 해주세요.",
   "recipeCreationFormatIssueUnknown": "이 단계는 형식 수정이 필요합니다.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "\"{amount}\"이 커피 양인지 물 양인지 판단할 수 없습니다.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "그대로 저장할 수도 있습니다. 해결되지 않은 양은 고정된 상태로 유지되며 제공량을 변경해도 조정되지 않습니다.",
   "recipeCreationFormatIssuesSaveAsIs": "그대로 저장",
   "recipeCreationFormatIssuesEditSteps": "단계 편집",
@@ -1538,11 +1561,11 @@
   "diaryNoMatches": "이 필터와 일치하는 추출이 없습니다.",
   "diaryLoadError": "브루잉 일지를 불러올 수 없습니다.",
   "diaryAxisTimeline": "타임라인",
-    "diaryGroupByBean": "원두별",
+  "diaryGroupByBean": "원두별",
   "beanJourneyTitle": "원두 여정",
   "beanJourneyLastBrewed": "마지막 추출: {date}",
   "beanJourneyNoBrews": "이 원두에 연결된 추출 기록이 없습니다.",
-      "diaryGroupDialedIn": "조정 완료",
+  "diaryGroupDialedIn": "조정 완료",
   "diaryGroupDialingIn": "조정 중",
   "diaryGroupBrewCount": "{count}회 추출",
   "diaryMonthBrews": "{count}회 추출",
@@ -1562,13 +1585,19 @@
   "brewAgain": "다시 추출",
   "diaryBrewNotFound": "이 추출 기록을 찾을 수 없습니다.",
   "diaryFiltersClearedForDay": "이 날짜를 표시하기 위해 필터를 해제했습니다.",
-  "journeyHeld": "{field} 유지", "journeyCompare": "비교", "journeyCompareTitle": "시도 비교", "journeySelectTwo": "시도 두 개 선택", "journeyBestCup": "최고의 한 잔", "journeyRatioDelta": "비율 변화 {delta}",
+  "journeyHeld": "{field} 유지",
+  "journeyCompare": "비교",
+  "journeyCompareTitle": "시도 비교",
+  "journeySelectTwo": "시도 두 개 선택",
+  "journeyBestCup": "최고의 한 잔",
+  "journeyRatioDelta": "비율 변화 {delta}",
   "journeyProgress": "진행 상황",
   "journeyEvaluatedCount": "{total}회 중 {evaluated}회 평가",
   "journeyEvaluatedBrewCount": "{count, plural, =0{평가 없음} =1{1회 평가} other{{count}회 평가}}",
   "journeyEvaluateLatest": "최근 추출 평가",
   "journeyEditLatestRating": "최근 평가 수정",
-  "journeyChanged": "{field} 변경됨", "journeyBetterTaste": "더 나은 맛 결과",
+  "journeyChanged": "{field} 변경됨",
+  "journeyBetterTaste": "더 나은 맛 결과",
   "journeyMethodSelectorLabel": "진행 상황을 표시할 추출 방식",
   "journeyProgressChartLabel": "{method} 진행 상황: {total}회 중 {evaluated}회 평가",
   "brewDiaryEditAmounts": "원두 양과 물 양 편집",
@@ -1730,10 +1759,13 @@
   "stockFlavorTeaLike": "차 같은",
   "stockFlavorWiney": "와인 같은",
   "stockFlavorEarthy": "흙내음",
+  "stockBrewStyleFilter": "필터",
+  "stockBrewStyleEspresso": "에스프레소",
+  "stockBrewStyleOmni": "옴니",
   "tasteProfileTitle": "나의 취향 프로필",
   "tasteProfileEntrySubtitle": "앱이 생각하는 당신의 취향과 원두 추천 조절 방법",
   "tasteProfileIntro": "추가하고 추출한 원두를 바탕으로 계산되며, 원두 추천에 반영됩니다.",
-  "tasteNotEnoughHistory": "원두를 3개 이상 추가하고 추출을 5회 기록하면 취향을 분석해 드립니다. 아래에서 지금 바로 알려주셔도 됩니다.",
+  "tasteNotEnoughHistory": "원두를 2개 이상 추가하고 추출을 3회 기록하면 취향을 분석해 드립니다. 아래에서 지금 바로 알려주셔도 됩니다.",
   "tasteSummaryOrigins": "{shape, select, single{가장 많이 마시는 원산지: {items}} other{가장 많이 마시는 원산지: {items}}}",
   "tasteSummaryProcess": "가장 흔한 가공 방식: {process}",
   "tasteSummaryRoast": "가장 많은 로스팅: {roast}",
@@ -1768,6 +1800,11 @@
   "tasteRoastMediumDark": "미디엄 다크",
   "tasteRoastDark": "다크",
   "tasteProcessOther": "기타 가공",
+  "tasteSectionBrewStyle": "추출 스타일",
+  "tasteBrewStyleAuto": "자동",
+  "tasteBrewStyleAutoSubtitle": "추출 기록을 바탕으로 자동 판단",
+  "tasteBrewStyleBoth": "둘 다",
+  "tasteBrewStyleInferred": "추출 기록 기준: {style}",
   "libraryContinueHere": "이 계정 계속 사용하기",
   "libraryChooseAccount": "이 기기에서 사용할 계정을 선택하세요.",
   "librarySignInAgain": "다시 로그인하여 동기화",

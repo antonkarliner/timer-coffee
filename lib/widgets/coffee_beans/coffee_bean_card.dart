@@ -54,6 +54,15 @@ class CoffeeBeanCard extends StatelessWidget {
   /// so the stock card (plan 017 phase 5d) reuses the exact same size.
   static const double photoSlotSize = 80.0;
 
+  String _metadataLine(AppLocalizations loc) {
+    final base = sortOption == SortOption.roastDate && bean.roastDate != null
+        ? '${loc.roastDate}: ${app_date_utils.DateUtils.formatMediumDate(bean.roastDate!)}'
+        : bean.origin;
+    final roast = bean.roastLevel?.trim();
+    if (roast == null || roast.isEmpty) return base;
+    return base.trim().isEmpty ? roast : '$base${loc.summarySeparator}$roast';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -168,15 +177,13 @@ class CoffeeBeanCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            sortOption == SortOption.roastDate
-                                ? (bean.roastDate != null
-                                      ? '${loc.roastDate}: ${app_date_utils.DateUtils.formatMediumDate(bean.roastDate!)}'
-                                      : bean.origin)
-                                : bean.origin,
+                            _metadataLine(loc),
                             style: TextStyle(
                               fontSize: 14,
                               color: Theme.of(context).colorScheme.outline,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),

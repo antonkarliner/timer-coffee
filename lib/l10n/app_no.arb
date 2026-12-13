@@ -12,7 +12,6 @@
   "scanUseAsCover": "Bruk som forsidebilde",
   "scanAddDate": "Legg til dato",
   "scanNotNow": "Ikke nå",
-
   "@@locale": "no",
   "reviewRequiresOwnedBeans": "Legg til en pose fra dette brenneriet for å skrive en anmeldelse.",
   "@reviewRequiresOwnedBeans": {
@@ -218,12 +217,20 @@
   "roastDate": "Brenningsdato",
   "roastDateConfirmPrompt": "Etiketten viser «{rawText}» — bekreft",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Fant ingen brenningsdato på etiketten. Vil du legge den til?",
   "roastDateFromLabel": "Ifølge etiketten: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Bekreft",
   "roastLevel": "Brenningsgrad",
@@ -1273,7 +1280,6 @@
   "brewingSkipStepLabel": "Fullfør",
   "done": "Ferdig",
   "saving": "Lagrer…",
-
   "notifBrewReminderTitle": "Savner du kafferitualet ditt?",
   "notifBrewReminderBody": "Det er noen dager siden. Klar for en ny kopp?",
   "notifBrewReminderTitle2": "Tid for å brygge?",
@@ -1286,15 +1292,12 @@
   "notifBrewEscalationBody2": "Ingen hast. Utstyret ditt er klart når du er det.",
   "notifBrewEscalationTitle3": "Tid for kaffe igjen?",
   "notifBrewEscalationBody3": "En virkelig god kopp kan være klar på få minutter.",
-
   "notifDiscoverBeansTitle": "Hold oversikt over bønnene dine",
   "notifDiscoverBeansBody": "Registrer bønnene dine og husk dem du likte best.",
   "notifDiscoverPulseTitle": "Se hva andre brygger",
   "notifDiscoverPulseBody": "Åpne Puls for å se brygg i sanntid fra hele verden.",
-
   "notifBrewMilestoneTitle": "Du nådde en milepæl",
   "notifBrewMilestoneBody": "Du har brygget {count} ganger. Trykk for å se fremgangen din.",
-
   "notifExploreRecipesTitle": "Prøv en ny {methodName}-oppskrift",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1304,7 +1307,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Så langt har du prøvd 1 oppskrift. Her er en til å teste.} other{Så langt har du prøvd {count} oppskrifter. Her er en til å teste.}}",
-
   "notifMorningTitle": "God morgen. Klar til å brygge?",
   "notifMorningBody": "Start dagen med en god kopp.",
   "notifMorningTitle2": "Opp og brygg",
@@ -1313,11 +1315,9 @@
   "notifMorningBody3": "Velg en oppskrift og sett i gang.",
   "notifWeeklyTitle": "{count, plural, =0{Ingen brygg denne uken} =1{1 brygg denne uken} other{{count} brygg denne uken}}",
   "notifWeeklyBody": "{recipes, plural, =0{Rolig uke — trykk for å planlegge neste brygg.} =1{Trykk for å se ukesstatistikken din.} other{Fordelt på {recipes} oppskrifter. Trykk for å se oversikten.}}",
-
   "notifBeanFreshnessTitle": "På tide å brygge",
   "notifBeanFreshnessRestBody": "{beanName} er på sitt beste nå – ikke glem å brygge den",
   "notifBeanFreshnessIdleBody": "Ikke glem å brygge {beanName} før den beste tiden er over",
-
   "notifBeanReviewNudgeTitle": "Hvordan var {beanName} fra {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Hvordan var {beanName}?",
   "notifBeanReviewDepletionTitle": "Du har brukt opp {beanName} fra {roaster} — hvordan var den?",
@@ -1359,10 +1359,15 @@
   "settingsAnalyticsSummaryPartial": "Analyse delvis på",
   "settingsAnalyticsSummaryOff": "Analyse av",
   "daysAgo": "{count, plural, one{for 1 dag siden} other{for {count} dager siden}}",
-
   "aiScanLabel": "AI-skann",
   "reviewModerationFailedBody": "Anmeldelsen din kunne ikke publiseres fordi: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Brenneriprofil",
   "roasterRecipes": "Oppskrifter",
   "roasterReviews": "Bønneanmeldelser",
@@ -1459,7 +1464,13 @@
   "moderationRulesLearnMore": "Se innholdsregler",
   "moderationDisplayNameFailedTitle": "Visningsnavn ikke lagret",
   "moderationDisplayNameFailedBody": "Visningsnavnet ditt kunne ikke lagres fordi: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Innhold du deler på Timer.Coffee blir automatisk gjennomgått. Innsendinger kan avvises hvis de inneholder:\n\n- **Lenker eller kontaktinformasjon**: URL-er, telefonnumre, e-postadresser eller skjulte varianter av dette\n- **Hatefullt eller støtende innhold**: hatefulle ytringer, trakassering eller diskriminering av noe slag\n- **Eksplisitt innhold**: seksuelt eksplisitt materiale eller grafiske beskrivelser av vold\n- **Farlig innhold**: promotering av selvskading eller andre farlige aktiviteter\n\nDisse reglene gjelder når du publiserer en oppskrift (private oppskrifter blir ikke gjennomgått), for tekst i bønneanmeldelser, visningsnavnet ditt og profilbilder. Vurderinger og andre felt som ikke er tekst, påvirkes ikke.\n\nHvis innsendingen avvises, får du se en grunn og kan redigere og sende inn på nytt. Det finnes ingen manuell klageprosess. Hvis du mener avvisningen var en feil, kan du prøve å formulere innholdet på nytt.",
   "originalRecipeByPrefix": "Original oppskrift av ",
   "recipeByPrefix": "Oppskrift av ",
@@ -1473,7 +1484,13 @@
   "roasterCountryCount": "{count, plural, one{1 brenneri} other{{count} brennerier}}",
   "roastersCatalogEmpty": "Fant ingen brennerier",
   "roastersCatalogEmptySearch": "Ingen brennerier passer med \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Verifisert brenneri",
   "retry": "Prøv igjen",
   "mts_anniversaryTitle": "Ett år med flotte brygg ☕️",
@@ -1505,7 +1522,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Gjør det tydelig om denne mengden gjelder kaffe eller vann.",
   "recipeCreationFormatIssueUnknown": "Dette steget trenger en formatkorrigering.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Kunne ikke avgjøre om \"{amount}\" gjelder kaffe eller vann.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Du kan også lagre som det er – uavklarte mengder forblir faste og skaleres ikke når du endrer porsjoner.",
   "recipeCreationFormatIssuesSaveAsIs": "Lagre som det er",
   "recipeCreationFormatIssuesEditSteps": "Rediger steg",
@@ -1648,11 +1671,11 @@
   "diaryNoMatches": "Ingen brygg samsvarer med disse filtrene.",
   "diaryLoadError": "Bryggdagboken kunne ikke lastes inn.",
   "diaryAxisTimeline": "Tidslinje",
-    "diaryGroupByBean": "Etter bønne",
+  "diaryGroupByBean": "Etter bønne",
   "beanJourneyTitle": "Bønnereise",
   "beanJourneyLastBrewed": "Sist brygget {date}",
   "beanJourneyNoBrews": "Fant ingen brygg knyttet til disse bønnene.",
-      "diaryGroupDialedIn": "Innstilt",
+  "diaryGroupDialedIn": "Innstilt",
   "diaryGroupDialingIn": "Under innstilling",
   "diaryGroupBrewCount": "{count, plural, =1{1 brygg} other{{count} brygg}}",
   "diaryMonthBrews": "{count, plural, =1{1 brygg} other{{count} brygg}}",
@@ -1672,13 +1695,19 @@
   "brewAgain": "Brygg igjen",
   "diaryBrewNotFound": "Denne bryggingen ble ikke funnet.",
   "diaryFiltersClearedForDay": "Filtrene ble fjernet for å vise denne dagen.",
-  "journeyHeld": "{field} uendret", "journeyCompare": "Sammenlign", "journeyCompareTitle": "Sammenlign forsøk", "journeySelectTwo": "Velg to forsøk", "journeyBestCup": "Beste kopp", "journeyRatioDelta": "Endring i forhold {delta}",
+  "journeyHeld": "{field} uendret",
+  "journeyCompare": "Sammenlign",
+  "journeyCompareTitle": "Sammenlign forsøk",
+  "journeySelectTwo": "Velg to forsøk",
+  "journeyBestCup": "Beste kopp",
+  "journeyRatioDelta": "Endring i forhold {delta}",
   "journeyProgress": "Fremgang",
   "journeyEvaluatedCount": "{evaluated} av {total} vurdert",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Ikke vurdert} =1{1 vurdert} other{{count} vurdert}}",
   "journeyEvaluateLatest": "Vurder nyeste brygg",
   "journeyEditLatestRating": "Rediger nyeste vurdering",
-  "journeyChanged": "{field} endret", "journeyBetterTaste": "Bedre smaksresultat",
+  "journeyChanged": "{field} endret",
+  "journeyBetterTaste": "Bedre smaksresultat",
   "journeyMethodSelectorLabel": "Vis fremgang for",
   "journeyProgressChartLabel": "Fremgang for {method}: {evaluated} av {total} forsøk vurdert",
   "brewDiaryEditAmounts": "Rediger dose og vann",
@@ -1840,10 +1869,13 @@
   "stockFlavorTeaLike": "Teaktig",
   "stockFlavorWiney": "Vinaktig",
   "stockFlavorEarthy": "Jordaktig",
+  "stockBrewStyleFilter": "Filter",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Din smaksprofil",
   "tasteProfileEntrySubtitle": "Hva vi tror du liker, og hvordan du kan styre bønneforslagene dine",
   "tasteProfileIntro": "Beregnes ut fra bønnene du legger til og brygger. Det former bønneforslagene dine.",
-  "tasteNotEnoughHistory": "Legg til minst 3 bønner og logg 5 brygg, så finner vi ut hva du liker. Du kan allerede si det til oss nedenfor.",
+  "tasteNotEnoughHistory": "Legg til minst 2 bønner og logg 3 brygg, så finner vi ut hva du liker. Du kan allerede si det til oss nedenfor.",
   "tasteSummaryOrigins": "{shape, select, single{Opprinnelse du drikker oftest: {items}} other{Opprinnelser du drikker oftest: {items}}}",
   "tasteSummaryProcess": "Vanligste prosess: {process}",
   "tasteSummaryRoast": "Vanligste brenning: {roast}",
@@ -1878,6 +1910,11 @@
   "tasteRoastMediumDark": "Middels mørk",
   "tasteRoastDark": "Mørk",
   "tasteProcessOther": "Annen prosess",
+  "tasteSectionBrewStyle": "Bryggestil",
+  "tasteBrewStyleAuto": "Automatisk",
+  "tasteBrewStyleAutoSubtitle": "Utledes fra bryggene dine",
+  "tasteBrewStyleBoth": "Begge",
+  "tasteBrewStyleInferred": "Basert på bryggene dine: {style}",
   "libraryContinueHere": "Fortsett med denne kontoen",
   "libraryChooseAccount": "Velg kontoen du vil bruke på denne enheten.",
   "librarySignInAgain": "Logg inn igjen for å synkronisere",

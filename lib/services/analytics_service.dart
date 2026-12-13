@@ -129,6 +129,7 @@ class AnalyticsService extends ChangeNotifier {
     'for_you_unavailable': 'beans',
     'for_you_setting_toggled': 'beans',
     'for_you_expanded': 'beans',
+    'for_you_sheet_opened': 'beans',
     // Taste profile screen (plan 086 D3) — never the taste values
     'taste_profile_viewed': 'beans',
     'taste_preference_changed': 'beans',

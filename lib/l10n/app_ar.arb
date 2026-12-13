@@ -12,7 +12,6 @@
   "scanUseAsCover": "استخدام كصورة غلاف",
   "scanAddDate": "إضافة تاريخ",
   "scanNotNow": "ليس الآن",
-
   "@@locale": "ar",
   "reviewRequiresOwnedBeans": "أضف كيسًا من هذا المحمّص لكتابة مراجعة.",
   "@reviewRequiresOwnedBeans": {
@@ -191,12 +190,20 @@
   "roastDate": "تاريخ التحميص",
   "roastDateConfirmPrompt": "الملصق يوضح «{rawText}» — يرجى التأكيد",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "لم يتم العثور على تاريخ التحميص على الملصق. هل تريد إضافته؟",
   "roastDateFromLabel": "من الملصق: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "تأكيد",
   "roastLevel": "درجة التحميص",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "إنهاء",
   "done": "تم",
   "saving": "جارٍ الحفظ…",
-
   "notifBrewReminderTitle": "هل تفتقد طقس قهوتك؟",
   "notifBrewReminderBody": "مرّت بضعة أيام. هل أنت مستعد لتحضير فنجان آخر؟",
   "notifBrewReminderTitle2": "حان وقت القهوة؟",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "لا داعي للعجلة. كل شيء جاهز متى شئت.",
   "notifBrewEscalationTitle3": "حان وقت القهوة من جديد؟",
   "notifBrewEscalationBody3": "يمكن تحضير فنجان رائع خلال بضع دقائق فقط.",
-
   "notifDiscoverBeansTitle": "تابع حبوبك",
   "notifDiscoverBeansBody": "سجّل حبوبك وتذكّر الأنواع التي أحببتها.",
   "notifDiscoverPulseTitle": "شاهد ما الذي يحضّره الآخرون",
   "notifDiscoverPulseBody": "افتح نبض لرؤية التحضيرات المباشرة من أنحاء العالم.",
-
   "notifBrewMilestoneTitle": "لقد وصلت إلى إنجاز جديد",
   "notifBrewMilestoneBody": "حضّرت القهوة {count} مرة. اضغط لرؤية تقدّمك.",
-
   "notifExploreRecipesTitle": "جرّب وصفة جديدة لـ {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{حتى الآن جرّبت وصفة واحدة. إليك وصفة أخرى لتجربها.} =2{حتى الآن جرّبت وصفتين. إليك وصفة أخرى لتجربها.} few{حتى الآن جرّبت {count} وصفات. إليك وصفة أخرى لتجربها.} many{حتى الآن جرّبت {count} وصفة. إليك وصفة أخرى لتجربها.} other{حتى الآن جرّبت {count} وصفة. إليك وصفة أخرى لتجربها.}}",
-
   "notifMorningTitle": "صباح الخير. هل حان وقت القهوة؟",
   "notifMorningBody": "ابدأ يومك بفنجان جيد.",
   "notifMorningTitle2": "استيقظ وابدأ التحضير",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "اختر وصفة وابدأ التحضير.",
   "notifWeeklyTitle": "{count, plural, =0{لا توجد تحضيرات هذا الأسبوع} =1{تحضير واحد هذا الأسبوع} =2{تحضيران هذا الأسبوع} few{{count} تحضيرات هذا الأسبوع} many{{count} تحضيرًا هذا الأسبوع} other{{count} تحضير هذا الأسبوع}}",
   "notifWeeklyBody": "{recipes, plural, =0{أسبوع هادئ — اضغط لتخطيط تحضيرك القادم.} =1{اضغط لرؤية إحصاءاتك الأسبوعية.} other{عبر {recipes} وصفات. اضغط لرؤية التفاصيل.}}",
-
   "notifBeanFreshnessTitle": "حان وقت التحضير",
   "notifBeanFreshnessRestBody": "{beanName} تصل إلى ذروتها — لا تنسَ تحضيرها",
   "notifBeanFreshnessIdleBody": "لا تنسَ تحضير {beanName} قبل أن تفقد ذروتها",
-
   "notifBeanReviewNudgeTitle": "كيف كانت {beanName} من {roaster}؟",
   "notifBeanReviewNudgeTitleNoRoaster": "كيف كانت {beanName}؟",
   "notifBeanReviewDepletionTitle": "أنهيت {beanName} من {roaster} — كيف كانت؟",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "التحليلات مفعّلة جزئيًا",
   "settingsAnalyticsSummaryOff": "التحليلات موقوفة",
   "daysAgo": "{count, plural, zero{منذ {count} يوم} one{منذ يوم} two{منذ يومين} few{منذ {count} أيام} many{منذ {count} يوم} other{منذ {count} يوم}}",
-
   "aiScanLabel": "مسح بالذكاء الاصطناعي",
   "reviewModerationFailedBody": "تعذر نشر مراجعتك بسبب: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "ملف المحمصة",
   "roasterRecipes": "الوصفات",
   "roasterReviews": "مراجعات حبوب القهوة",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "عرض قواعد المحتوى",
   "moderationDisplayNameFailedTitle": "لم يتم حفظ اسم العرض",
   "moderationDisplayNameFailedBody": "تعذر حفظ اسم العرض الخاص بك بسبب: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "تتم مراجعة المحتوى الذي تشاركه على Timer.Coffee تلقائيًا. قد يتم رفض المشاركات إذا كانت تحتوي على:\n\n- **روابط أو تفاصيل اتصال**: عناوين URL أو أرقام هواتف أو عناوين بريد إلكتروني أو أي نسخ مخفية منها\n- **محتوى يحض على الكراهية أو مسيء**: خطاب كراهية أو مضايقة أو تمييز من أي نوع\n- **محتوى صريح**: مواد ذات طابع جنسي صريح أو أوصاف رسومية للعنف\n- **محتوى خطير**: الترويج لإيذاء النفس أو أنشطة خطيرة أخرى\n\nتنطبق هذه القواعد عند نشر وصفة (لا تتم مراجعة الوصفات الخاصة)، وعلى نص مراجعات الحبوب، واسم العرض الخاص بك، وصور الملف الشخصي. لا تتأثر التقييمات والحقول غير النصية الأخرى.\n\nإذا تم رفض مشاركتك، فسترى السبب ويمكنك تعديلها وإعادة إرسالها. لا توجد عملية استئناف يدوية. إذا كنت تعتقد أن الرفض كان خطأ، فجرّب إعادة صياغة المحتوى.",
   "originalRecipeByPrefix": "الوصفة الأصلية من ",
   "recipeByPrefix": "وصفة من ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, zero{0 محامص} one{محمصة واحدة} two{محمصتان} few{{count} محامص} many{{count} محمصة} other{{count} محمصة}}",
   "roastersCatalogEmpty": "لم يتم العثور على محامص",
   "roastersCatalogEmptySearch": "لا توجد محامص تطابق \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "محمصة موثّقة",
   "retry": "إعادة المحاولة",
   "mts_anniversaryTitle": "عام من التحضيرات الرائعة ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "وضح ما إذا كانت هذه الكمية تخص القهوة أم الماء.",
   "recipeCreationFormatIssueUnknown": "تحتاج هذه الخطوة إلى تصحيح التنسيق.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "تعذر تحديد ما إذا كانت \"{amount}\" تخص القهوة أم الماء.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "يمكنك أيضًا الحفظ كما هي — ستظل الكميات غير المحسومة ثابتة ولن تتغير نسبتها عند تغيير عدد الحصص.",
   "recipeCreationFormatIssuesSaveAsIs": "الحفظ كما هي",
   "recipeCreationFormatIssuesEditSteps": "تعديل الخطوات",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "لا توجد عمليات تحضير تطابق هذه الفلاتر.",
   "diaryLoadError": "تعذّر تحميل سجل التحضير.",
   "diaryAxisTimeline": "المخطط الزمني",
-    "diaryGroupByBean": "حسب حبوب القهوة",
+  "diaryGroupByBean": "حسب حبوب القهوة",
   "beanJourneyTitle": "رحلة حبوب القهوة",
   "beanJourneyLastBrewed": "آخر تحضير: {date}",
   "beanJourneyNoBrews": "لا توجد تحضيرات مرتبطة بحبوب القهوة هذه.",
-      "diaryGroupDialedIn": "مضبوط",
+  "diaryGroupDialedIn": "مضبوط",
   "diaryGroupDialingIn": "قيد الضبط",
   "diaryGroupBrewCount": "{count, plural, zero{لا توجد تحضيرات} one{تحضير واحد} two{تحضيران} few{{count} تحضيرات} many{{count} تحضيرًا} other{{count} تحضير}}",
   "diaryMonthBrews": "{count, plural, zero{لا تحضيرات} one{تحضير واحد} two{تحضيران} few{{count} تحضيرات} many{{count} تحضيرًا} other{{count} تحضير}}",
@@ -1442,13 +1465,19 @@
   "brewAgain": "حضّر مجددًا",
   "diaryBrewNotFound": "تعذّر العثور على هذا التحضير.",
   "diaryFiltersClearedForDay": "تم مسح عوامل التصفية لعرض هذا اليوم.",
-  "journeyHeld": "تم تثبيت {field}", "journeyCompare": "مقارنة", "journeyCompareTitle": "مقارنة التحضيرات", "journeySelectTwo": "اختر تحضيرين", "journeyBestCup": "أفضل كوب", "journeyRatioDelta": "تغيّر النسبة {delta}",
+  "journeyHeld": "تم تثبيت {field}",
+  "journeyCompare": "مقارنة",
+  "journeyCompareTitle": "مقارنة التحضيرات",
+  "journeySelectTwo": "اختر تحضيرين",
+  "journeyBestCup": "أفضل كوب",
+  "journeyRatioDelta": "تغيّر النسبة {delta}",
   "journeyProgress": "التقدّم",
   "journeyEvaluatedCount": "تم تقييم {evaluated} من أصل {total}",
   "journeyEvaluatedBrewCount": "{count, plural, zero{غير مقيّم} one{تحضير واحد مقيّم} two{تحضيران مقيّمان} few{{count} تحضيرات مقيّمة} many{{count} تحضيرًا مقيّمًا} other{{count} تحضير مقيّم}}",
   "journeyEvaluateLatest": "قيّم أحدث تحضير",
   "journeyEditLatestRating": "عدّل تقييم أحدث تحضير",
-  "journeyChanged": "تغيّر {field}", "journeyBetterTaste": "نتيجة مذاق أفضل",
+  "journeyChanged": "تغيّر {field}",
+  "journeyBetterTaste": "نتيجة مذاق أفضل",
   "journeyMethodSelectorLabel": "عرض التقدّم لـ",
   "journeyProgressChartLabel": "تقدّم {method}: تم تقييم {evaluated} من أصل {total} محاولة",
   "brewDiaryEditAmounts": "تعديل الجرعة والماء",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "شبيهة بالشاي",
   "stockFlavorWiney": "نبيذية",
   "stockFlavorEarthy": "ترابية",
+  "stockBrewStyleFilter": "فلتر",
+  "stockBrewStyleEspresso": "إسبريسو",
+  "stockBrewStyleOmni": "أومني",
   "tasteProfileTitle": "ملف تذوقك",
   "tasteProfileEntrySubtitle": "ما نعتقد أنك تحبه، وكيف توجّه اقتراحات الحبوب الخاصة بك",
   "tasteProfileIntro": "يُستنتج من الحبوب التي تضيفها وتحضّرها، ويشكّل اقتراحات الحبوب لك.",
-  "tasteNotEnoughHistory": "أضف 3 حبوب على الأقل وسجّل 5 تحضيرات، وسنستنتج ما تحب. ويمكنك إخبارنا من الأسفل بالفعل.",
+  "tasteNotEnoughHistory": "أضف حبتين على الأقل وسجّل 3 تحضيرات، وسنستنتج ما تحب. ويمكنك إخبارنا من الأسفل بالفعل.",
   "tasteSummaryOrigins": "{shape, select, single{المنشأ الذي تشربه أكثر من غيره: {items}} other{المناشئ التي تشربها أكثر من غيرها: {items}}}",
   "tasteSummaryProcess": "المعالجة الأكثر شيوعًا: {process}",
   "tasteSummaryRoast": "التحميص الأكثر شيوعًا: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "متوسط داكن",
   "tasteRoastDark": "داكن",
   "tasteProcessOther": "معالجة أخرى",
+  "tasteSectionBrewStyle": "أسلوب التحضير",
+  "tasteBrewStyleAuto": "تلقائي",
+  "tasteBrewStyleAutoSubtitle": "نستنتجه من تحضيراتك",
+  "tasteBrewStyleBoth": "كلاهما",
+  "tasteBrewStyleInferred": "بناءً على تحضيراتك: {style}",
   "libraryContinueHere": "متابعة استخدام هذا الحساب",
   "libraryChooseAccount": "اختر الحساب الذي تريد استخدامه على هذا الجهاز.",
   "librarySignInAgain": "سجّل الدخول مجددًا للمزامنة",

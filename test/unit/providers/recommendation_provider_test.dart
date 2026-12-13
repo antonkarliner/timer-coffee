@@ -886,6 +886,73 @@ void main() {
         expect(sharedClient.generateCount, 2);
         expect(second.unavailableStatus, 'insufficient_history');
       });
+
+      test('thrown generate error does not lock out for 6h and retries after backoff',
+          () async {
+        final first = make();
+        final sharedClient = client;
+        sharedClient.fetchResult = result(hasRecommendations: false);
+        sharedClient.generateError = StateError('offline');
+
+        await first.ensureLoaded('en');
+        expect(sharedClient.generateCount, 1);
+        expect(first.lastGenerateFailed, isTrue);
+        expect(
+          prefs.getInt('bean_recs_last_generate_user-1'),
+          isNull,
+          reason: 'failure must not stamp the 6-hour throttle',
+        );
+
+        // Within the 15-minute failure backoff, reopen does not hammer.
+        now = now.add(const Duration(minutes: 10));
+        final duringBackoff = makeWith(existingClient: sharedClient);
+        await duringBackoff.ensureLoaded('en');
+        expect(sharedClient.generateCount, 1);
+
+        // Past the 15-minute backoff (far inside 6 hours), it retries.
+        now = now.add(const Duration(minutes: 6));
+        sharedClient
+          ..generateError = null
+          ..generateStatus = BeanRecommendationStatus.ok
+          ..fetchImpl = (_) async => sharedClient.fetchCount == 3
+              ? result(hasRecommendations: false)
+              : result(items: [item('recovered')]);
+        final afterBackoff = makeWith(existingClient: sharedClient);
+        await afterBackoff.ensureLoaded('en');
+
+        expect(sharedClient.generateCount, 2);
+        expect(afterBackoff.state, RecommendationState.ready);
+        expect(afterBackoff.items.single.stockId, 'recovered');
+      });
+
+      test('unknown status (e.g. 429) does not lock out for 6h and retries after backoff',
+          () async {
+        final first = make();
+        final sharedClient = client;
+        sharedClient.fetchResult = result(hasRecommendations: false);
+        sharedClient.generateStatus = BeanRecommendationStatus.unknown;
+
+        await first.ensureLoaded('en');
+        expect(sharedClient.generateCount, 1);
+        expect(prefs.getInt('bean_recs_last_generate_user-1'), isNull);
+
+        now = now.add(const Duration(minutes: 10));
+        final duringBackoff = makeWith(existingClient: sharedClient);
+        await duringBackoff.ensureLoaded('en');
+        expect(sharedClient.generateCount, 1);
+
+        now = now.add(const Duration(minutes: 6));
+        sharedClient
+          ..generateStatus = BeanRecommendationStatus.ok
+          ..fetchImpl = (_) async => sharedClient.fetchCount == 3
+              ? result(hasRecommendations: false)
+              : result(items: [item('retried')]);
+        final afterBackoff = makeWith(existingClient: sharedClient);
+        await afterBackoff.ensureLoaded('en');
+
+        expect(sharedClient.generateCount, 2);
+        expect(afterBackoff.items.single.stockId, 'retried');
+      });
     });
 
     group('dismiss', () {
@@ -911,6 +978,117 @@ void main() {
         expect(p.items, isEmpty);
         expect(p.state, RecommendationState.hidden);
         expect(p.unavailableStatus, isNull);
+      });
+
+      test('dismissing last item invalidates _decided so next open checks stale and refreshes',
+          () async {
+        final p = make();
+        client.fetchResult = result(items: [item('a')]);
+        await p.ensureLoaded('en');
+        expect(client.fetchCount, 1);
+
+        await p.dismiss('a');
+        expect(p.state, RecommendationState.hidden);
+
+        // Next open: server marks stale and returns fresh picks.
+        final generateGate = Completer<BeanRecommendationStatus>();
+        client.fetchImpl = (_) async => client.fetchCount == 2
+            ? result(hasRecommendations: true, stale: true, items: const [])
+            : result(items: [item('replacement')]);
+        client.generateImpl = (_, _) => generateGate.future;
+
+        await p.ensureLoaded('en');
+        expect(client.fetchCount, 2);
+        generateGate.complete(BeanRecommendationStatus.ok);
+        await settle();
+
+        expect(p.state, RecommendationState.ready);
+        expect(p.items.single.stockId, 'replacement');
+      });
+
+      test('dismissing last item inside 1h floor (cached stale picks) does not loop or resurrect',
+          () async {
+        final p = make();
+        client.fetchResult = result(items: [item('a')]);
+        await p.ensureLoaded('en');
+        await p.dismiss('a');
+
+        // Server is inside 1h floor: returns stale cached items including 'a'.
+        client.fetchImpl = (_) async => result(
+          hasRecommendations: true,
+          stale: true,
+          items: [item('a')],
+        );
+        client.generateStatus = BeanRecommendationStatus.ok;
+
+        await p.ensureLoaded('en');
+        await settle();
+        expect(p.state, RecommendationState.hidden);
+        expect(p.items, isEmpty);
+        expect(client.generateCount, 1);
+
+        // Subsequent opens in the same session and fresh providers within 1h
+        // must not re-invoke generate.
+        await p.ensureLoaded('en');
+        await settle();
+        expect(client.generateCount, 1);
+
+        now = now.add(const Duration(minutes: 30));
+        // Across a restart within 1h, persisted dismissal yields empty items +
+        // stale: true, and the 1h floor cooldown prevents re-generating.
+        client.fetchImpl = (_) async => result(
+          hasRecommendations: true,
+          stale: true,
+          items: const [],
+        );
+        final sameHour = makeWith(existingClient: client);
+        await sameHour.ensureLoaded('en');
+        await settle();
+        expect(sameHour.state, RecommendationState.hidden);
+        expect(client.generateCount, 1);
+
+        // Past the 1h floor, the next open can regenerate.
+        now = now.add(const Duration(minutes: 35));
+        client.fetchImpl = (_) async => client.fetchCount <= 5
+            ? result(hasRecommendations: true, stale: true, items: const [])
+            : result(items: [item('fresh-after-floor')]);
+        final pastFloor = makeWith(existingClient: client);
+        await pastFloor.ensureLoaded('en');
+        await settle();
+        expect(client.generateCount, 2);
+        expect(pastFloor.state, RecommendationState.ready);
+        expect(pastFloor.items.single.stockId, 'fresh-after-floor');
+      });
+
+      test('dismissing last item when generate returns no_supply stays hidden without looping',
+          () async {
+        final p = make();
+        client.fetchResult = result(items: [item('a')]);
+        await p.ensureLoaded('en');
+        await p.dismiss('a');
+
+        client.fetchImpl = (_) async => result(
+          hasRecommendations: true,
+          stale: true,
+          items: const [],
+        );
+        client.generateStatus = BeanRecommendationStatus.noSupply;
+
+        await p.ensureLoaded('en');
+        await settle();
+        expect(p.state, RecommendationState.hidden);
+        expect(client.generateCount, 1);
+
+        // Neither same-session reload nor a fresh provider within 6h retries.
+        await p.ensureLoaded('en');
+        await settle();
+        expect(client.generateCount, 1);
+
+        now = now.add(const Duration(hours: 2));
+        final nextOpen = makeWith(existingClient: client);
+        await nextOpen.ensureLoaded('en');
+        await settle();
+        expect(client.generateCount, 1);
       });
 
       test('network failure is tolerated, item stays removed', () async {

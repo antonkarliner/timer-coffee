@@ -12,7 +12,6 @@
   "scanUseAsCover": "استفاده به‌عنوان تصویر جلد",
   "scanAddDate": "افزودن تاریخ",
   "scanNotNow": "الان نه",
-
   "@@locale": "fa",
   "reviewRequiresOwnedBeans": "برای نوشتن نظر، یک بسته از این رستری اضافه کنید.",
   "@reviewRequiresOwnedBeans": {
@@ -220,12 +219,20 @@
   "roastDate": "تاریخ رُست",
   "roastDateConfirmPrompt": "روی برچسب نوشته شده «{rawText}» — لطفاً تأیید کنید",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "تاریخ رُست روی برچسب پیدا نشد. می‌خواهید آن را اضافه کنید؟",
   "roastDateFromLabel": "طبق برچسب: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "تأیید",
   "roastLevel": "درجه رُست",
@@ -1165,7 +1172,6 @@
   "brewingSkipStepLabel": "پایان",
   "done": "تمام",
   "saving": "در حال ذخیره…",
-
   "notifBrewReminderTitle": "دلت برای قهوه‌ات تنگ شده؟",
   "notifBrewReminderBody": "چند روزی گذشته. آماده‌ای یک فنجان دیگر دم کنی؟",
   "notifBrewReminderTitle2": "وقت قهوه است؟",
@@ -1178,15 +1184,12 @@
   "notifBrewEscalationBody2": "عجله‌ای نیست. ابزارت هر وقت آماده باشی، آماده است.",
   "notifBrewEscalationTitle3": "دوباره وقت قهوه است؟",
   "notifBrewEscalationBody3": "یک فنجان واقعاً خوب می‌تواند فقط در چند دقیقه آماده شود.",
-
   "notifDiscoverBeansTitle": "حواست به دانه‌هایت باشد",
   "notifDiscoverBeansBody": "دانه‌هایت را ثبت کن و آن‌هایی را که دوست داشتی به خاطر بسپار.",
   "notifDiscoverPulseTitle": "ببین دیگران چه چیزی دم می‌کنند",
   "notifDiscoverPulseBody": "نبض را باز کن تا دم‌آوری‌های زنده از سراسر جهان را ببینی.",
-
   "notifBrewMilestoneTitle": "به یک رکورد جدید رسیدی",
   "notifBrewMilestoneBody": "تا حالا {count} بار دم‌آوری کرده‌ای. برای دیدن پیشرفتت ضربه بزن.",
-
   "notifExploreRecipesTitle": "یک دستور {methodName} جدید امتحان کن",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1196,7 +1199,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{تا الان {count} دستور را امتحان کرده‌ای. این یکی را هم امتحان کن.} other{تا الان {count} دستور را امتحان کرده‌ای. این یکی را هم امتحان کن.}}",
-
   "notifMorningTitle": "صبح بخیر. آماده‌ای قهوه دم کنی؟",
   "notifMorningBody": "روزت را با یک فنجان خوب شروع کن.",
   "notifMorningTitle2": "بیدار شو و دم کن",
@@ -1205,11 +1207,9 @@
   "notifMorningBody3": "یک دستور انتخاب کن و شروع به دم‌آوری کن.",
   "notifWeeklyTitle": "{count, plural, =0{این هفته دم‌آوری نداشتی} =1{۱ دم‌آوری این هفته} other{{count} دم‌آوری این هفته}}",
   "notifWeeklyBody": "{recipes, plural, =0{هفته‌ای آرام — برای برنامه‌ریزی دم‌آوری بعدی ضربه بزن.} =1{برای دیدن آمار هفتگی‌ات ضربه بزن.} other{نتیجه‌ی {recipes} دستور است. برای دیدن جزئیات ضربه بزن.}}",
-
   "notifBeanFreshnessTitle": "وقت دم کردن است",
   "notifBeanFreshnessRestBody": "{beanName} دارد به بهترین حالتش می‌رسد — یادت نرود دمش کنی",
   "notifBeanFreshnessIdleBody": "یادت نرود {beanName} را قبل از تمام‌شدن بهترین زمانش دم کنی",
-
   "notifBeanReviewNudgeTitle": "{beanName} از {roaster} چطور بود؟",
   "notifBeanReviewNudgeTitleNoRoaster": "{beanName} چطور بود؟",
   "notifBeanReviewDepletionTitle": "{beanName} از {roaster} را تمام کردید — چطور بود؟",
@@ -1251,10 +1251,15 @@
   "settingsAnalyticsSummaryPartial": "تحلیل‌ها تا حدی فعال",
   "settingsAnalyticsSummaryOff": "تحلیل‌ها غیرفعال",
   "daysAgo": "{count, plural, other{{count} روز پیش}}",
-
   "aiScanLabel": "اسکن با هوش مصنوعی",
   "reviewModerationFailedBody": "نظر شما به دلیل «{reason}» منتشر نشد.",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "پروفایل رُستری",
   "roasterRecipes": "دستورها",
   "roasterReviews": "نظرهای دانه قهوه",
@@ -1351,7 +1356,13 @@
   "moderationRulesLearnMore": "مشاهده قوانین محتوا",
   "moderationDisplayNameFailedTitle": "نام نمایشی ذخیره نشد",
   "moderationDisplayNameFailedBody": "نام نمایشی شما به دلیل «{reason}» ذخیره نشد.",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "محتوایی که در Timer.Coffee به اشتراک می‌گذارید به‌صورت خودکار بررسی می‌شود. ارسال‌ها ممکن است رد شوند اگر شامل موارد زیر باشند:\n\n- **پیوندها یا اطلاعات تماس**: URL، شماره تلفن، نشانی ایمیل یا نسخه‌های پنهان‌شده آن‌ها\n- **محتوای نفرت‌پراکن یا توهین‌آمیز**: نفرت‌پراکنی، آزار یا تبعیض از هر نوع\n- **محتوای صریح**: محتوای صریح جنسی یا توصیف‌های گرافیکی خشونت\n- **محتوای خطرناک**: ترویج خودآزاری یا فعالیت‌های خطرناک دیگر\n\nاین قوانین هنگام انتشار دستور قهوه اعمال می‌شوند (دستورهای خصوصی بررسی نمی‌شوند)، همچنین برای متن نظر درباره دانه‌ها، نام نمایشی و عکس‌های پروفایل. امتیازها و دیگر فیلدهای غیرمتنی تحت تأثیر قرار نمی‌گیرند.\n\nاگر ارسال شما رد شود، دلیل آن را می‌بینید و می‌توانید محتوا را ویرایش کرده و دوباره ارسال کنید. فرایند اعتراض دستی وجود ندارد. اگر فکر می‌کنید رد شدن اشتباه بوده، متن را بازنویسی کنید.",
   "originalRecipeByPrefix": "دستور اصلی از ",
   "recipeByPrefix": "دستور از ",
@@ -1365,7 +1376,13 @@
   "roasterCountryCount": "{count, plural, other{{count} رُستری}}",
   "roastersCatalogEmpty": "رُستری‌ای پیدا نشد",
   "roastersCatalogEmptySearch": "هیچ رُستری‌ای با «{query}» مطابقت ندارد",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "رُستری تأییدشده",
   "retry": "تلاش دوباره",
   "mts_anniversaryTitle": "یک سال دم‌آوری‌های عالی ☕️",
@@ -1397,7 +1414,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "روشن کنید این مقدار مربوط به قهوه است یا آب.",
   "recipeCreationFormatIssueUnknown": "این مرحله به اصلاح قالب نیاز دارد.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "مشخص نشد که \"{amount}\" مربوط به قهوه است یا آب.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "همچنین می‌توانید همان‌طور که هست ذخیره کنید — مقدارهای حل‌نشده ثابت می‌مانند و با تغییر تعداد وعده‌ها مقیاس‌بندی نمی‌شوند.",
   "recipeCreationFormatIssuesSaveAsIs": "ذخیره همان‌طور که هست",
   "recipeCreationFormatIssuesEditSteps": "ویرایش مرحله‌ها",
@@ -1540,11 +1563,11 @@
   "diaryNoMatches": "هیچ دم‌آوری‌ای با این فیلترها مطابقت ندارد.",
   "diaryLoadError": "دفترچه دم‌آوری بارگیری نشد.",
   "diaryAxisTimeline": "خط زمانی",
-    "diaryGroupByBean": "بر اساس دانه",
+  "diaryGroupByBean": "بر اساس دانه",
   "beanJourneyTitle": "روند دانه قهوه",
   "beanJourneyLastBrewed": "آخرین دم‌آوری: {date}",
   "beanJourneyNoBrews": "هیچ دم‌آوری مرتبطی برای این دانه‌ها پیدا نشد.",
-      "diaryGroupDialedIn": "تنظیم‌شده",
+  "diaryGroupDialedIn": "تنظیم‌شده",
   "diaryGroupDialingIn": "در حال تنظیم",
   "diaryGroupBrewCount": "{count, plural, one{{count} دم‌آوری} other{{count} دم‌آوری}}",
   "diaryMonthBrews": "{count, plural, one{{count} دم‌آوری} other{{count} دم‌آوری}}",
@@ -1564,13 +1587,19 @@
   "brewAgain": "دم‌آوری دوباره",
   "diaryBrewNotFound": "این دم‌آوری پیدا نشد.",
   "diaryFiltersClearedForDay": "برای نمایش این روز، فیلترها پاک شدند.",
-  "journeyHeld": "{field} ثابت ماند", "journeyCompare": "مقایسه", "journeyCompareTitle": "مقایسه تلاش‌ها", "journeySelectTwo": "دو تلاش را انتخاب کنید", "journeyBestCup": "بهترین فنجان", "journeyRatioDelta": "تغییر نسبت {delta}",
+  "journeyHeld": "{field} ثابت ماند",
+  "journeyCompare": "مقایسه",
+  "journeyCompareTitle": "مقایسه تلاش‌ها",
+  "journeySelectTwo": "دو تلاش را انتخاب کنید",
+  "journeyBestCup": "بهترین فنجان",
+  "journeyRatioDelta": "تغییر نسبت {delta}",
   "journeyProgress": "پیشرفت",
   "journeyEvaluatedCount": "به {evaluated} مورد از {total} امتیاز داده شده",
   "journeyEvaluatedBrewCount": "{count, plural, =0{بدون امتیاز} =1{۱ مورد دارای امتیاز} other{{count} مورد دارای امتیاز}}",
   "journeyEvaluateLatest": "امتیازدهی به آخرین دم‌آوری",
   "journeyEditLatestRating": "ویرایش امتیاز آخرین دم‌آوری",
-  "journeyChanged": "{field} تغییر کرد", "journeyBetterTaste": "نتیجه طعمی بهتر",
+  "journeyChanged": "{field} تغییر کرد",
+  "journeyBetterTaste": "نتیجه طعمی بهتر",
   "journeyMethodSelectorLabel": "نمایش پیشرفت برای",
   "journeyProgressChartLabel": "پیشرفت {method}: به {evaluated} تلاش از {total} امتیاز داده شده",
   "brewDiaryEditAmounts": "ویرایش مقدار قهوه و آب",
@@ -1732,10 +1761,13 @@
   "stockFlavorTeaLike": "چای‌مانند",
   "stockFlavorWiney": "شراب‌مانند",
   "stockFlavorEarthy": "خاکی",
+  "stockBrewStyleFilter": "فیلتر",
+  "stockBrewStyleEspresso": "اسپرسو",
+  "stockBrewStyleOmni": "اُمنی",
   "tasteProfileTitle": "پروفایل سلیقه شما",
   "tasteProfileEntrySubtitle": "آنچه فکر می‌کنیم دوست دارید و نحوه هدایت پیشنهاد دانه‌های شما",
   "tasteProfileIntro": "از دانه‌هایی که اضافه می‌کنید و دم می‌کنید محاسبه می‌شود و بر پیشنهاد دانه‌های شما اثر می‌گذارد.",
-  "tasteNotEnoughHistory": "حداقل ۳ دانه اضافه کنید و ۵ دم‌آوری ثبت کنید تا بفهمیم چه چیزی را دوست دارید. همین حالا هم می‌توانید در پایین به ما بگویید.",
+  "tasteNotEnoughHistory": "حداقل ۲ دانه اضافه کنید و ۳ دم‌آوری ثبت کنید تا بفهمیم چه چیزی را دوست دارید. همین حالا هم می‌توانید در پایین به ما بگویید.",
   "tasteSummaryOrigins": "{shape, select, single{خاستگاهی که بیشتر می‌نوشید: {items}} other{خاستگاه‌هایی که بیشتر می‌نوشید: {items}}}",
   "tasteSummaryProcess": "پرکاربردترین فرآوری: {process}",
   "tasteSummaryRoast": "پرکاربردترین رُست: {roast}",
@@ -1770,6 +1802,11 @@
   "tasteRoastMediumDark": "متوسط تیره",
   "tasteRoastDark": "تیره",
   "tasteProcessOther": "فرآوری دیگر",
+  "tasteSectionBrewStyle": "سبک دم‌آوری",
+  "tasteBrewStyleAuto": "خودکار",
+  "tasteBrewStyleAutoSubtitle": "از روی دم‌آوری‌های شما تشخیص داده شود",
+  "tasteBrewStyleBoth": "هر دو",
+  "tasteBrewStyleInferred": "بر اساس دم‌آوری‌های شما: {style}",
   "libraryContinueHere": "ادامه با همین حساب",
   "libraryChooseAccount": "حسابی را که می‌خواهید روی این دستگاه استفاده کنید انتخاب کنید.",
   "librarySignInAgain": "برای همگام‌سازی دوباره وارد شوید",

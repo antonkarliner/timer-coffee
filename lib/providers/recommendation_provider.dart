@@ -71,11 +71,20 @@ class RecommendationProvider extends ChangeNotifier {
       '$pendingDeleteKey.$userId';
 
   static const _lastGenerateKeyPrefix = 'bean_recs_last_generate_';
+  static const _cooldownUntilKeyPrefix = 'bean_recs_cooldown_until_';
 
   /// At most one `generate` edge-function invocation per user per 6 hours.
   /// The server stores nothing for `insufficient_history`, so without this
   /// every hub open would re-invoke the function for those users.
   static const generateThrottle = Duration(hours: 6);
+
+  /// Cooldown when `generate` returned `ok` while the server's stored picks
+  /// stayed `stale` (within the server's 1-hour floor).
+  static const staleFloorThrottle = Duration(hours: 1);
+
+  /// Short backoff after a transient `generate` error or `unknown` status
+  /// (e.g. HTTP 429) so reopenings do not hammer without a 6-hour lockout.
+  static const failureBackoff = Duration(minutes: 15);
 
   final BeanRecommendationClient _client;
   final TasteProfileClient? _tasteClient;
@@ -123,6 +132,7 @@ class RecommendationProvider extends ChangeNotifier {
     _lastGenerateStatus = null;
     _lastGenerateFailed = false;
     _decided = false;
+    _staleRetryAt = null;
     _loadedUserId = null;
     _loadedLocale = null;
     _inFlight = null;
@@ -193,6 +203,7 @@ class RecommendationProvider extends ChangeNotifier {
   /// opted out) is NOT a decision, so the next [ensureLoaded] after e.g.
   /// the flag flips on loads for real.
   bool _decided = false;
+  DateTime? _staleRetryAt;
   String? _loadedUserId;
   String? _loadedLocale;
 
@@ -214,6 +225,11 @@ class RecommendationProvider extends ChangeNotifier {
   /// a write in flight, so its display is not settled yet.
   final Map<String, int> _tasteWriteTokens = {};
   int _nextTasteWriteToken = 0;
+
+  /// Monotonic counter bumped on every confirmed taste/brew-style edit so an
+  /// older in-flight load cannot re-stamp `_decided` or re-apply a throttle
+  /// over a newer edit.
+  int _tasteInvalidationVersion = 0;
 
   RecommendationState get state =>
       _isActive ? _state : RecommendationState.hidden;
@@ -359,6 +375,10 @@ class RecommendationProvider extends ChangeNotifier {
     if (result == TastePreferenceWriteResult.ok && confirmed != null) {
       _tasteConfirmed = confirmed.withPreference(dimension, key, preference);
     }
+    if (result == TastePreferenceWriteResult.ok) {
+      await _invalidateRecommendationsAfterTasteEdit(userId);
+      if (_disposed || _currentUserId() != userId) return result;
+    }
     // Once no newer write to this value is pending, show what the server
     // holds: a failure rolls back to the last confirmed value, never to an
     // earlier optimistic one.
@@ -377,37 +397,117 @@ class RecommendationProvider extends ChangeNotifier {
     return result;
   }
 
-  /// Removes picks the current Never adjustments exclude. Mirrors
+  /// Sets (or clears to Auto, with null) the user's brew-style preference.
+  /// Shows immediately, rolls back to the last server-confirmed value on
+  /// failure, and invalidates cached recommendations on success. Never throws.
+  Future<TastePreferenceWriteResult> setBrewStylePreference(
+    BrewStylePreference? preference,
+  ) async {
+    final tasteClient = _tasteClient;
+    final userId = _currentUserId();
+    final profile = tasteProfile;
+    if (tasteClient == null || userId == null || profile == null) {
+      return TastePreferenceWriteResult.failed;
+    }
+    if (profile.brewStylePreference == preference) {
+      return TastePreferenceWriteResult.ok;
+    }
+
+    const tokenKey = 'brew_style';
+    final token = ++_nextTasteWriteToken;
+    _tasteWriteTokens[tokenKey] = token;
+    _tasteProfile = profile.withBrewStylePreference(preference);
+    _notify();
+
+    TastePreferenceWriteResult result;
+    try {
+      await tasteClient.setBrewStylePreference(preference);
+      result = TastePreferenceWriteResult.ok;
+    } on TastePreferenceLimitException {
+      result = TastePreferenceWriteResult.limitReached;
+    } catch (e, st) {
+      AppLogger.warning(
+        'Failed to save brew style preference',
+        errorObject: e,
+        stackTrace: st,
+      );
+      result = TastePreferenceWriteResult.failed;
+    }
+    if (_disposed || _currentUserId() != userId) return result;
+
+    if (_tasteWriteTokens[tokenKey] == token) {
+      _tasteWriteTokens.remove(tokenKey);
+    }
+    final confirmed = _tasteConfirmed;
+    if (result == TastePreferenceWriteResult.ok && confirmed != null) {
+      _tasteConfirmed = confirmed.withBrewStylePreference(preference);
+    }
+    if (result == TastePreferenceWriteResult.ok) {
+      await _invalidateRecommendationsAfterTasteEdit(userId);
+      if (_disposed || _currentUserId() != userId) return result;
+    }
+    if (!_tasteWriteTokens.containsKey(tokenKey)) {
+      final current = _tasteProfile;
+      final settled = _tasteConfirmed?.brewStylePreference;
+      if (current != null && current.brewStylePreference != settled) {
+        _tasteProfile = current.withBrewStylePreference(settled);
+        _notify();
+      }
+    }
+    return result;
+  }
+
+  Future<void> _invalidateRecommendationsAfterTasteEdit(String userId) async {
+    // Invalidate the cached decision, any prior unavailable status (such as
+    // `insufficient_history`), and the 6h generate throttle so the next
+    // ensureLoaded re-checks get_my_recommendations and can regenerate once
+    // eligible (or past the server's 1-hour floor).
+    _tasteInvalidationVersion++;
+    _decided = false;
+    _staleRetryAt = null;
+    _unavailableStatus = null;
+    await _clearThrottle(userId);
+  }
+
+  /// Whether [item] is excluded by [profile]'s `Never` adjustments. Mirrors
   /// `score_stock_for_user` / `get_my_recommendations`: an origin excludes a
   /// bean only when every one of its origins is Never; process and roast by
   /// exact match; flavour on any overlap.
-  void _dropNeverMatches() {
-    final profile = _tasteProfile;
-    if (profile == null || _items.isEmpty) return;
+  bool _isExcludedByTasteProfile(
+    BeanRecommendation item,
+    TasteProfile profile,
+  ) {
     final origins = profile.neverValues(TasteDimension.origin);
     final processes = profile.neverValues(TasteDimension.process);
     final roasts = profile.neverValues(TasteDimension.roast);
     final flavors = profile.neverValues(TasteDimension.flavor);
-    bool excluded(BeanRecommendation item) {
-      final itemOrigins = item.originCountryCodes
-          .map((c) => c.toUpperCase())
-          .toList();
-      if (itemOrigins.isNotEmpty && itemOrigins.every(origins.contains)) {
-        return true;
-      }
-      final process = item.processFamily?.toLowerCase();
-      if (process != null && processes.contains(process)) return true;
-      final roast = item.roastLevel?.toLowerCase();
-      if (roast != null && roasts.contains(roast)) return true;
-      return item.flavorFamilies.any((f) => flavors.contains(f.toLowerCase()));
+    final itemOrigins = item.originCountryCodes
+        .map((c) => c.toUpperCase())
+        .toList();
+    if (itemOrigins.isNotEmpty && itemOrigins.every(origins.contains)) {
+      return true;
     }
+    final process = item.processFamily?.toLowerCase();
+    if (process != null && processes.contains(process)) return true;
+    final roast = item.roastLevel?.toLowerCase();
+    if (roast != null && roasts.contains(roast)) return true;
+    return item.flavorFamilies.any((f) => flavors.contains(f.toLowerCase()));
+  }
 
-    final remaining = _items.where((i) => !excluded(i)).toList(growable: false);
+  /// Removes picks the current Never adjustments exclude.
+  void _dropNeverMatches() {
+    final profile = _tasteProfile;
+    if (profile == null || _items.isEmpty) return;
+    final remaining = _items
+        .where((i) => !_isExcludedByTasteProfile(i, profile))
+        .toList(growable: false);
     if (remaining.length == _items.length) return;
     _items = remaining;
     if (_items.isEmpty) {
       _state = RecommendationState.hidden;
       _unavailableStatus = null;
+      _decided = false;
+      _staleRetryAt = null;
     }
     _notify();
   }
@@ -449,12 +549,21 @@ class RecommendationProvider extends ChangeNotifier {
       final inFlight = _inFlight ?? _backgroundInFlight;
       if (inFlight != null) {
         await inFlight;
-        return;
+        if (_disposed ||
+            !_isOwner(userId) ||
+            _optedOut ||
+            !_featureFlagEnabled()) {
+          return;
+        }
+        // Only continue if a mutation (e.g. taste edit or dismissing the last
+        // pick) invalidated _decided while the previous flight was running.
+        if (_decided || forceRefresh) return;
       }
       if (!forceRefresh &&
           _decided &&
           _loadedUserId == userId &&
           _loadedLocale == localeCode &&
+          (_staleRetryAt == null || _clock().isBefore(_staleRetryAt!)) &&
           (_state == RecommendationState.ready ||
               _state == RecommendationState.hidden)) {
         // Already loaded (or definitively hidden by a server answer) for
@@ -476,6 +585,7 @@ class RecommendationProvider extends ChangeNotifier {
   /// session. When the last item goes, the state becomes [hidden].
   Future<void> dismiss(String stockId) async {
     if (!_isActive || _optedOut || _disposed) return;
+    final owner = _ownerId;
     final remaining = _items
         .where((item) => item.stockId != stockId)
         .toList(growable: false);
@@ -486,11 +596,17 @@ class RecommendationProvider extends ChangeNotifier {
     }
     _items = remaining;
     _sessionDismissals.add(stockId);
-    if (_items.isEmpty) {
+    final emptied = _items.isEmpty;
+    if (emptied) {
       _state = RecommendationState.hidden;
       _unavailableStatus = null;
+      _decided = false;
+      _staleRetryAt = null;
     }
     _notify();
+    if (emptied && owner != null) {
+      await _clearThrottle(owner);
+    }
     await _dismissOnServer(stockId);
   }
 
@@ -551,7 +667,7 @@ class RecommendationProvider extends ChangeNotifier {
         await _prefs.setBool(pendingDeleteKeyFor(owner), true);
       } else {
         await _prefs.remove(pendingDeleteKeyFor(owner));
-        if (!_debugMode) await _prefs.remove(_throttleKey(owner));
+        await _clearThrottle(owner);
       }
       if (!_isOwner(owner)) return;
 
@@ -561,6 +677,7 @@ class RecommendationProvider extends ChangeNotifier {
       _isFirstLoad = false;
       _unavailableStatus = null;
       _decided = false;
+      _staleRetryAt = null;
       _loadedUserId = null;
       _loadedLocale = null;
       if (value) {
@@ -631,20 +748,33 @@ class RecommendationProvider extends ChangeNotifier {
     String userId, {
     bool forceRefresh = false,
   }) async {
+    final startInvalidationVersion = _tasteInvalidationVersion;
     try {
-      _state = RecommendationState.loading;
-      _isFirstLoad = false;
-      _unavailableStatus = null;
-      _notify();
+      _staleRetryAt = null;
+      final keepReady =
+          !forceRefresh &&
+          _state == RecommendationState.ready &&
+          _items.isNotEmpty &&
+          _loadedUserId == userId &&
+          _loadedLocale == localeCode;
+      if (!keepReady) {
+        _state = RecommendationState.loading;
+        _isFirstLoad = false;
+        _unavailableStatus = null;
+        _notify();
+      }
 
       if (forceRefresh) {
         final (status, fresh) = await _generateAndRefetch(
           localeCode,
           userId,
           forceRefresh: true,
+          startInvalidationVersion: startInvalidationVersion,
         );
         if (_abortedFor(userId)) return;
-        _decide(userId, localeCode);
+        if (_tasteInvalidationVersion == startInvalidationVersion) {
+          _decide(userId, localeCode);
+        }
         _applyGenerated(status, fresh);
         return;
       }
@@ -653,14 +783,19 @@ class RecommendationProvider extends ChangeNotifier {
       if (_abortedFor(userId)) return;
 
       if (result == null) {
-        _decide(userId, localeCode);
+        if (_tasteInvalidationVersion == startInvalidationVersion) {
+          _decide(userId, localeCode);
+        }
         _applyHidden(unavailableStatus: 'error');
         return;
       }
 
-      if (result.items.isNotEmpty) {
-        _decide(userId, localeCode);
-        _applyReady(_filterDismissed(result.items));
+      final visible = _filterVisibleItems(result.items);
+      if (visible.isNotEmpty) {
+        if (_tasteInvalidationVersion == startInvalidationVersion) {
+          _decide(userId, localeCode);
+        }
+        _applyReady(visible);
         if (result.stale) {
           // Stale-while-revalidate: keep showing the old list and refresh
           // in the background. Failure changes nothing.
@@ -669,18 +804,22 @@ class RecommendationProvider extends ChangeNotifier {
         return;
       }
 
-      if (result.hasRecommendations && !result.stale) {
-        // The server already said "nothing to show right now" — do not
-        // regenerate.
-        _decide(userId, localeCode);
-        _applyHidden();
-        return;
-      }
-
-      if (result.hasRecommendations && result.stale) {
-        // Nothing to show and stale: regenerate in the background, staying
-        // hidden unless items come back.
-        _decide(userId, localeCode);
+      if (result.hasRecommendations || result.items.isNotEmpty) {
+        if (!result.stale) {
+          // The server already said "nothing to show right now" (or every
+          // returned item was already dismissed/excluded locally) — do not
+          // regenerate.
+          if (_tasteInvalidationVersion == startInvalidationVersion) {
+            _decide(userId, localeCode);
+          }
+          _applyHidden();
+          return;
+        }
+        // Nothing visible to show and stale: regenerate in the background,
+        // staying hidden unless items come back.
+        if (_tasteInvalidationVersion == startInvalidationVersion) {
+          _decide(userId, localeCode);
+        }
         _applyHidden();
         _startBackgroundRefresh(localeCode, userId);
         return;
@@ -691,9 +830,15 @@ class RecommendationProvider extends ChangeNotifier {
       _isFirstLoad = true;
       _notify();
 
-      final (status, fresh) = await _generateAndRefetch(localeCode, userId);
+      final (status, fresh) = await _generateAndRefetch(
+        localeCode,
+        userId,
+        startInvalidationVersion: startInvalidationVersion,
+      );
       if (_abortedFor(userId)) return;
-      _decide(userId, localeCode);
+      if (_tasteInvalidationVersion == startInvalidationVersion) {
+        _decide(userId, localeCode);
+      }
       _applyGenerated(status, fresh);
     } catch (e, st) {
       AppLogger.error(
@@ -701,7 +846,9 @@ class RecommendationProvider extends ChangeNotifier {
         errorObject: e,
         stackTrace: st,
       );
-      _decide(userId, localeCode);
+      if (_tasteInvalidationVersion == startInvalidationVersion) {
+        _decide(userId, localeCode);
+      }
       _applyHidden(unavailableStatus: 'error');
     }
   }
@@ -711,7 +858,7 @@ class RecommendationProvider extends ChangeNotifier {
     BeanRecommendationStatus status,
     RecommendationResult? fresh,
   ) {
-    final items = _filterDismissed(fresh?.items ?? const []);
+    final items = _filterVisibleItems(fresh?.items ?? const []);
     if (items.isNotEmpty) {
       _applyReady(items);
     } else {
@@ -743,34 +890,42 @@ class RecommendationProvider extends ChangeNotifier {
   /// fetch again, replacing the items only when fresh ones exist. Never
   /// surfaces errors — on any failure the current state stands.
   Future<void> _backgroundRefresh(String localeCode, String userId) async {
-    final (_, fresh) = await _generateAndRefetch(localeCode, userId);
+    final startInvalidationVersion = _tasteInvalidationVersion;
+    final (_, fresh) = await _generateAndRefetch(
+      localeCode,
+      userId,
+      fromStaleRefresh: true,
+      startInvalidationVersion: startInvalidationVersion,
+    );
     if (_abortedFor(userId)) return;
-    if (fresh != null && fresh.items.isNotEmpty) {
-      _items = _filterDismissed(fresh.items);
-      _state = RecommendationState.ready;
-      _isFirstLoad = false;
-      _unavailableStatus = null;
-      _notify();
+    if (fresh != null) {
+      final visible = _filterVisibleItems(fresh.items);
+      if (visible.isNotEmpty) {
+        _applyReady(visible);
+      } else if (_items.isEmpty && _state != RecommendationState.hidden) {
+        _applyHidden();
+      }
     }
   }
 
   /// Runs one throttled `generate` + refetch. Returns the terminal generate
   /// status and the fresh result (null unless generate returned ok and the
-  /// refetch succeeded). The throttle timestamp is recorded *before* the
-  /// call so a slow in-flight generate also blocks re-entry.
+  /// refetch succeeded). Concurrency is guarded by `_inFlight` /
+  /// `_backgroundInFlight`; the 6-hour throttle is recorded only after a
+  /// non-stale / terminal server answer so transient failures do not lock out
+  /// the user for 6 hours.
   Future<(BeanRecommendationStatus, RecommendationResult?)> _generateAndRefetch(
     String localeCode,
     String userId, {
     bool forceRefresh = false,
+    bool fromStaleRefresh = false,
+    required int startInvalidationVersion,
   }) async {
     if (!_debugMode && !forceRefresh && _isThrottled(userId)) {
+      if (fromStaleRefresh) {
+        _staleRetryAt = _activeThrottleDeadline(userId);
+      }
       return (BeanRecommendationStatus.unknown, null);
-    }
-    if (!_debugMode) {
-      await _prefs.setInt(
-        _throttleKey(userId),
-        _clock().millisecondsSinceEpoch,
-      );
     }
     String? countryCode;
     try {
@@ -805,6 +960,9 @@ class RecommendationProvider extends ChangeNotifier {
     } catch (e, st) {
       if (_abortedFor(userId)) return (BeanRecommendationStatus.unknown, null);
       _lastGenerateFailed = true;
+      if (_tasteInvalidationVersion == startInvalidationVersion) {
+        await _recordFailureBackoff(userId);
+      }
       if (!_abortedFor(userId)) _notify();
       AppLogger.warning(
         'recommend-beans invocation failed',
@@ -813,12 +971,34 @@ class RecommendationProvider extends ChangeNotifier {
       );
       return (BeanRecommendationStatus.unknown, null);
     }
-    if (_abortedFor(userId) || status != BeanRecommendationStatus.ok) {
+    if (_abortedFor(userId)) return (status, null);
+    if (status == BeanRecommendationStatus.unknown) {
+      if (_tasteInvalidationVersion == startInvalidationVersion) {
+        await _recordFailureBackoff(userId);
+      }
+      return (status, null);
+    }
+    if (status != BeanRecommendationStatus.ok) {
+      if (_tasteInvalidationVersion == startInvalidationVersion) {
+        await _recordFullThrottle(userId);
+      }
       return (status, null);
     }
     try {
-      return (status, await _client.fetch(locale: localeCode));
+      final fresh = await _client.fetch(locale: localeCode);
+      if (_abortedFor(userId)) return (status, null);
+      if (_tasteInvalidationVersion == startInvalidationVersion) {
+        if (fresh != null && fresh.stale) {
+          await _recordStaleFloorBackoff(userId);
+        } else {
+          await _recordFullThrottle(userId);
+        }
+      }
+      return (status, fresh);
     } catch (e, st) {
+      if (_tasteInvalidationVersion == startInvalidationVersion) {
+        await _recordFullThrottle(userId);
+      }
       AppLogger.warning(
         'Refetch after generate failed',
         errorObject: e,
@@ -841,22 +1021,71 @@ class RecommendationProvider extends ChangeNotifier {
   }
 
   String _throttleKey(String userId) => '$_lastGenerateKeyPrefix$userId';
+  String _cooldownUntilKey(String userId) => '$_cooldownUntilKeyPrefix$userId';
 
-  bool _isThrottled(String userId) {
+  DateTime? _activeThrottleDeadline(String userId) {
+    final now = _clock();
+    DateTime? deadline;
     final last = _prefs.getInt(_throttleKey(userId));
-    if (last == null) return false;
-    final elapsed = _clock().difference(
-      DateTime.fromMillisecondsSinceEpoch(last),
-    );
-    return elapsed < generateThrottle;
+    if (last != null) {
+      final candidate = DateTime.fromMillisecondsSinceEpoch(last).add(
+        generateThrottle,
+      );
+      if (now.isBefore(candidate)) deadline = candidate;
+    }
+    final cooldownUntil = _prefs.getInt(_cooldownUntilKey(userId));
+    if (cooldownUntil != null) {
+      final candidate = DateTime.fromMillisecondsSinceEpoch(cooldownUntil);
+      if (now.isBefore(candidate) &&
+          (deadline == null || candidate.isAfter(deadline))) {
+        deadline = candidate;
+      }
+    }
+    return deadline;
   }
 
-  List<BeanRecommendation> _filterDismissed(List<BeanRecommendation> items) =>
-      _sessionDismissals.isEmpty
-      ? items
-      : items
-            .where((item) => !_sessionDismissals.contains(item.stockId))
-            .toList();
+  bool _isThrottled(String userId) => _activeThrottleDeadline(userId) != null;
+
+  Future<void> _clearThrottle(String userId) async {
+    if (_debugMode) return;
+    await _prefs.remove(_throttleKey(userId));
+    await _prefs.remove(_cooldownUntilKey(userId));
+  }
+
+  Future<void> _recordFullThrottle(String userId) async {
+    _staleRetryAt = null;
+    if (_debugMode) return;
+    await _prefs.setInt(_throttleKey(userId), _clock().millisecondsSinceEpoch);
+    await _prefs.remove(_cooldownUntilKey(userId));
+  }
+
+  Future<void> _recordStaleFloorBackoff(String userId) async {
+    if (_debugMode) return;
+    final until = _clock().add(staleFloorThrottle);
+    _staleRetryAt = until;
+    await _prefs.remove(_throttleKey(userId));
+    await _prefs.setInt(_cooldownUntilKey(userId), until.millisecondsSinceEpoch);
+  }
+
+  Future<void> _recordFailureBackoff(String userId) async {
+    if (_debugMode) return;
+    final until = _clock().add(failureBackoff);
+    await _prefs.setInt(_cooldownUntilKey(userId), until.millisecondsSinceEpoch);
+  }
+
+  List<BeanRecommendation> _filterVisibleItems(
+    List<BeanRecommendation> items,
+  ) {
+    final profile = tasteProfile;
+    if (_sessionDismissals.isEmpty && profile == null) return items;
+    return items
+        .where(
+          (item) =>
+              !_sessionDismissals.contains(item.stockId) &&
+              (profile == null || !_isExcludedByTasteProfile(item, profile)),
+        )
+        .toList(growable: false);
+  }
 
   /// Whether the provider should stop applying results (disposed, or the
   /// user opted out mid-flight — in which case setOptedOut already put the

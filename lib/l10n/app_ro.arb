@@ -12,7 +12,6 @@
   "scanUseAsCover": "Folosește drept copertă",
   "scanAddDate": "Adaugă data",
   "scanNotNow": "Nu acum",
-
   "@@locale": "ro",
   "reviewRequiresOwnedBeans": "Adaugă un pachet de la acest prăjitor pentru a scrie o recenzie.",
   "@reviewRequiresOwnedBeans": {
@@ -196,12 +195,20 @@
   "roastDate": "Data prăjirii",
   "roastDateConfirmPrompt": "Eticheta arată „{rawText}” — te rugăm să confirmi",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Nu am găsit data prăjirii pe etichetă. Vrei să o adaugi?",
   "roastDateFromLabel": "Conform etichetei: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Confirmă",
   "roastLevel": "Nivel de prăjire",
@@ -1043,7 +1050,6 @@
   "brewingSkipStepLabel": "Termină",
   "done": "Gata",
   "saving": "Se salvează…",
-
   "notifBrewReminderTitle": "Îți lipsește ritualul cafelei?",
   "notifBrewReminderBody": "Au trecut câteva zile. Îți vine să mai prepari o cafea?",
   "notifBrewReminderTitle2": "E timpul pentru o cafea?",
@@ -1056,15 +1062,12 @@
   "notifBrewEscalationBody2": "Fără grabă. Echipamentul tău e pregătit când ești și tu.",
   "notifBrewEscalationTitle3": "E din nou timpul pentru cafea?",
   "notifBrewEscalationBody3": "O ceașcă foarte bună se poate prepara în doar câteva minute.",
-
   "notifDiscoverBeansTitle": "Ține evidența boabelor tale",
   "notifDiscoverBeansBody": "Notează-ți boabele și amintește-ți de cele care ți-au plăcut cel mai mult.",
   "notifDiscoverPulseTitle": "Vezi ce prepară alții",
   "notifDiscoverPulseBody": "Deschide Pulse ca să vezi preparări live din toată lumea.",
-
   "notifBrewMilestoneTitle": "Ai atins un prag important",
   "notifBrewMilestoneBody": "Ai preparat cafea de {count} ori. Atinge pentru a-ți vedea progresul.",
-
   "notifExploreRecipesTitle": "Încearcă o nouă rețetă de {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1074,7 +1077,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, =1{Până acum ai încercat o rețetă. Iată încă una de încercat.} few{Până acum ai încercat {count} rețete. Iată încă una de încercat.} other{Până acum ai încercat {count} de rețete. Iată încă una de încercat.}}",
-
   "notifMorningTitle": "Bună dimineața. Gata de preparat?",
   "notifMorningBody": "Începe ziua cu o ceașcă bună.",
   "notifMorningTitle2": "Trezirea și cafeaua",
@@ -1083,11 +1085,9 @@
   "notifMorningBody3": "Alege o rețetă și apucă-te de preparat.",
   "notifWeeklyTitle": "{count, plural, =0{Nicio preparare săptămâna aceasta} =1{1 preparare săptămâna aceasta} few{{count} preparări săptămâna aceasta} other{{count} de preparări săptămâna aceasta}}",
   "notifWeeklyBody": "{recipes, plural, =0{Săptămână liniștită — atinge pentru a planifica următoarea preparare.} =1{Atinge pentru a vedea statisticile săptămânii.} other{În {recipes} rețete. Atinge pentru a vedea detaliile.}}",
-
   "notifBeanFreshnessTitle": "E timpul să prepari o cafea",
   "notifBeanFreshnessRestBody": "{beanName} ajunge la apogeu — nu uita să prepari o cafea",
   "notifBeanFreshnessIdleBody": "Nu uita să prepari {beanName} înainte să treacă apogeul",
-
   "notifBeanReviewNudgeTitle": "Cum a fost {beanName} de la {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Cum a fost {beanName}?",
   "notifBeanReviewDepletionTitle": "Ai terminat {beanName} de la {roaster} — cum a fost?",
@@ -1129,10 +1129,15 @@
   "settingsAnalyticsSummaryPartial": "Statistici parțial activate",
   "settingsAnalyticsSummaryOff": "Statistici dezactivate",
   "daysAgo": "{count, plural, one{acum 1 zi} few{acum {count} zile} other{acum {count} de zile}}",
-
   "aiScanLabel": "Scanare AI",
   "reviewModerationFailedBody": "Recenzia ta nu a putut fi publicată deoarece: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Profilul prăjitoriei",
   "roasterRecipes": "Rețete",
   "roasterReviews": "Recenzii despre boabe",
@@ -1229,7 +1234,13 @@
   "moderationRulesLearnMore": "Vezi regulile pentru conținut",
   "moderationDisplayNameFailedTitle": "Numele afișat nu a fost salvat",
   "moderationDisplayNameFailedBody": "Numele tău afișat nu a putut fi salvat deoarece: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Conținutul pe care îl distribui pe Timer.Coffee este verificat automat. Trimiterile pot fi respinse dacă includ:\n\n- **Linkuri sau date de contact**: URL-uri, numere de telefon, adrese de e-mail sau variante ascunse ale acestora\n- **Conținut instigator la ură sau ofensator**: discurs instigator la ură, hărțuire sau discriminare de orice fel\n- **Conținut explicit**: material sexual explicit sau descrieri grafice ale violenței\n- **Conținut periculos**: promovarea autovătămării sau a altor activități periculoase\n\nAceste reguli se aplică la publicarea unei rețete (rețetele private nu sunt verificate), textului recenziilor despre boabe, numelui tău afișat și pozelor de profil. Evaluările și alte câmpuri care nu sunt text nu sunt afectate.\n\nDacă trimiterea ta este respinsă, vei vedea motivul și o vei putea edita și retrimite. Nu există un proces manual de apel. Dacă crezi că respingerea a fost o greșeală, încearcă să reformulezi conținutul.",
   "originalRecipeByPrefix": "Rețeta originală de ",
   "recipeByPrefix": "Rețetă de la ",
@@ -1243,7 +1254,13 @@
   "roasterCountryCount": "{count, plural, =1{1 prăjitorie} few{{count} prăjitorii} other{{count} de prăjitorii}}",
   "roastersCatalogEmpty": "Nu s-au găsit prăjitorii",
   "roastersCatalogEmptySearch": "Nicio prăjitorie nu se potrivește cu \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Prăjitorie verificată",
   "retry": "Încearcă din nou",
   "mts_anniversaryTitle": "Un an de preparări grozave ☕️",
@@ -1275,7 +1292,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Clarifică dacă această cantitate aparține cafelei sau apei.",
   "recipeCreationFormatIssueUnknown": "Acest pas are nevoie de o corectare a formatului.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Nu s-a putut stabili dacă \"{amount}\" se referă la cafea sau la apă.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Poți salva și așa cum este — cantitățile nerezolvate vor rămâne fixe și nu se vor scala când schimbi porțiile.",
   "recipeCreationFormatIssuesSaveAsIs": "Salvează așa cum este",
   "recipeCreationFormatIssuesEditSteps": "Editează pașii",
@@ -1418,11 +1441,11 @@
   "diaryNoMatches": "Nicio preparare nu corespunde acestor filtre.",
   "diaryLoadError": "Jurnalul de preparare nu a putut fi încărcat.",
   "diaryAxisTimeline": "Cronologie",
-    "diaryGroupByBean": "După cafea",
+  "diaryGroupByBean": "După cafea",
   "beanJourneyTitle": "Parcursul cafelei",
   "beanJourneyLastBrewed": "Ultima preparare: {date}",
   "beanJourneyNoBrews": "Nu există preparări asociate acestei cafele.",
-      "diaryGroupDialedIn": "Reglat",
+  "diaryGroupDialedIn": "Reglat",
   "diaryGroupDialingIn": "În curs de reglare",
   "diaryGroupBrewCount": "{count, plural, one{{count} preparare} few{{count} preparări} other{{count} de preparări}}",
   "diaryMonthBrews": "{count, plural, one{{count} preparare} few{{count} preparări} other{{count} de preparări}}",
@@ -1442,13 +1465,19 @@
   "brewAgain": "Prepară din nou",
   "diaryBrewNotFound": "Această preparare nu a fost găsită.",
   "diaryFiltersClearedForDay": "Filtrele au fost eliminate pentru a afișa această zi.",
-  "journeyHeld": "{field} neschimbat", "journeyCompare": "Compară", "journeyCompareTitle": "Compară încercările", "journeySelectTwo": "Selectează două încercări", "journeyBestCup": "Cea mai bună ceașcă", "journeyRatioDelta": "Modificarea raportului {delta}",
+  "journeyHeld": "{field} neschimbat",
+  "journeyCompare": "Compară",
+  "journeyCompareTitle": "Compară încercările",
+  "journeySelectTwo": "Selectează două încercări",
+  "journeyBestCup": "Cea mai bună ceașcă",
+  "journeyRatioDelta": "Modificarea raportului {delta}",
   "journeyProgress": "Progres",
   "journeyEvaluatedCount": "{evaluated} din {total} evaluate",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Neevaluată} one{{count} evaluată} few{{count} evaluate} other{{count} evaluate}}",
   "journeyEvaluateLatest": "Evaluează cea mai recentă preparare",
   "journeyEditLatestRating": "Editează cea mai recentă evaluare",
-  "journeyChanged": "{field} s-a schimbat", "journeyBetterTaste": "Rezultat gustativ mai bun",
+  "journeyChanged": "{field} s-a schimbat",
+  "journeyBetterTaste": "Rezultat gustativ mai bun",
   "journeyMethodSelectorLabel": "Afișează progresul pentru",
   "journeyProgressChartLabel": "Progres pentru {method}: {evaluated} din {total} încercări evaluate",
   "brewDiaryEditAmounts": "Editează doza și apa",
@@ -1610,10 +1639,13 @@
   "stockFlavorTeaLike": "Note de ceai",
   "stockFlavorWiney": "Note de vin",
   "stockFlavorEarthy": "Note de pământ",
+  "stockBrewStyleFilter": "Filtru",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Profilul tău de gusturi",
   "tasteProfileEntrySubtitle": "Ce credem că îți place și cum poți orienta sugestiile de boabe",
   "tasteProfileIntro": "Calculat pe baza boabelor pe care le adaugi și le prepari. Îți modelează sugestiile de boabe.",
-  "tasteNotEnoughHistory": "Adaugă cel puțin 3 cafele și înregistrează 5 preparări, și vom afla ce îți place. Ne poți spune deja mai jos.",
+  "tasteNotEnoughHistory": "Adaugă cel puțin 2 cafele și înregistrează 3 preparări, și vom afla ce îți place. Ne poți spune deja mai jos.",
   "tasteSummaryOrigins": "{shape, select, single{Originea pe care o bei cel mai des: {items}} other{Originile pe care le bei cel mai des: {items}}}",
   "tasteSummaryProcess": "Cea mai frecventă procesare: {process}",
   "tasteSummaryRoast": "Cea mai frecventă prăjire: {roast}",
@@ -1648,6 +1680,11 @@
   "tasteRoastMediumDark": "Mediu-închis",
   "tasteRoastDark": "Închis",
   "tasteProcessOther": "Altă procesare",
+  "tasteSectionBrewStyle": "Stil de preparare",
+  "tasteBrewStyleAuto": "Automat",
+  "tasteBrewStyleAutoSubtitle": "Deduce din preparările tale",
+  "tasteBrewStyleBoth": "Ambele",
+  "tasteBrewStyleInferred": "Pe baza preparărilor tale: {style}",
   "libraryContinueHere": "Continuă cu acest cont",
   "libraryChooseAccount": "Alege contul pe care vrei să îl folosești pe acest dispozitiv.",
   "librarySignInAgain": "Conectează-te din nou pentru sincronizare",

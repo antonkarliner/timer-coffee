@@ -11,6 +11,7 @@ import '../providers/recommendation_provider.dart';
 import '../services/analytics_service.dart';
 import '../theme/design_tokens.dart';
 import '../utils/country_names.dart';
+import '../utils/stock_attribute_labels.dart';
 import '../utils/stock_links.dart';
 import 'base_buttons.dart';
 import 'hub_list_tile.dart';
@@ -268,7 +269,7 @@ class _ForYouCardState extends State<ForYouCard> {
             icon: Icons.tune,
             title: l10n.tasteProfileTitle,
             subtitle: l10n.tasteProfileEntrySubtitle,
-            onTap: () => context.router.push(const TasteProfileRoute()),
+            onTap: () => unawaited(_openTasteProfile()),
           ),
         ],
       ),
@@ -292,6 +293,16 @@ class _ForYouCardState extends State<ForYouCard> {
       'for_you_expanded',
       properties: {'count': count},
     );
+  }
+
+  Future<void> _openTasteProfile() async {
+    final provider = context.read<RecommendationProvider>();
+    final localeTag = Localizations.localeOf(context).toLanguageTag();
+    await context.router.push(const TasteProfileRoute());
+    final tag = mounted
+        ? Localizations.localeOf(context).toLanguageTag()
+        : localeTag;
+    unawaited(provider.ensureLoaded(tag));
   }
 
   void _hideFromCard() {
@@ -355,10 +366,16 @@ void hideForYouRecommendations(
 /// One recommended bean, rendered as its own [StockBeanCard]. Stateless on
 /// purpose: the provider owns all state and notifies on every change.
 class ForYouPickRow extends StatelessWidget {
-  const ForYouPickRow({super.key, required this.item, required this.index});
+  const ForYouPickRow({
+    super.key,
+    required this.item,
+    required this.index,
+    this.surface = 'for_you_card',
+  });
 
   final BeanRecommendation item;
   final int index;
+  final String surface;
 
   @override
   Widget build(BuildContext context) {
@@ -370,10 +387,13 @@ class ForYouPickRow extends StatelessWidget {
       campaign: 'for_you',
     );
 
-    final roasterLine = item.mode == 'your_roaster'
-        ? '${item.roasterName}'
-              '${l10n.summarySeparator}${l10n.forYouYourRoaster}'
-        : item.roasterName;
+    final subtitleParts = <String>[
+      item.roasterName,
+      if (item.mode == 'your_roaster') l10n.forYouYourRoaster,
+      ?stockRoastLabel(l10n, item.roastLevel),
+      ?stockBrewStyleLabel(l10n, item.brewStyle),
+    ];
+    final roasterLine = subtitleParts.join(l10n.summarySeparator);
     final reasonLine = _reasonOrOriginLine(l10n, Localizations.localeOf(context));
 
     return StockBeanCard(
@@ -449,7 +469,12 @@ class ForYouPickRow extends StatelessWidget {
     _track(context, 'for_you_link_opened');
     // Fire-and-forget attribution; it must never delay opening the page.
     if (AnalyticsService.maybeInstance?.canTrackBeans == true) {
-      unawaited(context.read<RecommendationProvider>().logLinkOpened(item.stockId));
+      unawaited(
+        context.read<RecommendationProvider>().logLinkOpened(
+          item.stockId,
+          surface: surface,
+        ),
+      );
     }
     unawaited(launchStockProductLink(uri));
   }
@@ -467,6 +492,7 @@ class ForYouPickRow extends StatelessWidget {
         'stock_id': item.stockId,
         'position': index,
         'mode': item.mode ?? 'unknown',
+        'surface': surface,
       },
     );
   }

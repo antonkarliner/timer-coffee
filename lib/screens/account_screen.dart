@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart'; // For localization
+import 'dart:async';
 import 'dart:convert'; // For base64 encoding
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -982,10 +983,19 @@ class _AccountScreenState extends State<AccountScreen> {
         onDeleteAccount: _showDeleteAccountConfirmation,
         onOpenTasteProfile:
             recommendations != null && !recommendations.optedOut
-            ? () => context.router.push(const TasteProfileRoute())
+            ? () => unawaited(_openTasteProfile(recommendations))
             : null,
       ),
     );
+  }
+
+  Future<void> _openTasteProfile(RecommendationProvider recommendations) async {
+    final localeTag = Localizations.localeOf(context).toLanguageTag();
+    await context.router.push(const TasteProfileRoute());
+    final tag = mounted
+        ? Localizations.localeOf(context).toLanguageTag()
+        : localeTag;
+    unawaited(recommendations.ensureLoaded(tag));
   }
 }
 

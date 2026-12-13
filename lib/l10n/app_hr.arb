@@ -12,7 +12,6 @@
   "scanUseAsCover": "Postavi kao naslovnu sliku",
   "scanAddDate": "Dodaj datum",
   "scanNotNow": "Ne sada",
-
   "@@locale": "hr",
   "reviewRequiresOwnedBeans": "Dodajte pakiranje ovog pržionika kako biste napisali recenziju.",
   "@reviewRequiresOwnedBeans": {
@@ -209,12 +208,20 @@
   "roastDate": "Datum prženja",
   "roastDateConfirmPrompt": "Naljepnica pokazuje „{rawText}” — potvrdite, molimo",
   "@roastDateConfirmPrompt": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Na naljepnici nije pronađen datum prženja. Želite li ga dodati?",
   "roastDateFromLabel": "Prema naljepnici: {rawText}",
   "@roastDateFromLabel": {
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Potvrdi",
   "roastLevel": "Stupanj prženja",
@@ -1163,7 +1170,6 @@
   "brewingSkipStepLabel": "Završi",
   "done": "Gotovo",
   "saving": "Spremanje…",
-
   "notifBrewReminderTitle": "Nedostaje li ti tvoj kavni ritual?",
   "notifBrewReminderBody": "Prošlo je nekoliko dana. Vrijeme za još jednu kavu?",
   "notifBrewReminderTitle2": "Vrijeme za pripremu kave?",
@@ -1176,15 +1182,12 @@
   "notifBrewEscalationBody2": "Bez žurbe. Tvoja oprema je spremna kad i ti.",
   "notifBrewEscalationTitle3": "Vrijeme za kavu opet?",
   "notifBrewEscalationBody3": "Stvarno dobra šalica može biti spremna za samo nekoliko minuta.",
-
   "notifDiscoverBeansTitle": "Prati svoja zrna",
   "notifDiscoverBeansBody": "Bilježi svoja zrna i zapamti ona koja su ti se najviše svidjela.",
   "notifDiscoverPulseTitle": "Pogledaj što drugi pripremaju",
   "notifDiscoverPulseBody": "Otvori Puls i pogledaj pripreme uživo iz cijelog svijeta.",
-
   "notifBrewMilestoneTitle": "Dosegnuli ste novu prekretnicu",
   "notifBrewMilestoneBody": "Skuhali ste kavu {count, plural, one{{count} put} few{{count} puta} other{{count} puta}}. Dodirnite za pregled napretka.",
-
   "notifExploreRecipesTitle": "Isprobaj novi recept za {methodName}",
   "@notifExploreRecipesTitle": {
     "placeholders": {
@@ -1194,7 +1197,6 @@
     }
   },
   "notifExploreRecipesBody": "{count, plural, one{Dosad ste isprobali {count} recept. Evo još jednog za probati.} few{Dosad ste isprobali {count} recepta. Evo još jednog za probati.} other{Dosad ste isprobali {count} recepata. Evo još jednog za probati.}}",
-
   "notifMorningTitle": "Dobro jutro. Spremni za kavu?",
   "notifMorningBody": "Započni dan dobrom šalicom.",
   "notifMorningTitle2": "Ustani i kuhaj",
@@ -1203,11 +1205,9 @@
   "notifMorningBody3": "Odaberi recept i kreni.",
   "notifWeeklyTitle": "{count, plural, =0{Bez priprema ovaj tjedan} one{{count} priprema ovaj tjedan} few{{count} pripreme ovaj tjedan} other{{count} priprema ovaj tjedan}}",
   "notifWeeklyBody": "{recipes, plural, =0{Miran tjedan — dodirnite za planiranje sljedeće pripreme.} =1{Ukupno {recipes} recept. Dodirnite za pregled tjedne statistike.} few{Ukupno {recipes} recepta. Dodirnite za pregled detalja.} other{Ukupno {recipes} recepata. Dodirnite za pregled detalja.}}",
-
   "notifBeanFreshnessTitle": "Vrijeme za kuhanje kave",
   "notifBeanFreshnessRestBody": "{beanName} dolazi na vrhunac — ne zaboravi ga skuhati",
   "notifBeanFreshnessIdleBody": "Ne zaboravi skuhati {beanName} prije nego što mu prođe vrhunac",
-
   "notifBeanReviewNudgeTitle": "Kako ti se svidio {beanName} iz pržionice {roaster}?",
   "notifBeanReviewNudgeTitleNoRoaster": "Kako ti se svidio {beanName}?",
   "notifBeanReviewDepletionTitle": "Kava {beanName} iz pržionice {roaster} je gotova — kako ti se svidjela?",
@@ -1249,10 +1249,15 @@
   "settingsAnalyticsSummaryPartial": "Analitika djelomično uključena",
   "settingsAnalyticsSummaryOff": "Analitika isključena",
   "daysAgo": "{count, plural, one{prije {count} dan} few{prije {count} dana} other{prije {count} dana}}",
-
   "aiScanLabel": "AI skeniranje",
   "reviewModerationFailedBody": "Tvoja recenzija nije mogla biti objavljena jer: {reason}",
-  "@reviewModerationFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@reviewModerationFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "roasterProfile": "Profil pržionice",
   "roasterRecipes": "Recepti",
   "roasterReviews": "Recenzije zrna",
@@ -1349,7 +1354,13 @@
   "moderationRulesLearnMore": "Prikaži pravila sadržaja",
   "moderationDisplayNameFailedTitle": "Ime za prikaz nije spremljeno",
   "moderationDisplayNameFailedBody": "Tvoje ime za prikaz nije moglo biti spremljeno jer: {reason}",
-  "@moderationDisplayNameFailedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@moderationDisplayNameFailedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "moderationRulesBody": "Sadržaj koji dijeliš na Timer.Coffee automatski se pregledava. Objave mogu biti odbijene ako sadrže:\n\n- **Poveznice ili kontakt podatke**: URL-ove, telefonske brojeve, adrese e-pošte ili njihove prikrivene verzije\n- **Mrzilački ili uvredljiv sadržaj**: govor mržnje, uznemiravanje ili diskriminaciju bilo koje vrste\n- **Eksplicitan sadržaj**: seksualno eksplicitan materijal ili grafičke opise nasilja\n- **Opasan sadržaj**: promicanje samoozljeđivanja ili drugih opasnih aktivnosti\n\nOva pravila vrijede pri objavi recepta (privatni recepti se ne pregledavaju), za tekst recenzija zrna, tvoje ime za prikaz i profilne fotografije. Ocjene i druga netekstualna polja nisu obuhvaćena.\n\nAko je tvoja objava odbijena, vidjet ćeš razlog i možeš je urediti te ponovno poslati. Ne postoji ručni postupak žalbe. Ako misliš da je odbijanje pogreška, pokušaj preformulirati sadržaj.",
   "originalRecipeByPrefix": "Izvorni recept: ",
   "recipeByPrefix": "Recept od ",
@@ -1363,7 +1374,13 @@
   "roasterCountryCount": "{count, plural, one{{count} pržionica} few{{count} pržionice} other{{count} pržionica}}",
   "roastersCatalogEmpty": "Nema pronađenih pržionica",
   "roastersCatalogEmptySearch": "Nijedna pržionica ne odgovara upitu \"{query}\"",
-  "@roastersCatalogEmptySearch": { "placeholders": { "query": { "type": "String" } } },
+  "@roastersCatalogEmptySearch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "roasterVerifiedTooltip": "Provjerena pržionica",
   "retry": "Pokušaj ponovno",
   "mts_anniversaryTitle": "Godina sjajnih priprema ☕️",
@@ -1395,7 +1412,13 @@
   "recipeCreationFormatIssueAmbiguousAmount": "Pojasnite odnosi li se ova količina na kavu ili vodu.",
   "recipeCreationFormatIssueUnknown": "Ovaj korak treba ispravak formata.",
   "recipeCreationFormatIssueAmbiguousAmountValue": "Nije bilo moguće utvrditi odnosi li se \"{amount}\" na kavu ili vodu.",
-  "@recipeCreationFormatIssueAmbiguousAmountValue": { "placeholders": { "amount": { "type": "String" } } },
+  "@recipeCreationFormatIssueAmbiguousAmountValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "recipeCreationFormatIssuesSaveAsIsHint": "Možete spremiti i takvo kakvo jest — nerazriješene količine ostat će fiksne i neće se skalirati kad promijenite broj porcija.",
   "recipeCreationFormatIssuesSaveAsIs": "Spremi takvo kakvo jest",
   "recipeCreationFormatIssuesEditSteps": "Uredi korake",
@@ -1538,11 +1561,11 @@
   "diaryNoMatches": "Nijedna priprema ne odgovara ovim filtrima.",
   "diaryLoadError": "Dnevnik pripreme nije moguće učitati.",
   "diaryAxisTimeline": "Vremenska crta",
-    "diaryGroupByBean": "Prema zrnu",
+  "diaryGroupByBean": "Prema zrnu",
   "beanJourneyTitle": "Putovanje zrna kave",
   "beanJourneyLastBrewed": "Zadnja priprema: {date}",
   "beanJourneyNoBrews": "Nema priprema povezanih s ovim zrnima.",
-      "diaryGroupDialedIn": "Podešeno",
+  "diaryGroupDialedIn": "Podešeno",
   "diaryGroupDialingIn": "U podešavanju",
   "diaryGroupBrewCount": "{count, plural, one{{count} priprema} few{{count} pripreme} other{{count} priprema}}",
   "diaryMonthBrews": "{count, plural, one{{count} priprema} few{{count} pripreme} other{{count} priprema}}",
@@ -1562,13 +1585,19 @@
   "brewAgain": "Pripremi ponovno",
   "diaryBrewNotFound": "Ova priprema nije pronađena.",
   "diaryFiltersClearedForDay": "Filtri su uklonjeni kako bi se prikazao ovaj dan.",
-  "journeyHeld": "{field} bez promjene", "journeyCompare": "Usporedi", "journeyCompareTitle": "Usporedi pokušaje", "journeySelectTwo": "Odaberi dva pokušaja", "journeyBestCup": "Najbolja šalica", "journeyRatioDelta": "Promjena omjera {delta}",
+  "journeyHeld": "{field} bez promjene",
+  "journeyCompare": "Usporedi",
+  "journeyCompareTitle": "Usporedi pokušaje",
+  "journeySelectTwo": "Odaberi dva pokušaja",
+  "journeyBestCup": "Najbolja šalica",
+  "journeyRatioDelta": "Promjena omjera {delta}",
   "journeyProgress": "Napredak",
   "journeyEvaluatedCount": "Ocijenjeno {evaluated} od {total}",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Nije ocijenjeno} one{{count} ocijenjena} few{{count} ocijenjene} other{{count} ocijenjenih}}",
   "journeyEvaluateLatest": "Ocijeni najnoviju pripremu",
   "journeyEditLatestRating": "Uredi najnoviju ocjenu",
-  "journeyChanged": "{field} promijenjeno", "journeyBetterTaste": "Bolji rezultat okusa",
+  "journeyChanged": "{field} promijenjeno",
+  "journeyBetterTaste": "Bolji rezultat okusa",
   "journeyMethodSelectorLabel": "Prikaži napredak za",
   "journeyProgressChartLabel": "Napredak za {method}: ocijenjeno {evaluated} od {total} pokušaja",
   "brewDiaryEditAmounts": "Uredi dozu i vodu",
@@ -1730,10 +1759,13 @@
   "stockFlavorTeaLike": "Čajne note",
   "stockFlavorWiney": "Vinske note",
   "stockFlavorEarthy": "Zemljane note",
+  "stockBrewStyleFilter": "Filter",
+  "stockBrewStyleEspresso": "Espresso",
+  "stockBrewStyleOmni": "Omni",
   "tasteProfileTitle": "Tvoj profil okusa",
   "tasteProfileEntrySubtitle": "Što mislimo da voliš i kako možeš usmjeriti prijedloge zrna",
   "tasteProfileIntro": "Izračunava se iz zrna koje dodaš i pripremiš. Oblikuje tvoje prijedloge zrna.",
-  "tasteNotEnoughHistory": "Dodaj barem 3 zrna i zabilježi 5 priprema, pa ćemo otkriti što voliš. Već sada nam to možeš reći ispod.",
+  "tasteNotEnoughHistory": "Dodaj barem 2 zrna i zabilježi 3 pripreme, pa ćemo otkriti što voliš. Već sada nam to možeš reći ispod.",
   "tasteSummaryOrigins": "{shape, select, single{Podrijetlo koje najčešće piješ: {items}} other{Podrijetla koja najčešće piješ: {items}}}",
   "tasteSummaryProcess": "Najčešća obrada: {process}",
   "tasteSummaryRoast": "Najčešće prženje: {roast}",
@@ -1768,6 +1800,11 @@
   "tasteRoastMediumDark": "Srednje tamno",
   "tasteRoastDark": "Tamno",
   "tasteProcessOther": "Druga obrada",
+  "tasteSectionBrewStyle": "Stil pripreme",
+  "tasteBrewStyleAuto": "Automatski",
+  "tasteBrewStyleAutoSubtitle": "Odredi na temelju tvojih priprema",
+  "tasteBrewStyleBoth": "Oboje",
+  "tasteBrewStyleInferred": "Na temelju tvojih priprema: {style}",
   "libraryContinueHere": "Nastavi s ovim računom",
   "libraryChooseAccount": "Odaberi račun koji želiš upotrebljavati na ovom uređaju.",
   "librarySignInAgain": "Ponovno se prijavi za sinkronizaciju",

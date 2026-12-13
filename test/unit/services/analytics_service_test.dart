@@ -590,6 +590,31 @@ void main() {
       expect(service.bufferLength, 5);
     });
 
+    test('registers for_you_sheet_opened under beans category', () async {
+      service.track(
+        'for_you_sheet_opened',
+        properties: {
+          'count': 2,
+          'modes': 'near_you,your_roaster',
+          'surface': 'my_beans',
+        },
+      );
+
+      final events = service.bufferedEventsForTesting;
+      expect(events, hasLength(1));
+      expect(events.single['event_name'], 'for_you_sheet_opened');
+      expect(events.single['category'], 'beans');
+      expect(events.single['properties'], {
+        'count': 2,
+        'modes': 'near_you,your_roaster',
+        'surface': 'my_beans',
+      });
+
+      await service.setBeansEnabled(false);
+      service.track('for_you_sheet_opened', properties: {'count': 1});
+      expect(service.bufferLength, 0);
+    });
+
     test('is no-op when category disabled (general)', () async {
       await service.setGeneralEnabled(false);
       service.track('app_opened');
