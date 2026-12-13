@@ -598,7 +598,29 @@ void main() {
     expect(visible(), RecipeDetailRoute.name);
   });
 
-  testWidgets('the shortcut paths are not Home tabs while onboarding is', (
+  testWidgets('a page still being built above Home ends the launch in a fallback', (
+    tester,
+  ) async {
+    await start(tester);
+    unawaited(router.pushPath('/recipes/v60/recipe-1'));
+    // The router learns of the push on a microtask, the Navigator on the
+    // next frame; the launch runs in between, with nothing built above Home.
+    await Future<void>.value();
+
+    final shown = await showHomeTabForShortcut(router, '/beans');
+    await tester.pumpAndSettle();
+
+    // Nothing refused, so this is not Back's end: the tab is not claimed as
+    // showing, and the caller opens a Home above.
+    expect(shown, isFalse);
+    expect(stack(), 'HomeRoute(tab 0) > RecipeDetailRoute');
+    expect(visible(), RecipeDetailRoute.name);
+  });
+
+  // Onboarding pushed over Home by `_handleShortcutLaunch` never reaches the
+  // function: the handler returns while onboarding is incomplete. What is
+  // pinned here is the stack a fresh install has.
+  testWidgets('while only onboarding is on the stack the Home tabs are not switched', (
     tester,
   ) async {
     await start(tester, onOnboarding: true);

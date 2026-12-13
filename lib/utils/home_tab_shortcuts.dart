@@ -34,23 +34,27 @@ void whenRouterHasNavigator(
   WidgetsBinding.instance.ensureVisualUpdate();
 }
 
-/// Reports whether the launch is handled. It is when the tab that
-/// [routePath] stands for is showing — navigating to the path would not do:
-/// the router matches `/beans` to Home with its Beans tab and pushes a
-/// second Home over the first, so the tab is switched to in place. It is
-/// also when a page refused to close: the tap ends the way Back ends on it,
-/// nothing more closed and nothing opened over it, whether or not the page
-/// raised its own dialog where it has one (the app's forms open one for
-/// unsaved changes). It is not when a pageless route is on top — a dialog,
-/// or a screen opened with `Navigator.push`, which the stack does not
-/// list: the preparation or brewing screen — whether it was on top to
-/// begin with or a pop uncovered it, as closing the recipe page that Pulse
-/// opened over itself uncovers Pulse. It is also not when the stack
-/// changed in any other way than one page closed — say, a navigation in
-/// flight put a page in the same turn, and the pop hit one this launch did
-/// not mean to close, a second Home for one. Those leave the caller to
-/// navigate to the path as to any other route, so a brew in progress is
-/// never dismissed.
+/// Reports whether the launch is handled, so that the caller must not
+/// navigate. It is when the tab that [routePath] stands for is showing.
+/// Navigating to the path would not do: the router matches `/beans` to Home
+/// with its Beans tab and pushes a second Home over the first, so the tab is
+/// switched in place.
+///
+/// It is also when the page on top closed nothing: the tap ends the way Back
+/// ends there, with nothing more closed and nothing opened over it. In the
+/// app that is a form refusing to leave unsaved changes behind, which opens
+/// its own dialog.
+///
+/// It is not when a pageless route is on top — a dialog, or a screen opened
+/// with `Navigator.push`, which the stack does not list: the preparation or
+/// brewing screen — whether it was on top to begin with or a pop uncovered
+/// it, as closing the recipe page that Pulse opened over itself uncovers
+/// Pulse. Nor is it when a pop changed the stack in any other way than by
+/// closing the page above the topmost Home: the Navigator can still be
+/// missing a page pushed in the same turn, and the pop can then hit one this
+/// launch did not mean to close. In both cases the caller navigates to the
+/// path as to any other route, which opens a second Home above what is
+/// there, so a brew in progress is never dismissed.
 ///
 /// The pages above the topmost Home (a recipe, Support, a form) are closed
 /// first, the way the Back button closes them: `Navigator.maybePop`, one at
@@ -77,6 +81,9 @@ Future<bool> showHomeTabForShortcut(
     // the brewing screen under a recipe, say — which must not be dismissed.
     if (router.hasPagelessTopRoute) return false;
     final lengthBefore = router.stackData.length;
+    // The Navigator has not built a page the router already lists, a push
+    // in the same turn: nothing above Home is there to close yet.
+    if (!navigator.canPop()) return false;
     await navigator.maybePop();
     // The loop counted the router's pages but popped the Navigator's actual
     // top route, and a page can have been pushed in the same turn, before
