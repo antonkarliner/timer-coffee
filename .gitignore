@@ -155,3 +155,6 @@ plans
 
 # Local icon evaluation scratch output
 ios/_iconeval/
+
+# Local UI prototypes
+/tool/prototypes/
