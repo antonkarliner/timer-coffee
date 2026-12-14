@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../utils/app_logger.dart';
 import 'notification_service.dart';
+import 'notification_settings_service.dart';
 
 enum OsPermissionStatus { notDetermined, granted, denied }
 
@@ -92,6 +93,7 @@ class NotificationAskService {
   static Future<void> _defaultEnableMaster() =>
       NotificationService.instance.updateMasterToggle(
         enabled: true,
+        permissionAlreadyGranted: true,
         userId: Supabase.instance.client.auth.currentUser?.id,
       );
 
@@ -134,6 +136,37 @@ class NotificationAskService {
     return const AskEligibility(allowed: true, reason: AskEligibilityReason.ok);
   }
 
+  // The user can visit Settings while the Finish screen stays mounted.
+  bool get hasNotificationChoice =>
+      _prefs.containsKey(KEY_MASTER_ENABLED) ||
+      _prefs.getBool(KEY_MORNING_REMINDER) == true ||
+      _prefs.containsKey(_terminalKey);
+
+  Future<bool> canOfferFirstBrewReminder({required int finishedBrewCount}) async {
+    if (_isWeb || finishedBrewCount != 1) return false;
+    if (_prefs.getBool(_legacyKey) == true) return false;
+    if (_prefs.getBool('firstfinishscreen') == false) {
+      // Preserve the migration for users of the pre-experiment dialog.
+      await markFirstBrewReminderShown();
+      return false;
+    }
+    if (hasNotificationChoice) return false;
+    return (await canAsk(
+      'finish_screen',
+      finishedBrewCount: finishedBrewCount,
+    )).allowed;
+  }
+
+  /// Keep the same once-only marker as the original finish screen. Write it
+  /// only when the inline control has actually rendered or during migration.
+  Future<void> markFirstBrewReminderShown() async {
+    try {
+      await _prefs.setBool(_legacyKey, true);
+    } catch (e) {
+      AppLogger.error('Could not save first brew reminder flag', errorObject: e);
+    }
+  }
+
   /// Called when a soft ask is actually shown, never for a direct user request.
   /// At the lifetime cap this leaves the original ledger unchanged.
   Future<int> recordAsk(
@@ -155,9 +188,13 @@ class NotificationAskService {
   }
 
   /// Also serves user-initiated requests, so this never records a soft ask.
-  Future<bool> requestSystemPermissionAndEnable() async {
+  Future<bool> requestSystemPermissionAndEnable({
+    void Function(bool granted)? onOsResult,
+  }) async {
     try {
       final granted = await _requestOsPermission();
+      // The OS decision and the outcome of enabling reminders can differ.
+      onOsResult?.call(granted);
       if (granted) {
         await _enableMaster();
         await recordOutcome(AskOutcome.granted);

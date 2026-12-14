@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:coffee_timer/services/notification_ask_service.dart';
+import 'package:coffee_timer/services/notification_settings_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,6 +79,102 @@ void main() {
     requestCalls = 0;
     enableCalls = 0;
     platformCalls = [];
+  });
+
+  group('first brew reminder', () {
+    test(
+      'a fresh install checks eligibility silently and marks on render',
+      () async {
+        final service = buildService();
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 0),
+          isFalse,
+        );
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 2),
+          isFalse,
+        );
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isTrue,
+        );
+        expect(platformCalls, ['master', 'os']);
+        expect(prefs.containsKey('notif_perm_ab_shown'), isFalse);
+        await service.markFirstBrewReminderShown();
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isFalse,
+        );
+        expect(await service.askCount(), 1);
+        expect([requestCalls, enableCalls], [0, 0]);
+      },
+    );
+
+    test(
+      'web, old dialogs, and explicit choices block before platform calls',
+      () async {
+        expect(
+          await buildService(
+            isWeb: true,
+          ).canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isFalse,
+        );
+        for (final (key, value) in [
+          ('notif_perm_ab_shown', true),
+          (KEY_MASTER_ENABLED, true),
+          (KEY_MASTER_ENABLED, false),
+          (KEY_MORNING_REMINDER, true),
+        ]) {
+          await prefs.setBool(key, value);
+          expect(
+            await buildService().canOfferFirstBrewReminder(
+              finishedBrewCount: 1,
+            ),
+            isFalse,
+          );
+          expect(prefs.getBool(key), value);
+          await prefs.remove(key);
+        }
+        await prefs.setBool('firstfinishscreen', false);
+        expect(
+          await buildService().canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isFalse,
+        );
+        expect(prefs.getBool('notif_perm_ab_shown'), isTrue);
+        expect(platformCalls, isEmpty);
+        expect([requestCalls, enableCalls], [0, 0]);
+      },
+    );
+
+    test(
+      'another ask, OS decision, or terminal marker blocks the invitation',
+      () async {
+        final service = buildService();
+        status = OsPermissionStatus.granted;
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isFalse,
+        );
+        status = OsPermissionStatus.denied;
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isFalse,
+        );
+        status = OsPermissionStatus.notDetermined;
+        await seedAsk();
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isFalse,
+        );
+        await prefs.remove('notif_perm_asks');
+        await service.recordOutcome(AskOutcome.denied);
+        expect(
+          await service.canOfferFirstBrewReminder(finishedBrewCount: 1),
+          isFalse,
+        );
+        expect([requestCalls, enableCalls], [0, 0]);
+      },
+    );
   });
 
   group('canAsk', () {

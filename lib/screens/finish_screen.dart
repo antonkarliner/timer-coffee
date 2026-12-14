@@ -24,7 +24,8 @@ import '../theme/design_tokens.dart';
 import '../widgets/app_bar_title.dart';
 import '../utils/app_logger.dart';
 import '../utils/country_names.dart';
-import '../widgets/notification_permission_dialog.dart';
+import '../services/notification_ask_service.dart';
+import '../widgets/finish/first_brew_reminder.dart';
 import '../widgets/base_buttons.dart';
 import '../services/advanced_features_service.dart';
 import '../services/engagement_budget_service.dart';
@@ -158,7 +159,7 @@ class _FinishScreenState extends State<FinishScreen> {
   final ReviewPromptService _reviewPromptService = ReviewPromptService();
   final Uuid _uuid = Uuid();
   late final String _statUuid;
-  bool _permissionRequestInProgress = false;
+  ({NotificationAskService permissions, int brewCount})? _firstBrewReminder;
   bool _showPromoCard = false;
 
   // Star row (plan 039, Item B — budget-exempt "capture" control, D2).
@@ -283,9 +284,10 @@ class _FinishScreenState extends State<FinishScreen> {
     // `insertBrewingDataToAppDatabase`, and the star row simply stays
     // disabled rather than writing to a row that doesn't exist.
     _insertBrewingDataFuture.then((_) {
-      if (mounted) setState(() => _ratingRowReady = true);
+      if (!mounted) return;
+      setState(() => _ratingRowReady = true);
+      if (_isFirstBrew && !kIsWeb) unawaited(_prepareFirstBrewReminder());
     }, onError: (Object _, StackTrace _) {});
-    _checkAndRequestNotificationPermission();
     // Both moment lookups track `moment_shown` when they resolve, not when
     // they render — so on the first brew, whose slot stays empty, skip them
     // rather than log an impression for a card nobody sees. Completing the
@@ -977,151 +979,54 @@ class _FinishScreenState extends State<FinishScreen> {
     }
   }
 
-  void _checkAndRequestNotificationPermission() async {
-    if (kIsWeb) return;
-
-    const shownKey = 'notif_perm_ab_shown';
-    const legacyKey = 'firstfinishscreen';
-
-    final prefs = await SharedPreferences.getInstance();
-
-    if (prefs.getBool(shownKey) ?? false) return;
-
-    // Migration: users who saw the dialog under the pre-experiment code
-    // (legacy `firstfinishscreen == false`) should never be re-prompted.
-    if (prefs.containsKey(legacyKey) && !(prefs.getBool(legacyKey) ?? true)) {
-      await prefs.setBool(shownKey, true);
-      return;
-    }
-
-    // Skip if the user already has permission — no need to ask again.
-    final alreadyGranted = await NotificationService
-        .instance
-        .permissions
-        .hasNotificationPermission;
-    if (alreadyGranted) {
-      await prefs.setBool(shownKey, true);
-      return;
-    }
-
-    // Wait for the finish screen to fully render before interrupting with a dialog.
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (!mounted) return;
-
-    AnalyticsService.instance.track(
-      'notification_permission_shown',
-      properties: {
-        'brew_count': 1,
-        'source': 'finish_screen',
-        'copy': 'v2',
-        'ask_index': 1,
-      },
-    );
-    await prefs.setBool(shownKey, true);
-    if (!mounted) return;
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => NotificationPermissionDialog(
-        onEnable: () => Navigator.of(context).pop(true),
-        onSkip: () => Navigator.of(context).pop(false),
-      ),
-    );
-
-    if (result == true && !_permissionRequestInProgress) {
-      _permissionRequestInProgress = true;
-      // Small delay so the dialog is fully dismissed before the system prompt.
-      Future.delayed(const Duration(milliseconds: 300), () async {
-        if (mounted) {
-          final granted = await _requestSystemPermissionAndUpdateSettings();
-          AnalyticsService.instance.track(
-            'notification_permission_result',
-            properties: {
-              'result': granted ? 'granted' : 'denied',
-              'source': 'finish_screen',
-              'copy': 'v2',
-              'ask_index': 1,
-            },
-          );
-        }
-        _permissionRequestInProgress = false;
-      });
-    } else if (result == false) {
-      AnalyticsService.instance.track(
-        'notification_permission_result',
-        properties: {
-          'result': 'skipped',
-          'source': 'finish_screen',
-          'copy': 'v2',
-          'ask_index': 1,
-        },
+  Future<void> _prepareFirstBrewReminder() async {
+    if (!NotificationService.instance.isInitialized) return;
+    final database = context.read<AppDatabase>();
+    try {
+      // Onboarding is install-wide. Restored diaries and manual entries can
+      // make the first guided brew ineligible for the second-brew reminder.
+      final recent = await database.userStatsDao.fetchRecentStats(limit: 2);
+      if (!mounted ||
+          recent.length != 1 ||
+          recent.single.statUuid != _statUuid) {
+        return;
+      }
+      final permissions = NotificationAskService(
+        prefs: await SharedPreferences.getInstance(),
       );
+      final eligible = await permissions.canOfferFirstBrewReminder(
+        finishedBrewCount: recent.length,
+      );
+      if (!mounted || !eligible) return;
+      setState(() {
+        _firstBrewReminder = (permissions: permissions, brewCount: recent.length);
+      });
+    } catch (e) {
+      AppLogger.error('Unable to check first brew reminders', errorObject: e);
     }
   }
 
-  Future<bool> _requestSystemPermissionAndUpdateSettings() async {
-    // Context-bound values for the post-grant reschedule below, captured
-    // before the first await (this method is only invoked while mounted —
-    // its call site guards with `if (mounted)`) so nothing after the
-    // permission round trips touches context again.
-    final onboarding = Provider.of<OnboardingService>(context, listen: false);
-    final database = Provider.of<AppDatabase>(context, listen: false);
+  Widget? _buildFirstBrewReminder() {
+    final offer = _firstBrewReminder;
+    if (offer == null) return null;
+    // Capture dependencies before the system permission sheet. A grant
+    // should still arm the reminder if the user has left Finish by then.
+    final database = context.read<AppDatabase>();
+    final onboarding = context.read<OnboardingService>();
     final locale = Localizations.localeOf(context).languageCode;
-    try {
-      AppLogger.debug(
-        'Requesting system notification permissions from finish screen',
-      );
-
-      final granted = await NotificationService.instance.requestPermissions();
-
-      if (granted) {
-        final user = Supabase.instance.client.auth.currentUser;
-        await NotificationService.instance.updateMasterToggle(
-          enabled: true,
-          userId: user?.id,
+    return FirstBrewReminder(
+      permissions: offer.permissions,
+      brewCount: offer.brewCount,
+      schedule: () async {
+        final scheduler = LocalNotificationSchedulerService.instance;
+        final result = await scheduler.rescheduleAll(
+          database: database,
+          onboarding: onboarding,
+          locale: locale,
         );
-        AppLogger.debug(
-          'Notification permissions granted and master toggle updated',
-        );
-        // The master toggle was still off when _recordBrewForOnboarding ran,
-        // so its rescheduleAll early-returned and no reminders are armed.
-        // Re-run it now that the toggle is on — again after the local insert
-        // settles (see _recordBrewForOnboarding). Deliberately not gated on
-        // `mounted`: every value it needs was captured above, so arming
-        // reminders is still correct if the user has moved on from this
-        // screen. rescheduleAll try/catches its whole body and never
-        // throws, so it cannot flip the reported grant result below.
-        unawaited(
-          _insertBrewingDataFuture.then(
-            (_) {
-              LocalNotificationSchedulerService.instance.rescheduleAll(
-                database: database,
-                onboarding: onboarding,
-                locale: locale,
-              );
-            },
-            onError: (Object _, StackTrace _) {
-              LocalNotificationSchedulerService.instance.rescheduleAll(
-                database: database,
-                onboarding: onboarding,
-                locale: locale,
-              );
-            },
-          ),
-        );
-      } else {
-        AppLogger.debug('Notification permissions denied by user');
-      }
-
-      return granted;
-    } catch (e) {
-      AppLogger.error(
-        'Error requesting notification permissions from finish screen',
-        errorObject: e,
-      );
-      return false;
-    }
+        return result.secondBrewScheduled;
+      },
+    );
   }
 
   /// Gates and records our OS review request, not whether Apple or Play shows
@@ -1136,7 +1041,9 @@ class _FinishScreenState extends State<FinishScreen> {
     final budget = EngagementBudgetService(prefs: prefs);
     final outcome = await _reviewPromptService.onFinishScreenShown(
       stillOnFinishScreen: () =>
-          mounted && (ModalRoute.of(context)?.isCurrent ?? false),
+          mounted &&
+          !_isFirstBrew &&
+          (ModalRoute.of(context)?.isCurrent ?? false),
       allowRequest: () => budget.allowAsk(
         surface: EngagementSurface.nativeReviewPrompt,
         askId: kNativeReviewAskId,
@@ -1310,6 +1217,7 @@ class _FinishScreenState extends State<FinishScreen> {
                     const SizedBox(height: 20),
                     _isFirstBrew
                         ? FirstBrewCelebration(
+                            reminder: _buildFirstBrewReminder(),
                             brewingMethodId: widget.recipe.brewingMethodId,
                           )
                         : const SizedBox.shrink(),

@@ -14,9 +14,14 @@ import 'base_buttons.dart';
 /// `OnboardingService.completedMilestoneCount == 1`, which stayed true across
 /// repeat brews of the same recipe and so re-showed the card every time.)
 class FirstBrewCelebration extends StatefulWidget {
-  const FirstBrewCelebration({super.key, required this.brewingMethodId});
+  const FirstBrewCelebration({
+    super.key,
+    required this.brewingMethodId,
+    this.reminder,
+  });
 
   final String brewingMethodId;
+  final Widget? reminder;
 
   @override
   State<FirstBrewCelebration> createState() => _FirstBrewCelebrationState();
@@ -76,6 +81,7 @@ class _FirstBrewCelebrationState extends State<FirstBrewCelebration> {
                 },
                 icon: Icons.library_books,
               ),
+              ?widget.reminder,
             ],
           ),
         ),

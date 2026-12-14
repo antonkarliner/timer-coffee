@@ -73,6 +73,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
   int currentStepTime = 0;
   late Timer timer;
   bool _isPaused = false;
+  Timer? _pausedWakeLockTimer;
   final _player = AudioPlayer();
 
   /// Whether this brew renders the Pour body (plan 066 phase 2). Captured
@@ -454,6 +455,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     _stopLiveActivityBackendSessionRetryLoop();
     _liveActivityTokenSubscription?.cancel();
     _lifecycleListener?.dispose();
+    _pausedWakeLockTimer?.cancel();
     WakelockPlus.disable();
     _player.dispose();
     _pulseController.dispose();
@@ -727,6 +729,14 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     });
   }
 
+  // Keep the display on through a short interruption, then let the device
+  // sleep normally. Moving back manually also pauses the timer.
+  void _releaseWakeLockAfterPause() {
+    _pausedWakeLockTimer ??= Timer(const Duration(minutes: 1), () {
+      if (mounted && _isPaused) unawaited(WakelockPlus.disable());
+    });
+  }
+
   void _togglePause() {
     // Prevent pausing during the final animation
     if (_isEndBrewAnimating) return;
@@ -737,6 +747,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     if (_isPaused) {
       timer.cancel();
       _pausedAtUtc = DateTime.now().toUtc();
+      _releaseWakeLockAfterPause();
       _updateLiveActivity();
       if (_shouldSyncLiveActivitySession &&
           _backendLiveActivitySessionStarted &&
@@ -753,6 +764,9 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         );
       }
     } else {
+      _pausedWakeLockTimer?.cancel();
+      _pausedWakeLockTimer = null;
+      unawaited(WakelockPlus.enable());
       // Shift the step anchor forward by the paused duration
       if (_pausedAtUtc != null && _currentStepStartedAtUtc != null) {
         final pausedDuration = DateTime.now().toUtc().difference(_pausedAtUtc!);
@@ -1589,6 +1603,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     });
     _recomputeAnchorsForStep(currentStepIndex, nowUtc);
     _pausedAtUtc = nowUtc;
+    _releaseWakeLockAfterPause();
   }
 
   /// The manual step chevron. [color] overrides the default for the Pour
