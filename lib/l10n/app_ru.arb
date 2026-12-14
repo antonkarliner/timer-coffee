@@ -6,6 +6,8 @@
   "manageSubscriptions": "Управление подпиской",
   "restorePurchases": "Восстановить покупки",
   "purchasesRestored": "История покупок восстановлена.",
+  "noSubscriptionFound": "Активная подписка не найдена.",
+  "waitingForStore": "Ждём ответа от App Store…",
   "termsOfUse": "Условия использования",
   "supportStoreUnavailable": "Эти покупки сейчас недоступны.",
   "scanReviewTitle": "Проверить сканирование",

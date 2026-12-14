@@ -1,4 +1,3 @@
-import 'package:coffee_timer/widgets/support_payment_dialog.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:coffee_timer/env/env.dart';
@@ -6,7 +5,6 @@ import 'package:auto_size_text_plus/auto_size_text_plus.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../providers/database_provider.dart';
@@ -15,7 +13,6 @@ import '../providers/user_stat_provider.dart';
 import 'package:auto_route/auto_route.dart';
 import '../app_router.gr.dart'; // Ensure this import is correct
 import '../webhelper/web_helper.dart' as web;
-import '../purchase_manager.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import '../providers/user_recipe_provider.dart'; // Import UserRecipeProvider
 import '../theme/design_tokens.dart';
@@ -31,7 +28,6 @@ import 'package:coffee_timer/services/feature_flags/feature_flags_repository.dar
 // Import AppDatabase and Recipe
 import '../widgets/launch_popup.dart';
 import '../widgets/roaster_contribution/contribution_ack_banner.dart';
-import '../services/analytics_service.dart';
 import '../utils/app_logger.dart'; // Import AppLogger
 import 'package:shared_preferences/shared_preferences.dart'; // Import SharedPreferences
 
@@ -63,11 +59,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       web.document.title = 'Timer.Coffee App';
       _fetchCountryAndBanner();
     }
-
-    // Set up PurchaseManager callbacks
-    PurchaseManager().setDeliverProductCallback(_showThankYouPopup);
-    PurchaseManager().setPurchaseErrorCallback(_showErrorDialog);
-    PurchaseManager().setPurchaseCancelledCallback(_handleDonationCancellation);
 
     // Correctly obtain initialLocale from the Provider
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -286,9 +277,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    PurchaseManager().setDeliverProductCallback(null);
-    PurchaseManager().setPurchaseErrorCallback(null);
-    PurchaseManager().setPurchaseCancelledCallback(null);
     super.dispose();
   }
 
@@ -346,34 +334,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       AppLogger.error('Home banner: failed to load 2025 brews', errorObject: e);
       return 0;
     }
-  }
-
-  void _showThankYouPopup(PurchaseDetails details) {
-    if (mounted) {
-      showDialog(
-        context: context,
-        builder: (_) => const SupportPaymentDialog(success: true),
-      );
-    }
-  }
-
-  void _showErrorDialog(IAPError error) {
-    if (mounted) {
-      showDialog(
-        context: context,
-        builder: (_) => const SupportPaymentDialog(success: false),
-      );
-    }
-  }
-
-  void _handleDonationCancellation(PurchaseDetails purchaseDetails) {
-    AnalyticsService.maybeInstance?.track(
-      'donation_cancelled',
-      properties: {
-        'product_id': purchaseDetails.productID,
-        'source_screen': 'home',
-      },
-    );
   }
 
   @override

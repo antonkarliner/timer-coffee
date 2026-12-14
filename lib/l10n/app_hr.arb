@@ -6,6 +6,8 @@
   "manageSubscriptions": "Upravljaj pretplatom",
   "restorePurchases": "Obnovi kupnje",
   "purchasesRestored": "Povijest kupnji je obnovljena.",
+  "noSubscriptionFound": "Nije pronađena aktivna pretplata.",
+  "waitingForStore": "Čeka se App Store…",
   "termsOfUse": "Uvjeti korištenja",
   "supportStoreUnavailable": "Ove kupnje trenutačno nisu dostupne.",
   "scanReviewTitle": "Pregledaj skeniranje",

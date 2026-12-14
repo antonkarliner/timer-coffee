@@ -6,6 +6,8 @@
   "manageSubscriptions": "管理订阅",
   "restorePurchases": "恢复购买",
   "purchasesRestored": "购买记录已恢复。",
+  "noSubscriptionFound": "未找到有效订阅。",
+  "waitingForStore": "正在等待 App Store 响应…",
   "termsOfUse": "使用条款",
   "supportStoreUnavailable": "这些商品暂时无法购买。",
   "scanReviewTitle": "检查扫描结果",

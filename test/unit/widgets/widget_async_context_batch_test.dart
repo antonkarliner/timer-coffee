@@ -11,9 +11,7 @@ import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/recipe_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
 import 'package:coffee_timer/screens/coffee_beans_screen.dart';
-import 'package:coffee_timer/screens/donation_screen.dart';
 import 'package:coffee_timer/screens/new_beans_screen.dart';
-import 'package:coffee_timer/purchase_manager.dart';
 import 'package:coffee_timer/services/bean_selection_service.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:coffee_timer/services/photo_library_service.dart';
@@ -27,11 +25,9 @@ import 'package:coffee_timer/widgets/favorite_button.dart';
 import 'package:coffee_timer/widgets/new_beans/image_flow/selected_images_sheet.dart';
 import 'package:coffee_timer/widgets/launch_popup.dart';
 import 'package:coffee_timer/widgets/roaster_logo.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
@@ -940,55 +936,6 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('lastPopupId_en'), 42);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('donation delivery callback stops after screen disposal', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    try {
-      await tester.pumpWidget(localizedApp(DonationScreen()));
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-    final callback = PurchaseManager().onProductDelivered!;
-    await tester.pumpWidget(const SizedBox.shrink());
-
-    callback(
-      PurchaseDetails(
-        productID: 'tip_small_coffee',
-        verificationData: PurchaseVerificationData(
-          localVerificationData: '',
-          serverVerificationData: '',
-          source: 'test',
-        ),
-        transactionDate: null,
-        status: PurchaseStatus.purchased,
-      ),
-    );
-    await tester.pump();
-
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('donation error callback stops after screen disposal', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    try {
-      await tester.pumpWidget(localizedApp(DonationScreen()));
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-    final callback = PurchaseManager().onPurchaseError!;
-    await tester.pumpWidget(const SizedBox.shrink());
-
-    callback(IAPError(source: 'test', code: 'failed', message: 'Test failure'));
-    await tester.pump();
-
-    expect(find.byType(AlertDialog), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

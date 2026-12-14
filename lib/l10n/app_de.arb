@@ -6,6 +6,8 @@
   "manageSubscriptions": "Abo verwalten",
   "restorePurchases": "Käufe wiederherstellen",
   "purchasesRestored": "Kaufverlauf wiederhergestellt.",
+  "noSubscriptionFound": "Kein aktives Abonnement gefunden.",
+  "waitingForStore": "Warten auf den App Store…",
   "termsOfUse": "Nutzungsbedingungen",
   "supportStoreUnavailable": "Diese Käufe sind derzeit nicht verfügbar.",
   "scanReviewTitle": "Scan prüfen",

@@ -6,6 +6,8 @@
   "manageSubscriptions": "Aboneliği yönet",
   "restorePurchases": "Satın alımları geri yükle",
   "purchasesRestored": "Satın alma geçmişi geri yüklendi.",
+  "noSubscriptionFound": "Etkin abonelik bulunamadı.",
+  "waitingForStore": "App Store bekleniyor…",
   "termsOfUse": "Kullanım koşulları",
   "supportStoreUnavailable": "Bu satın alımlar şu anda kullanılamıyor.",
   "scanReviewTitle": "Taramayı incele",

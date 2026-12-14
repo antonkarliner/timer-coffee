@@ -6,6 +6,8 @@
   "manageSubscriptions": "Διαχείριση συνδρομής",
   "restorePurchases": "Επαναφορά αγορών",
   "purchasesRestored": "Το ιστορικό αγορών επανήλθε.",
+  "noSubscriptionFound": "Δεν βρέθηκε ενεργή συνδρομή.",
+  "waitingForStore": "Αναμονή για το App Store…",
   "termsOfUse": "Όροι χρήσης",
   "supportStoreUnavailable": "Αυτές οι αγορές δεν είναι διαθέσιμες αυτή τη στιγμή.",
   "scanReviewTitle": "Έλεγχος σάρωσης",

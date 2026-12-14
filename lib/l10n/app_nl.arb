@@ -6,6 +6,8 @@
   "manageSubscriptions": "Abonnement beheren",
   "restorePurchases": "Aankopen herstellen",
   "purchasesRestored": "Aankoopgeschiedenis hersteld.",
+  "noSubscriptionFound": "Geen actief abonnement gevonden.",
+  "waitingForStore": "Wachten op de App Store…",
   "termsOfUse": "Gebruiksvoorwaarden",
   "supportStoreUnavailable": "Deze aankopen zijn momenteel niet beschikbaar.",
   "scanReviewTitle": "Scan controleren",

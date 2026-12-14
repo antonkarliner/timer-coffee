@@ -6,6 +6,8 @@
   "manageSubscriptions": "Manage subscription",
   "restorePurchases": "Restore purchases",
   "purchasesRestored": "Purchase history restored.",
+  "noSubscriptionFound": "No active subscription found.",
+  "waitingForStore": "Waiting for the App Store…",
   "termsOfUse": "Terms of use",
   "supportStoreUnavailable": "These purchases are currently unavailable.",
   "@monthlySupportPrice": {

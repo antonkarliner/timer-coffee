@@ -6,6 +6,8 @@
   "manageSubscriptions": "Hallitse tilausta",
   "restorePurchases": "Palauta ostokset",
   "purchasesRestored": "Ostohistoria palautettu.",
+  "noSubscriptionFound": "Aktiivista tilausta ei löytynyt.",
+  "waitingForStore": "Odotetaan App Storea…",
   "termsOfUse": "Käyttöehdot",
   "supportStoreUnavailable": "Nämä ostokset eivät ole tällä hetkellä saatavilla.",
   "scanReviewTitle": "Tarkista skannaus",

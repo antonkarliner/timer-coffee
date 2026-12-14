@@ -6,6 +6,8 @@
   "manageSubscriptions": "サブスクリプションを管理",
   "restorePurchases": "購入を復元",
   "purchasesRestored": "購入履歴を復元しました。",
+  "noSubscriptionFound": "有効なサブスクリプションが見つかりませんでした。",
+  "waitingForStore": "App Storeの応答を待っています…",
   "termsOfUse": "利用規約",
   "supportStoreUnavailable": "現在、これらの商品は購入できません。",
   "scanReviewTitle": "スキャン結果を確認",

@@ -6,6 +6,8 @@
   "manageSubscriptions": "Gestionează abonamentul",
   "restorePurchases": "Restaurează achizițiile",
   "purchasesRestored": "Istoricul achizițiilor a fost restaurat.",
+  "noSubscriptionFound": "Nu s-a găsit niciun abonament activ.",
+  "waitingForStore": "Se așteaptă răspunsul de la App Store…",
   "termsOfUse": "Condiții de utilizare",
   "supportStoreUnavailable": "Aceste achiziții sunt momentan indisponibile.",
   "scanReviewTitle": "Verifică scanarea",
