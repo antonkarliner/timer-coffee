@@ -1,0 +1,375 @@
+import SwiftUI
+import WidgetKit
+
+// The tile views, drawn as the design sheets show
+// (`output/design/_shots/ios-widgets/`, the `final-*`, `home-a-*`, `lock-*`
+// and `lock-brew-circ` sheets). Every view shows words only through the
+// String Catalog, with the environment locale set from the snapshot's
+// `locale`, so the widget speaks the app's language.
+
+private extension View {
+    /// The language of every label: the app's locale at the moment it wrote
+    /// the snapshot. With no snapshot — a fresh install before the app first
+    /// ran — the device's language.
+    func widgetLocale(from snapshot: WidgetSnapshot?) -> some View {
+        environment(\.locale, snapshot.map { Locale(identifier: $0.locale) } ?? Locale.current)
+    }
+}
+
+/// One Coffeico glyph, drawn like the app's `Icon(Coffeico.…)`:
+/// `Font.custom("Coffeico", size:)` over the package's code points.
+struct CoffeicoGlyph: View {
+    let codePoint: UInt32
+    let size: CGFloat
+
+    var body: some View {
+        Text(Coffeico.string(forGlyph: codePoint))
+            .font(Font.custom("Coffeico", size: size))
+    }
+}
+
+// MARK: - Last recipe (Home Screen, small)
+
+/// The method glyph of the brew shown, the label, the recipe name in three
+/// lines (never scaled, cut with a tail ellipsis on the third line); with no
+/// such brew, the bean, "No brews yet" and "Brew Coffee", as on "Brews
+/// today". A tap opens the recipe, or the Brew tab when there is none.
+struct LastRecipeWidgetView: View {
+    let entry: WidgetSnapshotEntry
+
+    @ScaledMetric(relativeTo: .body) private var captionSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .body) private var itemTitleSize: CGFloat = 16
+    @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 20
+
+    private var recipe: WidgetSnapshot.LastRecipe? { entry.snapshot?.lastRecipe }
+
+    var body: some View {
+        content
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .widgetURL(recipe.map { WidgetTileLink.recipe(methodId: $0.methodId, recipeId: $0.recipeId) } ?? WidgetTileLink.brewTab)
+            .widgetLocale(from: entry.snapshot)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let recipe {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: 4) {
+                    CoffeicoGlyph(codePoint: Coffeico.glyph(forMethodId: recipe.methodId), size: 32)
+                    Spacer(minLength: 4)
+                    Text("widgetLastRecipe")
+                        .font(.system(size: captionSize))
+                        .foregroundStyle(Color("WidgetMutedText"))
+                        .lineLimit(1)
+                }
+                Text(recipe.recipeName)
+                    .font(.system(size: itemTitleSize, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .padding(.top, 8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("widgetA11yLastRecipe \(recipe.recipeName). \(recipe.methodName)."))
+            .accessibilityHint(Text("widgetA11yHintRecipe"))
+        } else {
+            noBrewContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("widgetNoBrewsYet"))
+                .accessibilityHint(Text("widgetA11yHintBrew"))
+        }
+    }
+
+    /// The no-brew state: the bean glyph where the method glyph sits, the
+    /// label beside it, and "Brew Coffee" in the name's place.
+    private var noBrewContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                CoffeicoGlyph(codePoint: Coffeico.bean, size: 32)
+                Text("widgetNoBrewsYet")
+                    .font(.system(size: captionSize))
+                    .foregroundStyle(Color("WidgetMutedText"))
+                    .lineLimit(1)
+            }
+            Text("homescreenbrewcoffee")
+                .font(.system(size: titleSize, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - Brews today (Home Screen, small; Lock Screen accessories)
+
+/// Routes by family: concept A ("Tally") on the Home Screen, the three
+/// accessory families on the Lock Screen.
+struct BrewsTodayWidgetView: View {
+    let entry: WidgetSnapshotEntry
+
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        switch family {
+        case .systemSmall: BrewsTodayTileView(entry: entry)
+        case .accessoryCircular: BrewsTodayCircularView(entry: entry)
+        case .accessoryRectangular: BrewsTodayRectangularView(entry: entry)
+        case .accessoryInline: BrewsTodayInlineView(entry: entry)
+        default: EmptyView()
+        }
+    }
+}
+
+/// What the small tile and the accessories share: the count of the entry's
+/// calendar day, the last brew, and the rounded time of it.
+struct BrewsTodayState {
+    let count: Int
+    let lastBrew: WidgetSnapshot.LastBrew?
+    let timeBucket: WidgetRelativeTimeBucket?
+
+    init(entry: WidgetSnapshotEntry) {
+        self.count = entry.snapshot.map { widgetBrewCount(in: $0, onDayOf: entry.date) } ?? 0
+        self.lastBrew = entry.snapshot?.lastBrew
+        if let at = entry.snapshot?.lastBrew?.at {
+            self.timeBucket = .bucket(from: Date(timeIntervalSince1970: at), to: entry.date)
+        } else {
+            self.timeBucket = nil
+        }
+    }
+
+    var hasHistory: Bool { lastBrew != nil }
+
+    /// The rounded time, as the catalog spells each bucket.
+    var timeText: Text? {
+        guard let timeBucket else { return nil }
+        switch timeBucket {
+        case .justNow: return Text("relativeTimeJustNow")
+        case .minutes(let count): return Text("relativeTimeMinutesAgo \(count)")
+        case .hours(let count): return Text("relativeTimeHoursAgo \(count)")
+        case .days(let count): return Text("relativeTimeDaysAgo \(count)")
+        case .months(let count): return Text("relativeTimeMonthsAgo \(count)")
+        }
+    }
+}
+
+/// The Home Screen tile: label, count (or "Brew Coffee"), and the two
+/// last-brew lines pinned to the bottom. Dynamic Type is capped at
+/// xxxLarge; under large text the last-brew lines are dropped and what
+/// remains is centered.
+struct BrewsTodayTileView: View {
+    let entry: WidgetSnapshotEntry
+
+    @ScaledMetric(relativeTo: .body) private var captionSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 20
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Under the cap the label may take two lines and the last-brew lines
+    /// are dropped; without them the header and the main line are centered.
+    private var isLargeText: Bool { dynamicTypeSize >= .xxLarge }
+
+    private var state: BrewsTodayState { BrewsTodayState(entry: entry) }
+
+    var body: some View {
+        content
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
+            .widgetLocale(from: entry.snapshot)
+    }
+
+    private var showsLastBrewLines: Bool { state.hasHistory && !isLargeText }
+
+    var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 4) {
+                if state.count > 0 {
+                    Text("widgetBrewsToday")
+                        .font(.system(size: captionSize))
+                        .foregroundStyle(Color("WidgetMutedText"))
+                        .lineLimit(isLargeText ? 2 : 1)
+                } else {
+                    Text("widgetNoBrewsYet")
+                        .font(.system(size: captionSize))
+                        .foregroundStyle(Color("WidgetMutedText"))
+                        .lineLimit(isLargeText ? 2 : 1)
+                }
+                Spacer(minLength: 4)
+                CoffeicoGlyph(codePoint: Coffeico.bean, size: 16)
+            }
+            if state.count > 0 {
+                Text("\(state.count)")
+                    .font(.system(size: 32, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .widgetAccentable()
+                    .padding(.top, 4)
+            } else {
+                Text("homescreenbrewcoffee")
+                    .font(.system(size: titleSize, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
+            if showsLastBrewLines, let lastBrew = state.lastBrew {
+                Spacer(minLength: 8)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: lastBrew.methodName)
+                        .font(.system(size: captionSize))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    if let timeText = state.timeText {
+                        timeText
+                            .font(.system(size: captionSize))
+                            .foregroundStyle(Color("WidgetMutedText"))
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: showsLastBrewLines ? .topLeading : .center
+        )
+        .containerBackground(for: .widget) { Color("WidgetSurface") }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabelText)
+        .accessibilityHint(state.lastBrew?.recipeId != nil
+            ? Text("widgetA11yHintRecipe")
+            : Text("widgetA11yHintBrew"))
+    }
+
+    /// "3 brews today. Last brew Hario V60, 2 hours ago." — or, with no brew
+    /// today, "No brews today. Last brew …", or on a first day "No brews yet".
+    private var accessibilityLabelText: Text {
+        guard let lastBrew = state.lastBrew else { return Text("widgetNoBrewsYet") }
+        if state.count > 0 {
+            return Text("widgetA11yBrewsToday \(state.count) \(lastBrew.methodName) \(state.timeText ?? Text(verbatim: ""))")
+        }
+        return Text("widgetA11yNoBrewsToday \(lastBrew.methodName) \(state.timeText ?? Text(verbatim: ""))")
+    }
+}
+
+/// The Lock Screen circle: the bean glyph and the count, in the system's
+/// translucent disc (`AccessoryWidgetBackground` is the system's).
+struct BrewsTodayCircularView: View {
+    let entry: WidgetSnapshotEntry
+
+    private var state: BrewsTodayState { BrewsTodayState(entry: entry) }
+
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 2) {
+                CoffeicoGlyph(codePoint: Coffeico.bean, size: 14)
+                Text("\(state.count)")
+                    .font(.system(size: 18, weight: .semibold))
+                    .widgetAccentable()
+            }
+        }
+        .containerBackground(for: .widget) { Color.clear }
+        .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
+        .widgetLocale(from: entry.snapshot)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.count > 0
+            ? Text("widgetBrewsTodayCount \(state.count)")
+            : Text("widgetNoBrewsYet"))
+    }
+}
+
+/// The Lock Screen rectangle: the count line, "Today", then the method glyph
+/// and the time of the last brew.
+struct BrewsTodayRectangularView: View {
+    let entry: WidgetSnapshotEntry
+
+    private var state: BrewsTodayState { BrewsTodayState(entry: entry) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("diaryMonthBrews \(state.count)")
+                .font(.system(size: 16, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.9)
+                .widgetAccentable()
+            Text("timePeriodToday")
+                .font(.system(size: 14))
+                .lineLimit(1)
+            if let lastBrew = state.lastBrew, let timeText = state.timeText {
+                HStack(alignment: .center, spacing: 4) {
+                    CoffeicoGlyph(codePoint: Coffeico.glyph(forMethodId: lastBrew.methodId), size: 14)
+                        .accessibilityHidden(true)
+                    timeText
+                        .font(.system(size: 14))
+                        .lineLimit(1)
+                }
+            }
+        }
+        .containerBackground(for: .widget) { Color.clear }
+        .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
+        .widgetLocale(from: entry.snapshot)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The Lock Screen inline: the bean glyph and one line — "{n} brews today",
+/// or "No brews yet" at zero.
+struct BrewsTodayInlineView: View {
+    let entry: WidgetSnapshotEntry
+
+    private var state: BrewsTodayState { BrewsTodayState(entry: entry) }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 6) {
+            if state.count > 0 {
+                CoffeicoGlyph(codePoint: Coffeico.bean, size: 18)
+                    .accessibilityHidden(true)
+                Text("widgetBrewsTodayCount \(state.count)")
+                    .font(.system(size: 16, weight: .medium))
+                    .lineLimit(1)
+                    .widgetAccentable()
+            } else {
+                Text("widgetNoBrewsYet")
+                    .font(.system(size: 16, weight: .medium))
+                    .lineLimit(1)
+                    .widgetAccentable()
+            }
+        }
+        .containerBackground(for: .widget) { Color.clear }
+        .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
+        .widgetLocale(from: entry.snapshot)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.count > 0
+            ? Text("widgetBrewsTodayCount \(state.count)")
+            : Text("widgetNoBrewsYet"))
+    }
+}
+
+// MARK: - Brew (Lock Screen, circular only)
+
+/// The app's mark alone, at 0.775 of the accessory's shorter side, centred.
+/// No text, no branch on the rendering mode: the template image takes the
+/// colour the system gives it. The accessory declares an empty container
+/// background and no accessory background — the disc is the system's.
+struct BrewWidgetView: View {
+    let entry: WidgetSnapshotEntry
+
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height) * 0.775
+            Image("AppMark")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .containerBackground(for: .widget) { Color.clear }
+        .widgetURL(WidgetTileLink.brewTab)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("homescreenbrewcoffee"))
+        .accessibilityHint(Text("widgetA11yHintBrew"))
+    }
+}
