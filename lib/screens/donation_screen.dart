@@ -1,4 +1,5 @@
 import 'package:coffee_timer/widgets/support_payment_dialog.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:auto_route/auto_route.dart';
@@ -25,7 +26,10 @@ class DonationScreen extends StatefulWidget {
 class _DonationScreenState extends State<DonationScreen> {
   static const String _buyMeACoffeeUrl =
       'https://www.buymeacoffee.com/timercoffee';
-  static const Duration _analyticsFlushTimeout = Duration(seconds: 1);
+  static String _externalDonationUrl(bool monthly) =>
+      monthly ? '$_buyMeACoffeeUrl/membership' : _buyMeACoffeeUrl;
+
+  String? _openingExternalLink;
 
   bool get _usesStoreKit =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -223,23 +227,30 @@ class _DonationScreenState extends State<DonationScreen> {
   }
 
   Future<void> _openExternalDonationLink({required bool monthly}) async {
-    final analytics = AnalyticsService.maybeInstance;
-    analytics?.track(
-      'donation_button_tapped',
-      properties: {
-        'product_id': monthly
-            ? 'buymeacoffee_membership'
-            : 'buymeacoffee_external',
-        'entry_point': _entryPoint,
-        'source_screen': 'donation_screen',
-      },
-    );
+    if (_openingExternalLink != null) return;
+    final url = _externalDonationUrl(monthly);
+    setState(() => _openingExternalLink = url);
     try {
-      await analytics?.flushNow().timeout(_analyticsFlushTimeout);
-    } catch (_) {}
-    await _launchURL(
-      monthly ? '$_buyMeACoffeeUrl/membership' : _buyMeACoffeeUrl,
-    );
+      // Keep the browser launch in the original click, before any async work.
+      final launch = _launchURL(url);
+      final analytics = AnalyticsService.maybeInstance;
+      analytics?.track(
+        'donation_button_tapped',
+        properties: {
+          'product_id': monthly
+              ? 'buymeacoffee_membership'
+              : 'buymeacoffee_external',
+          'entry_point': _entryPoint,
+          'source_screen': 'donation_screen',
+        },
+      );
+      unawaited(analytics?.flushNow());
+
+      // Web can report success before the second tap of a double tap.
+      await Future.wait([launch, Future<void>.delayed(kDoubleTapTimeout)]);
+    } finally {
+      if (mounted) setState(() => _openingExternalLink = null);
+    }
   }
 
   @override
@@ -310,8 +321,12 @@ class _DonationScreenState extends State<DonationScreen> {
                             ? l10n.monthlySupport
                             : l10n.oneTimeCoffee,
                         icon: monthly ? Icons.repeat : Icons.local_cafe,
-                        onPressed: () =>
-                            _openExternalDonationLink(monthly: monthly),
+                        isLoading:
+                            _openingExternalLink ==
+                            _externalDonationUrl(monthly),
+                        onPressed: _openingExternalLink != null
+                            ? null
+                            : () => _openExternalDonationLink(monthly: monthly),
                         backgroundColor: Theme.of(context).colorScheme.surface,
                         foregroundColor: Theme.of(context).colorScheme.primary,
                       ),
