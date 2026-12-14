@@ -6,6 +6,8 @@
   "manageSubscriptions": "Gestionar suscripción",
   "restorePurchases": "Restaurar compras",
   "purchasesRestored": "Se ha restaurado el historial de compras.",
+  "noSubscriptionFound": "No se ha encontrado ninguna suscripción activa.",
+  "waitingForStore": "Esperando al App Store…",
   "termsOfUse": "Condiciones de uso",
   "supportStoreUnavailable": "Estas compras no están disponibles en este momento.",
   "scanReviewTitle": "Revisar escaneo",

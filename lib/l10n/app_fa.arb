@@ -6,6 +6,8 @@
   "manageSubscriptions": "مدیریت اشتراک",
   "restorePurchases": "بازیابی خریدها",
   "purchasesRestored": "سابقهٔ خریدها بازیابی شد.",
+  "noSubscriptionFound": "اشتراک فعالی پیدا نشد.",
+  "waitingForStore": "در انتظار App Store…",
   "termsOfUse": "شرایط استفاده",
   "supportStoreUnavailable": "این خریدها فعلاً در دسترس نیستند.",
   "scanReviewTitle": "بررسی اسکن",

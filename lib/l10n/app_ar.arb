@@ -6,6 +6,8 @@
   "manageSubscriptions": "إدارة الاشتراك",
   "restorePurchases": "استعادة المشتريات",
   "purchasesRestored": "تمت استعادة سجل المشتريات.",
+  "noSubscriptionFound": "لم يتم العثور على اشتراك نشط.",
+  "waitingForStore": "في انتظار App Store…",
   "termsOfUse": "شروط الاستخدام",
   "supportStoreUnavailable": "هذه المشتريات غير متاحة حاليًا.",
   "scanReviewTitle": "مراجعة المسح",

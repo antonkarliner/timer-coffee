@@ -6,6 +6,8 @@
   "manageSubscriptions": "Gestisci abbonamento",
   "restorePurchases": "Ripristina acquisti",
   "purchasesRestored": "Cronologia degli acquisti ripristinata.",
+  "noSubscriptionFound": "Nessun abbonamento attivo trovato.",
+  "waitingForStore": "In attesa dell’App Store…",
   "termsOfUse": "Condizioni d’uso",
   "supportStoreUnavailable": "Questi acquisti non sono disponibili al momento.",
   "scanReviewTitle": "Controlla scansione",

@@ -22,7 +22,6 @@ import 'package:flutter/services.dart'
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'models/brewing_method_model.dart';
 import './providers/recipe_provider.dart';
@@ -1646,7 +1645,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
             ),
             builder: (context, router) => Stack(
               children: [
-                router!,
+                SupportPaymentPresenter(
+                  navigatorKey: widget.appRouter.navigatorKey,
+                  child: router!,
+                ),
                 GlobalSnowOverlay(isSnowing: snowProvider.isSnowing),
               ],
             ),
@@ -1658,25 +1660,6 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
           );
         },
       ),
-    );
-  }
-}
-
-class PurchaseHandler {
-  static void deliverProduct(
-    BuildContext context,
-    PurchaseDetails purchaseDetails,
-  ) {
-    showDialog(
-      context: context,
-      builder: (_) => const SupportPaymentDialog(success: true),
-    );
-  }
-
-  static void handleError(BuildContext context, IAPError error) {
-    showDialog(
-      context: context,
-      builder: (_) => const SupportPaymentDialog(success: false),
     );
   }
 }

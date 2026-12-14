@@ -6,6 +6,8 @@
   "manageSubscriptions": "Gérer mon abonnement",
   "restorePurchases": "Restaurer les achats",
   "purchasesRestored": "Historique des achats restauré.",
+  "noSubscriptionFound": "Aucun abonnement actif trouvé.",
+  "waitingForStore": "En attente de l’App Store…",
   "termsOfUse": "Conditions d’utilisation",
   "supportStoreUnavailable": "Ces achats sont momentanément indisponibles.",
   "scanReviewTitle": "Vérifier le scan",

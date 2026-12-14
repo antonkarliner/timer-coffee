@@ -6,6 +6,8 @@
   "manageSubscriptions": "Kelola langganan",
   "restorePurchases": "Pulihkan pembelian",
   "purchasesRestored": "Riwayat pembelian telah dipulihkan.",
+  "noSubscriptionFound": "Tidak ditemukan langganan aktif.",
+  "waitingForStore": "Menunggu App Store…",
   "termsOfUse": "Ketentuan penggunaan",
   "supportStoreUnavailable": "Pembelian ini sedang tidak tersedia.",
   "scanReviewTitle": "Tinjau hasil pemindaian",

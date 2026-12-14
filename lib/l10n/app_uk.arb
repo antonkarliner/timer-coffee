@@ -6,6 +6,8 @@
   "manageSubscriptions": "Керувати підпискою",
   "restorePurchases": "Відновити покупки",
   "purchasesRestored": "Історію покупок відновлено.",
+  "noSubscriptionFound": "Активної підписки не знайдено.",
+  "waitingForStore": "Чекаємо на відповідь від App Store…",
   "termsOfUse": "Умови використання",
   "supportStoreUnavailable": "Ці покупки зараз недоступні.",
   "scanReviewTitle": "Перевірити сканування",

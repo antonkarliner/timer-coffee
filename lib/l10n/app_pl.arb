@@ -6,6 +6,8 @@
   "manageSubscriptions": "Zarządzaj subskrypcją",
   "restorePurchases": "Odtwórz zakupy",
   "purchasesRestored": "Odtworzono historię zakupów.",
+  "noSubscriptionFound": "Nie znaleziono aktywnej subskrypcji.",
+  "waitingForStore": "Oczekiwanie na App Store…",
   "termsOfUse": "Warunki użytkowania",
   "supportStoreUnavailable": "Te zakupy są obecnie niedostępne.",
   "scanReviewTitle": "Sprawdź skan",
