@@ -53,48 +53,53 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.lg,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(loc.shareCardWeekTitle, style: AppTextStyles.title),
-          const SizedBox(height: AppSpacing.base),
-          Center(
-            child: Container(
-              width: _previewFrameWidth,
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                  width: AppStroke.border,
+    // Scrollable: the content is about 490 pt tall, more than a phone in
+    // landscape has (the app allows it), where a fixed column would lay its
+    // share button out below the screen edge.
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(loc.shareCardWeekTitle, style: AppTextStyles.title),
+            const SizedBox(height: AppSpacing.base),
+            Center(
+              child: Container(
+                width: _previewFrameWidth,
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                    width: AppStroke.border,
+                  ),
                 ),
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: RepaintBoundary(
-                  key: _cardBoundaryKey,
-                  child: WeekShareCard(digest: widget.digest),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: RepaintBoundary(
+                    key: _cardBoundaryKey,
+                    child: WeekShareCard(digest: widget.digest),
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.base),
-          Builder(
-            builder: (buttonContext) => AppElevatedButton(
-              key: const Key('weekShareImageButton'),
-              label: loc.shareCardImageAction,
-              onPressed: _sharing ? null : () => _shareImage(buttonContext),
+            const SizedBox(height: AppSpacing.base),
+            Builder(
+              builder: (buttonContext) => AppElevatedButton(
+                key: const Key('weekShareImageButton'),
+                label: loc.shareCardImageAction,
+                onPressed: _sharing ? null : () => _shareImage(buttonContext),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

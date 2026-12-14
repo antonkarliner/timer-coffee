@@ -221,4 +221,38 @@ void main() {
     expect(find.byKey(const Key('weekShareButton')), findsNothing);
     expect(find.textContaining('Week of'), findsOneWidget);
   });
+
+  testWidgets(
+    'in a landscape phone the sheet scrolls to its share action',
+    (tester) async {
+      // A phone in landscape: 402 pt high, less than the sheet's content.
+      // The app allows landscape on iPhone, and a fixed column laid its
+      // share button out below the screen edge.
+      tester.view.physicalSize = const Size(874, 402);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await pumpDiary(tester);
+
+      final shareButton = find.byKey(const Key('weekShareButton'));
+      await tester.ensureVisible(shareButton);
+      await tester.tap(shareButton);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final action = find.byKey(const Key('weekShareImageButton'));
+      expect(action, findsOneWidget);
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+
+      await tester.tap(action);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(sharePlatform.callCount, 1);
+    },
+  );
 }
