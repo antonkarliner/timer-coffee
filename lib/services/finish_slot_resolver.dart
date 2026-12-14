@@ -8,6 +8,7 @@ import 'package:coffee_timer/models/launch_popup_model.dart';
 import 'package:coffee_timer/providers/bean_review_provider.dart';
 import 'package:coffee_timer/services/bean_review_prompt_service.dart';
 import 'package:coffee_timer/services/engagement_budget_service.dart';
+import 'package:coffee_timer/services/finish_support_prompt.dart';
 import 'package:coffee_timer/utils/seen_popup_ids.dart';
 
 /// The [EngagementBudgetService] ask id for the bean-review nudge candidate
@@ -26,15 +27,22 @@ const String kLayoutTryAskId = 'layout_try';
 
 /// What the single finish-screen card slot ultimately renders once the slot
 /// decision settles: the bean-review nudge card, the what's-new popup card
-/// (plan 039 Phase C2), the layout-try card (plan 067 Phase 4), the coffee
-/// fact, or the coffee fact's error state
+/// (plan 039 Phase C2), the layout-try card (plan 067 Phase 4), the tenth-brew
+/// thank-you, the coffee fact, or the coffee fact's error state
 /// (mirrors the previous plain `FutureBuilder<String>` semantics — see
 /// plan 021, "Finish-screen wiring").
 ///
 /// Moved out of `finish_screen.dart` (was private `_FinishSlotKind`) in
 /// plan 039 Phase A0.5, so the slot decision can be unit-tested without
 /// mounting the screen.
-enum FinishSlotKind { reviewNudge, layoutTry, whatsNew, fact, factError }
+enum FinishSlotKind {
+  reviewNudge,
+  layoutTry,
+  whatsNew,
+  support,
+  fact,
+  factError,
+}
 
 /// See [FinishSlotKind]. Moved out of `finish_screen.dart` (was private
 /// `_FinishSlotContent`) in plan 039 Phase A0.5.
@@ -47,6 +55,10 @@ class FinishSlotContent {
   final String? factText;
   final Object? error;
 
+  /// Only an ordinary fact can have a separate support button. A budget
+  /// denial must never substitute another ask for the milestone.
+  final bool showSupportButton;
+
   const FinishSlotContent._({
     required this.kind,
     this.bean,
@@ -55,6 +67,7 @@ class FinishSlotContent {
     this.popup,
     this.factText,
     this.error,
+    this.showSupportButton = false,
   });
 
   factory FinishSlotContent.reviewNudge({
@@ -79,11 +92,26 @@ class FinishSlotContent {
   factory FinishSlotContent.layoutTry() =>
       FinishSlotContent._(kind: FinishSlotKind.layoutTry);
 
-  factory FinishSlotContent.fact(String text) =>
-      FinishSlotContent._(kind: FinishSlotKind.fact, factText: text);
+  factory FinishSlotContent.support() =>
+      FinishSlotContent._(kind: FinishSlotKind.support);
 
-  factory FinishSlotContent.factError(Object error) =>
-      FinishSlotContent._(kind: FinishSlotKind.factError, error: error);
+  factory FinishSlotContent.fact(
+    String text, {
+    bool showSupportButton = false,
+  }) => FinishSlotContent._(
+    kind: FinishSlotKind.fact,
+    factText: text,
+    showSupportButton: showSupportButton,
+  );
+
+  factory FinishSlotContent.factError(
+    Object error, {
+    bool showSupportButton = false,
+  }) => FinishSlotContent._(
+    kind: FinishSlotKind.factError,
+    error: error,
+    showSupportButton: showSupportButton,
+  );
 }
 
 /// Everything a caller needs from a single [FinishSlotResolver.resolve]
@@ -155,6 +183,9 @@ enum FinishSlotCandidateId {
   /// sessions and already has an independent home-screen surface.
   whatsNew,
 
+  /// One voluntary support invitation on the tenth brew.
+  support,
+
   /// Terminal fallback: the coffee-fact card (or its error state).
   fact,
 }
@@ -189,15 +220,12 @@ class FinishSlotCandidateRegistration {
 /// Priority-ordered registration table for the finish-screen slot (plan 039
 /// Phase A1), highest priority first: promo > anniversary > in-sync >
 /// bean-review nudge > layout-try (plan 067 Phase 4) > whats-new (plan 039
-/// Item C, Phase C2) > coffee fact.
+/// Item C, Phase C2) > tenth-brew support > coffee fact.
 ///
 /// This replaces what used to be the same priority encoded twice — once as
 /// the live `if/else` chain in `finish_screen.dart`'s `build()`, once
 /// implicitly in [FinishSlotResolver.resolve]'s own checks — with a single
-/// ordered source both consult. Adding a future candidate (the whats-new
-/// card, a later Support Moments card) means appending a
-/// [FinishSlotCandidateRegistration] here at the right priority slot, not
-/// editing two call sites.
+/// ordered source both consult.
 ///
 /// `build()` iterates the [FinishSlotCandidateRegistration.resolvesSynchronously]
 /// subset directly (its own eligibility checks and card widgets stay in the
@@ -232,6 +260,11 @@ const List<FinishSlotCandidateRegistration> kFinishSlotCandidates = [
     isAsk: true,
   ),
   FinishSlotCandidateRegistration(
+    id: FinishSlotCandidateId.support,
+    resolvesSynchronously: false,
+    isAsk: true,
+  ),
+  FinishSlotCandidateRegistration(
     id: FinishSlotCandidateId.fact,
     resolvesSynchronously: false,
   ),
@@ -247,12 +280,8 @@ const List<FinishSlotCandidateRegistration> kFinishSlotCandidates = [
 /// `NotificationService`, and six providers via `BuildContext`).
 ///
 /// As of Phase A1, the priority order below is read from
-/// [kFinishSlotCandidates] rather than hand-encoded, and the review-nudge
-/// (ask) candidate is consulted through [EngagementBudgetService.allowAsk]
-/// before it may claim the slot. Because the budget ships in shadow mode
-/// ([EngagementBudgetService.enforcementEnabled] is `false`), `allowAsk`
-/// always returns `true`, so this remains a **pure refactor**: the outcome
-/// for every input is identical to Phase A0.5's. See [budget].
+/// [kFinishSlotCandidates]. All asks consult [EngagementBudgetService.allowAsk].
+/// Only the tenth-brew card enforces the verdict during shadow mode.
 ///
 /// Callers are responsible for:
 /// - Resolving [database], [reviewProvider], [prefs], and [budget] from
@@ -337,8 +366,8 @@ class FinishSlotResolver {
   ///    for the last one) is true, a higher-priority card has already
   ///    claimed the slot — falls back to the fact card, exactly as today
   ///    ("Decide once, no card-swapping", plan 021).
-  /// 4. Otherwise runs [BeanReviewPromptService.evaluate] and returns the
-  ///    review-nudge content if eligible, else the fact card.
+  /// 4. Consults review, layout, what's new and support, in that order.
+  ///    Falls back to a coffee fact when none wins.
   ///
   /// [showAnniversary], [inSyncWon], and [showPromoCard] are callbacks
   /// (rather than plain booleans) so they are read *after* the internal
@@ -378,6 +407,8 @@ class FinishSlotResolver {
     // then skipped entirely. Existing callers (and every pre-067 test) that
     // omit this parameter get identical behavior to before it existed.
     bool layoutTryEligible = false,
+    // Omit on the first brew or when another prompt owns this visit.
+    String? completedStatUuid,
   }) async {
     final depletedThisBrew = await updateBeanWeightFuture;
     await insertBrewingDataFuture;
@@ -409,6 +440,7 @@ class FinishSlotResolver {
             case FinishSlotCandidateId.reviewNudge:
             case FinishSlotCandidateId.layoutTry:
             case FinishSlotCandidateId.whatsNew:
+            case FinishSlotCandidateId.support:
             case FinishSlotCandidateId.fact:
               return false;
           }
@@ -435,8 +467,6 @@ class FinishSlotResolver {
     );
 
     if (decision.show && decision.bean != null && decision.trigger != null) {
-      // The review-nudge candidate is the one registered [isAsk] candidate
-      // today — consult the budget gate before letting it claim the slot.
       // Shadow mode (enforcementEnabled == false) means this always allows,
       // so the outcome is unchanged from Phase A0.5 for every input; a real
       // denial here would only become possible once enforcement ships.
@@ -496,8 +526,29 @@ class FinishSlotResolver {
       );
     }
 
+    // Only check the diary once the local insert and all higher-priority
+    // candidates have settled. Never queue a missed milestone for brew 11.
+    final support = FinishSupportPrompt(_prefs, now: _now);
+    final count = completedStatUuid == null || support.suppressed
+        ? null
+        : await _database.userStatsDao.countBrewsIncluding(completedStatUuid);
+    final milestone =
+        count == 10 &&
+        !support.alreadyShown &&
+        isMounted() &&
+        await _budget.allowAsk(
+          surface: EngagementSurface.finishSlot,
+          askId: FinishSupportPrompt.triggerId,
+          enforce: true,
+        );
+
     return FinishSlotResolution(
-      content: await _resolveFactContent(coffeeFact),
+      content: milestone
+          ? FinishSlotContent.support()
+          : await _resolveFactContent(
+              coffeeFact,
+              showSupportButton: count != null && count > 1 && count != 10,
+            ),
       reviewDecision: decision,
       depletedThisBrew: depletedThisBrew,
       promptService: promptService,
@@ -569,12 +620,18 @@ class FinishSlotResolver {
 
   /// Awaits [coffeeFact], preserving its current data/error/pending
   /// semantics for the fact-card branch of the slot.
-  Future<FinishSlotContent> _resolveFactContent(Future<String> coffeeFact) async {
+  Future<FinishSlotContent> _resolveFactContent(
+    Future<String> coffeeFact, {
+    bool showSupportButton = false,
+  }) async {
     try {
       final fact = await coffeeFact;
-      return FinishSlotContent.fact(fact);
+      return FinishSlotContent.fact(fact, showSupportButton: showSupportButton);
     } catch (e) {
-      return FinishSlotContent.factError(e);
+      return FinishSlotContent.factError(
+        e,
+        showSupportButton: showSupportButton,
+      );
     }
   }
 }

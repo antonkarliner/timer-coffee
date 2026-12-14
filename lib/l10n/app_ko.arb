@@ -1,4 +1,8 @@
 {
+  "supportMilestoneTitle": "함께 내린 10번째 커피",
+  "supportMilestoneThanks": "일상에서 커피를 내릴 때 함께할 수 있어 정말 기뻐요.\n— Anton",
+  "supportMilestoneGive": "한 번 또는 매월 후원하기",
+  "supportMilestoneAlready": "이미 후원하고 있어요",
   "monthlySupport": "매월 후원",
   "oneTimeCoffee": "커피 한 번 선물하기",
   "monthlySupportPrice": "월 {price}",

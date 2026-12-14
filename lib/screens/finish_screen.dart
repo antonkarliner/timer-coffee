@@ -29,6 +29,7 @@ import '../widgets/base_buttons.dart';
 import '../services/advanced_features_service.dart';
 import '../services/engagement_budget_service.dart';
 import '../services/finish_slot_resolver.dart';
+import '../services/finish_support_prompt.dart';
 import '../services/layout_choice_prompt_service.dart';
 import '../services/onboarding_service.dart';
 import '../services/analytics_service.dart';
@@ -45,6 +46,7 @@ import '../widgets/brew_diary/brew_detail_sheet.dart'
     show diaryEntrySourceLabel;
 import '../widgets/falling_beans_overlay.dart';
 import '../widgets/finish/brew_eval_sheet.dart';
+import '../widgets/finish/finish_support_card.dart';
 import '../widgets/finish/layout_try_card.dart';
 import '../widgets/finish/whats_new_card.dart';
 import '../widgets/first_brew_celebration.dart';
@@ -203,10 +205,10 @@ class _FinishScreenState extends State<FinishScreen> {
   final Completer<void> _anniversaryCompleter = Completer<void>();
   final Completer<void> _inSyncCompleter = Completer<void>();
 
-  // Single-card finish slot: promo > anniversary > in-sync > review nudge >
-  // coffee fact. Created once here (not in build) so it isn't re-resolved on
-  // every rebuild.
+  // Resolve the shared slot and support-button visibility once per brew.
   late Future<FinishSlotContent> _slotContentFuture;
+  bool _notificationAskPending = false;
+  bool _milestoneSelected = false;
 
   bool get _inSyncWon =>
       _inSyncResolved &&
@@ -888,7 +890,11 @@ class _FinishScreenState extends State<FinishScreen> {
   /// Created exactly once, from initState.
   Future<FinishSlotContent> _resolveSlotContent() async {
     try {
-      return await _resolveSlotDecision().timeout(const Duration(seconds: 4));
+      final content = await _resolveSlotDecision().timeout(
+        const Duration(seconds: 4),
+      );
+      _milestoneSelected = content.kind == FinishSlotKind.support;
+      return content;
     } catch (e) {
       AppLogger.error(
         'Bean review slot resolution failed or timed out',
@@ -898,10 +904,8 @@ class _FinishScreenState extends State<FinishScreen> {
     }
   }
 
-  /// Delegates to [FinishSlotResolver.resolve] (plan 039 Phase A1 — wired
-  /// through [EngagementBudgetService] in shadow mode, so still no behavior
-  /// change). This method's own job is limited to
-  /// resolving the context-dependent inputs ([SharedPreferences], the
+  /// Delegates to [FinishSlotResolver.resolve] after resolving the
+  /// context-dependent inputs ([SharedPreferences], the
   /// [AppDatabase]/[BeanReviewProvider] providers) that the resolver itself
   /// must not reach for, and checking [mounted] before touching
   /// [context]-bound APIs.
@@ -968,6 +972,9 @@ class _FinishScreenState extends State<FinishScreen> {
       whatsNewPopupFuture: whatsNewPopupFuture,
       locale: locale,
       layoutTryEligible: layoutTryEligible,
+      completedStatUuid: _isFirstBrew || _notificationAskPending
+          ? null
+          : _statUuid,
     );
     return resolution.content;
   }
@@ -1002,12 +1009,16 @@ class _FinishScreenState extends State<FinishScreen> {
       return;
     }
 
+    // Reserve this visit while the permission check is in flight. A
+    // returning user with synced diary history can still see this dialog.
+    _notificationAskPending = true;
     // Skip if the user already has permission — no need to ask again.
     final alreadyGranted = await NotificationService
         .instance
         .permissions
         .hasNotificationPermission;
     if (alreadyGranted) {
+      _notificationAskPending = false;
       await prefs.setBool(shownKey, true);
       return;
     }
@@ -1145,10 +1156,14 @@ class _FinishScreenState extends State<FinishScreen> {
     final outcome = await _reviewPromptService.onFinishScreenShown(
       stillOnFinishScreen: () =>
           mounted && (ModalRoute.of(context)?.isCurrent ?? false),
-      allowRequest: () => budget.allowAsk(
-        surface: EngagementSurface.nativeReviewPrompt,
-        askId: kNativeReviewAskId,
-      ),
+      // The delayed request must not stack on the milestone, even after
+      // dismissal. Returning false leaves the review cooldown untouched.
+      allowRequest: () async =>
+          !_milestoneSelected &&
+          await budget.allowAsk(
+            surface: EngagementSurface.nativeReviewPrompt,
+            askId: kNativeReviewAskId,
+          ),
     );
 
     if (outcome == ReviewPromptOutcome.requested ||
@@ -1369,6 +1384,11 @@ class _FinishScreenState extends State<FinishScreen> {
                                 budgetService: _budgetForWhatsNew!,
                                 prefs: _prefsForWhatsNew!,
                               );
+                            case FinishSlotKind.support:
+                              return FinishSupportCard(
+                                prompt: FinishSupportPrompt(_prefsForWhatsNew!),
+                                budget: _budgetForWhatsNew!,
+                              );
                             case FinishSlotKind.factError:
                               return Semantics(
                                 identifier: 'coffeeFactCard',
@@ -1426,20 +1446,35 @@ class _FinishScreenState extends State<FinishScreen> {
                         width: homeButtonWidth,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    Semantics(
-                      identifier: 'supportButton',
-                      child: AppElevatedButton(
-                        label: AppLocalizations.of(context)!.support,
-                        onPressed: () =>
-                            SupportEntryPoint.finish.open(context.router),
-                        icon: Icons.local_cafe,
-                        backgroundColor: Theme.of(context).colorScheme.surface,
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                        height: AppButton.heightLarge,
-                        width: supportButtonWidth,
+                    if (!_isFirstBrew && syncWinner == null)
+                      FutureBuilder<FinishSlotContent>(
+                        future: _slotContentFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.data?.showSupportButton != true) {
+                            return const SizedBox.shrink();
+                          }
+                          final colors = Theme.of(context).colorScheme;
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.base,
+                            ),
+                            child: Semantics(
+                              identifier: 'supportButton',
+                              child: AppElevatedButton(
+                                label: AppLocalizations.of(context)!.support,
+                                onPressed: () => SupportEntryPoint.finish.open(
+                                  context.router,
+                                ),
+                                icon: Icons.local_cafe,
+                                backgroundColor: colors.surface,
+                                foregroundColor: colors.primary,
+                                height: AppButton.heightLarge,
+                                width: supportButtonWidth,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
                   ],
                 ),
               ),

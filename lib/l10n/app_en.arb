@@ -1,4 +1,12 @@
 {
+  "supportMilestoneTitle": "10 brews together",
+  "@supportMilestoneTitle": {"description": "Heading of the one-time Finish card at exactly ten recorded brews."},
+  "supportMilestoneThanks": "It means a lot to me to be part of your coffee routine.\n— Anton",
+  "@supportMilestoneThanks": {"description": "A personal thank-you from Anton on the tenth brew."},
+  "supportMilestoneGive": "Donate once or monthly",
+  "@supportMilestoneGive": {"description": "Opens the donation screen with both options, without starting a payment."},
+  "supportMilestoneAlready": "I already donate",
+  "@supportMilestoneAlready": {"description": "Dismisses Finish support prompts for people who already support the app, including elsewhere."},
   "monthlySupport": "Monthly support",
   "oneTimeCoffee": "One-time coffee",
   "monthlySupportPrice": "{price}/month",

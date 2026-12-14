@@ -4,7 +4,7 @@ import '../utils/app_logger.dart';
 
 /// Local, one-way marker that this install has completed an in-app support
 /// purchase (a tip or a monthly supporter subscription), written from the
-/// purchase path. Nothing clears it, and nothing in the UI reads it yet.
+/// purchase path. Finish uses it to suppress voluntary support prompts.
 class SupporterStatusService {
   SupporterStatusService({SharedPreferences? prefs}) : _injectedPrefs = prefs;
 
