@@ -202,6 +202,26 @@ void main() async {
   usePathUrlStrategy();
   FlutterNativeSplash.preserve(widgetsBinding: WidgetsBinding.instance);
   configureDateDigits();
+
+  // iOS hands the engine a launch URL only once the app has drawn its first
+  // frame, and drops it when that takes more than three seconds
+  // (`FlutterEngine.mm`, `sendDeepLinkToFramework:`). Nothing below draws
+  // before Firebase, the notifications and the session have been awaited,
+  // so a widget tap that cold-starts the app on a slow launch could open
+  // the app and nothing else. One empty frame under the preserved splash,
+  // with the link observer already mounted, ends that wait at once; the
+  // splash stays up until the account app is ready, as before. One inbox
+  // for every root the startup builds, so a link held here reaches the
+  // account app that attaches later.
+  final widgetLinks = WidgetLinkInbox();
+  if (!kIsWeb && Platform.isIOS) {
+    runApp(
+      WidgetLinkObserver(
+        inbox: widgetLinks,
+        child: const SizedBox.shrink(),
+      ),
+    );
+  }
   await SystemChrome.setEnabledSystemUIMode(
     SystemUiMode.manual,
     overlays: [SystemUiOverlay.bottom, SystemUiOverlay.top],
@@ -298,10 +318,13 @@ void main() async {
     supabaseUrl = SupabaseEndpointResolver.directUrl;
   }
 
-  await _startWithSessionStorage(supabaseUrl);
+  await _startWithSessionStorage(supabaseUrl, widgetLinks);
 }
 
-Future<void> _startWithSessionStorage(String supabaseUrl) async {
+Future<void> _startWithSessionStorage(
+  String supabaseUrl,
+  WidgetLinkInbox widgetLinks,
+) async {
   // Session storage is local. Finish restoring it before deciding whether this
   // installation needs a new guest. The SDK refreshes remote credentials lazily.
   late final SharedPreferences prefs;
@@ -321,12 +344,13 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
     var retrying = false;
     runApp(
       WidgetLinkObserver(
-        // Nothing attaches to this inbox: there is no account app here to
-        // handle a link. The observer still consumes the Brew tab link and
-        // links marked source=widget, so a widget tap on this screen can
-        // not push a second copy of the retry screen underneath the
-        // router's link handling; the link is held and goes nowhere.
-        inbox: WidgetLinkInbox(),
+        // Nothing attaches while this screen is up: there is no account
+        // app to handle a link. The observer still consumes the Brew tab
+        // link and links marked source=widget, so a widget tap on this
+        // screen can not push a second copy of the retry screen underneath
+        // the router's link handling; the link is held for the account app
+        // that a successful retry prepares.
+        inbox: widgetLinks,
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -338,7 +362,7 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
                   onPressed: () {
                     if (retrying) return;
                     retrying = true;
-                    unawaited(_startWithSessionStorage(supabaseUrl));
+                    unawaited(_startWithSessionStorage(supabaseUrl, widgetLinks));
                   },
                 ),
               ),
@@ -449,6 +473,7 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
     _AccountPartitionApp(
       store: accountDataStore,
       featureFlags: featureFlagsRepository,
+      widgetLinks: widgetLinks,
     ),
   );
 }
@@ -456,10 +481,17 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
 /// Recreate the router and providers together on an identity change. This also
 /// drops navigation stacks and cached screen results from the previous account.
 class _AccountPartitionApp extends StatefulWidget {
-  const _AccountPartitionApp({required this.store, required this.featureFlags});
+  const _AccountPartitionApp({
+    required this.store,
+    required this.featureFlags,
+    required this.widgetLinks,
+  });
 
   final AccountDataStore store;
   final FeatureFlagsRepository featureFlags;
+
+  /// The inbox the startup's first root already catches links in.
+  final WidgetLinkInbox widgetLinks;
 
   @override
   State<_AccountPartitionApp> createState() => _AccountPartitionAppState();
@@ -472,21 +504,13 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   int _generation = 0;
   bool _reportedOpen = false;
 
-  /// The widget links the [WidgetLinkObserver] below catches before either
-  /// app sees them. One inbox for the whole app: an account switch swaps
-  /// this app state's child for the loading app — whose dispose detaches
-  /// the old handler — before the new account app mounts and attaches, so
-  /// a link delivered in between is held for the incoming handler, and
-  /// only the handler that is still attached is ever removed.
-  final WidgetLinkInbox _widgetLinks = WidgetLinkInbox();
-
   void _prepare() {
     _owner = widget.store.localOwnerId;
     final generation = ++_generation;
     _app = _prepareAccountApp(
       widget.store,
       widget.featureFlags,
-      _widgetLinks,
+      widget.widgetLinks,
       () =>
           mounted &&
           generation == _generation &&
@@ -532,6 +556,11 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
     // new partition is prepared; the new state's first write publishes the
     // new account's data, or an empty snapshot.
     unawaited(WidgetSnapshotService.clearPlatformSnapshot());
+    // A link tapped while the leaving owner's library was still loading has
+    // no handler whose detach would clear it: drop it here, so it is not
+    // pushed into the next owner's library. A tap from now on is held for
+    // the incoming owner.
+    widget.widgetLinks.discardHeld();
     setState(_prepare);
   }
 
@@ -545,7 +574,7 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
 
   @override
   Widget build(BuildContext context) => WidgetLinkObserver(
-    inbox: _widgetLinks,
+    inbox: widget.widgetLinks,
     // The observer is the root, so it exists from the first frame — above
     // the loading app and above the account app — and is asked before the
     // router's own route-information provider, which would otherwise hand
