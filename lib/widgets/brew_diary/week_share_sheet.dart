@@ -1,0 +1,166 @@
+import 'dart:ui' as ui;
+
+import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/theme/design_tokens.dart';
+import 'package:coffee_timer/utils/app_logger.dart';
+import 'package:coffee_timer/utils/diary_digest.dart';
+import 'package:coffee_timer/widgets/base_buttons.dart';
+import 'package:coffee_timer/widgets/brew_diary/week_share_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:intl/intl.dart' hide TextDirection;
+import 'package:share_plus/share_plus.dart';
+
+/// The week digest card's share flow (audit S07-20): an `IconButton` on the
+/// digest card opens this preview sheet, and its one button renders the
+/// preview's `RepaintBoundary` at a pixel ratio of 3 (1080 × 1350 px) and
+/// hands the PNG to share_plus the way `brew_export_action.dart` calls it.
+/// No "Share as text" for a week.
+Future<void> showWeekShareSheet(
+  BuildContext context, {
+  required DiaryWeekDigest digest,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    // The card preview is taller than the default 9/16 sheet cap even at
+    // 75 % scale, so the sheet follows its content (the diary filter sheet
+    // does the same).
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => _WeekShareSheet(digest: digest),
+  );
+}
+
+class _WeekShareSheet extends StatefulWidget {
+  const _WeekShareSheet({required this.digest});
+
+  final DiaryWeekDigest digest;
+
+  @override
+  State<_WeekShareSheet> createState() => _WeekShareSheetState();
+}
+
+class _WeekShareSheetState extends State<_WeekShareSheet> {
+  final GlobalKey _cardBoundaryKey = GlobalKey();
+  bool _sharing = false;
+
+  /// The preview frame: the 288 pt frame with an [AppSpacing.sm] inset that
+  /// shows the 360 × 450 card at 75 % (share-cards/NOTES.md, "Frame and
+  /// look"). An image-only size the notes name, not a token.
+  static const double _previewFrameWidth = 288;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(loc.shareCardWeekTitle, style: AppTextStyles.title),
+          const SizedBox(height: AppSpacing.base),
+          Center(
+            child: Container(
+              width: _previewFrameWidth,
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                  width: AppStroke.border,
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: RepaintBoundary(
+                  key: _cardBoundaryKey,
+                  child: WeekShareCard(digest: widget.digest),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.base),
+          Builder(
+            builder: (buttonContext) => AppElevatedButton(
+              key: const Key('weekShareImageButton'),
+              label: loc.shareCardImageAction,
+              onPressed: _sharing ? null : () => _shareImage(buttonContext),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _shareImage(BuildContext buttonContext) async {
+    final loc = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final origin = _shareOrigin(buttonContext);
+    setState(() => _sharing = true);
+    try {
+      final boundary =
+          _cardBoundaryKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      if (boundary == null) {
+        throw Exception('Week card share capture failed');
+      }
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) {
+        throw Exception('Week card share capture failed');
+      }
+      final pngBytes = byteData.buffer.asUint8List();
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            // Bytes-backed XFile with an EMPTY path, named through
+            // `fileNameOverrides` — the pattern `brew_export_action.dart`
+            // documents: a non-empty path makes share_plus hand the OS a
+            // path with no file behind it, a zero-byte share item.
+            XFile.fromData(pngBytes, mimeType: 'image/png'),
+          ],
+          fileNameOverrides: [
+            'timer_coffee_week_'
+                '${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.png',
+          ],
+          sharePositionOrigin: origin,
+        ),
+      );
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Week card share error',
+        errorObject: e,
+        stackTrace: stackTrace,
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text(loc.unexpectedErrorOccurred)),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  /// iPad/Mac-safe share-sheet popover anchor from the sheet's share button,
+  /// mirroring `brewShareOrigin` in `brew_export_action.dart`.
+  Rect? _shareOrigin(BuildContext buttonContext) {
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final mediaQuery = MediaQuery.of(buttonContext);
+    if (mediaQuery.size.shortestSide >= 768) {
+      final center = Offset(
+        mediaQuery.size.width / 2,
+        mediaQuery.size.height / 2,
+      );
+      return Rect.fromCenter(center: center, width: 1, height: 1);
+    }
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+}

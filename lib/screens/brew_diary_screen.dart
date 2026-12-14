@@ -25,6 +25,7 @@ import 'package:coffee_timer/widgets/brew_diary/diary_filter_sheet.dart';
 import 'package:coffee_timer/widgets/brew_diary/diary_group_list.dart';
 import 'package:coffee_timer/widgets/brew_diary/journey_view.dart';
 import 'package:coffee_timer/widgets/brew_diary/month_strip.dart';
+import 'package:coffee_timer/widgets/brew_diary/week_share_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -780,7 +781,35 @@ class _BrewDiaryScreenState extends State<BrewDiaryScreen> {
             title: loc.diaryWeekOf(dateFormat.format(digest.weekStart)),
             subtitle: summary.join(loc.summarySeparator),
             icon: Icons.auto_awesome,
-            trailing: const Icon(Icons.chevron_right, size: AppIconSize.medium),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // While a diary filter is active the share button is not
+                // shown: the digest is built from the filtered entries, so a
+                // shared card would describe a subset under the title
+                // "Week of …", or differ from the card on screen. (Decision
+                // of the orchestrating session, recorded for Anton to
+                // overrule; share-cards/NOTES.md, "Missing in the data".)
+                if (!_hasAnyFilter) ...[
+                  Semantics(
+                    identifier: 'weekShareButton',
+                    child: IconButton(
+                      key: const Key('weekShareButton'),
+                      tooltip: loc.shareCardWeekTitle,
+                      icon: brewShareIcon(),
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.xxl,
+                        minHeight: AppSpacing.xxl,
+                      ),
+                      onPressed: () =>
+                          showWeekShareSheet(context, digest: digest),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                const Icon(Icons.chevron_right, size: AppIconSize.medium),
+              ],
+            ),
             isCollapsible: false,
             showDivider: false,
             paddingChild: false,
