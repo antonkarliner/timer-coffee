@@ -72,9 +72,8 @@ abstract class EngagementSuppressionReason {
 /// render given everything else on the budget*).
 ///
 /// See plan 039 ("Item A — EngagementBudgetService") for the full design.
-/// This is Phase A0: the rolling log, the pure verdict, and both analytics
-/// events are fully live; **enforcement is not** — see
-/// [enforcementEnabled]. No UI is wired to this service yet.
+/// The Finish support milestone enforces the verdict. Other surfaces remain
+/// in shadow mode until [enforcementEnabled] is switched on.
 ///
 /// **Ask vs. delight vs. capture**: only *ask* surfaces
 /// ([EngagementSurface]) are ever passed to this service. Delight (moments)
@@ -116,8 +115,8 @@ class EngagementBudgetService {
   static const Duration minSpacing = Duration(hours: 48);
 
   /// **Must stay false in Phase A0.** Enforcement is an evidence-gated
-  /// follow-up (see plan 039's post-ship checklist) — flipping this is
-  /// explicitly out of scope here. While false, [allowAsk] always returns
+  /// follow-up (see plan 039's post-ship checklist). Unless a caller opts
+  /// into enforcement, [allowAsk] returns
   /// `true` regardless of [evaluate]'s verdict, but still emits
   /// `engagement_ask_suppressed { ..., enforced: false }` whenever the
   /// verdict was a denial, so the suppression trail accumulates before the
@@ -171,16 +170,14 @@ class EngagementBudgetService {
     }
   }
 
-  /// Public gate. Computes [evaluate]'s verdict; while [enforcementEnabled]
-  /// is `false` this **always returns `true`** (allow), but still emits
-  /// `engagement_ask_suppressed` whenever the verdict was a denial, with
-  /// `enforced: false`.
-  ///
-  /// Never throws — degrades to allow on any failure.
+  /// The Finish milestone opts into [enforce] even while older surfaces
+  /// remain in shadow mode. Record the actual enforcement on each denial.
   Future<bool> allowAsk({
     required String surface,
     required String askId,
+    bool enforce = false,
   }) async {
+    final enforced = enforcementEnabled || enforce;
     try {
       final verdict = evaluate(surface: surface, askId: askId);
 
@@ -194,19 +191,15 @@ class EngagementBudgetService {
             'surface': surface,
             'ask_id': askId,
             'reason': reason,
-            'enforced': enforcementEnabled,
+            'enforced': enforced,
           },
         );
       }
 
-      if (!enforcementEnabled) {
-        return true;
-      }
-
-      return verdict == BudgetVerdict.allowed;
+      return !enforced || verdict == BudgetVerdict.allowed;
     } catch (e) {
       AppLogger.error('Failed to gate engagement ask', errorObject: e);
-      return true;
+      return !enforced;
     }
   }
 

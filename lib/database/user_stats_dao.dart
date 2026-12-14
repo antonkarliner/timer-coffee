@@ -131,6 +131,18 @@ class UserStatsDao extends DatabaseAccessor<AppDatabase>
     return result != null ? _userStatFromRow(result) : null;
   }
 
+  /// Count only a saved completion. A skipped insert must never turn a
+  /// previously saved tenth brew into a new milestone on Finish.
+  Future<int?> countBrewsIncluding(String statUuid) async {
+    final row = await customSelect(
+      'SELECT COUNT(*) AS brew_count FROM user_stats '
+      'WHERE is_deleted = false HAVING MAX(stat_uuid = ?) = 1',
+      variables: [Variable.withString(statUuid)],
+      readsFrom: {userStats},
+    ).getSingleOrNull();
+    return row?.read<int>('brew_count');
+  }
+
   /// Counts the non-deleted diary entries linked to a bean. Feeds the
   /// `bean_deleted` analytics event: how much brew history still references
   /// the bean at the moment it is deleted (brews are never detached from a
