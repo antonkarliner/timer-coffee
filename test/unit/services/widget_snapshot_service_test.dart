@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/models/brewing_method_model.dart';
 import 'package:coffee_timer/models/diary_entry.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
+import 'package:coffee_timer/models/widget_snapshot.dart';
 import 'package:coffee_timer/services/widget_snapshot_service.dart';
 import 'package:coffee_timer/utils/version_vector.dart';
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -16,15 +18,23 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/test_database.dart';
 
 /// Counts the diary reads, so the platform no-op can be tested in cost and
-/// not only in effect.
+/// not only in effect — and holds reads open, so a clear can be shown to
+/// overtake one.
 class _CountingUserStatsDao extends UserStatsDao {
   int diaryQueries = 0;
+  int? lastLimit;
+
+  /// When set, every diary read waits on it before querying.
+  Future<void>? readGate;
 
   _CountingUserStatsDao(super.db);
 
   @override
-  Future<List<DiaryEntry>> fetchDiaryEntries(String locale, {int? limit}) {
+  Future<List<DiaryEntry>> fetchDiaryEntries(String locale, {int? limit}) async {
     diaryQueries++;
+    lastLimit = limit;
+    final gate = readGate;
+    if (gate != null) await gate;
     return super.fetchDiaryEntries(locale, limit: limit);
   }
 }
@@ -40,6 +50,7 @@ class _CountingDatabase extends AppDatabase {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   const channel = MethodChannel('com.coffee.timer/widgets');
   final writtenAt = DateTime.utc(2026, 12, 13, 8);
@@ -139,17 +150,34 @@ void main() {
 
   WidgetSnapshotService service({
     Future<void> Function(MethodCall call)? onCall,
+    AppDatabase? database,
   }) {
     registerHandler(onCall);
-    return WidgetSnapshotService(
-      database: db,
+    final instance = WidgetSnapshotService(
+      database: database ?? db,
       localeLanguageCode: () => 'de',
       brewingMethods: [
         BrewingMethodModel(brewingMethodId: 'method-1', brewingMethod: 'V60'),
       ],
       clock: () => writtenAt,
     );
+    addTearDown(instance.dispose);
+    return instance;
   }
+
+  /// Waits until [done] or a generous timeout, whichever comes first: the
+  /// queue has no completion signal, so the tests watch its effects.
+  Future<void> pumpUntil(bool Function() done) async {
+    for (var i = 0; i < 400 && !done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
+  /// Waits a fixed stretch, past any reasonable queue work, for something
+  /// that must not happen.
+  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 100));
+
+  int saves() => calls.where((call) => call.method == 'saveWidgetSnapshot').length;
 
   double epoch(DateTime at) => at.millisecondsSinceEpoch / 1000.0;
 
@@ -157,7 +185,8 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     final snapshots = service();
 
-    await snapshots.refresh();
+    snapshots.scheduleRefresh();
+    await pumpUntil(() => calls.isNotEmpty);
 
     expect(calls, hasLength(1));
     expect(calls.single.method, 'saveWidgetSnapshot');
@@ -179,6 +208,23 @@ void main() {
         'recipeName': 'Hario-V60-Rezept',
       },
     });
+  });
+
+  test('the service asks the DAO for no more than the newest 64 rows', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final countingDb = _CountingDatabase();
+    final snapshots = service(database: countingDb);
+
+    snapshots.scheduleRefresh();
+    await pumpUntil(() => calls.isNotEmpty);
+
+    expect(countingDb.userStatsDao.diaryQueries, 1);
+    expect(
+      countingDb.userStatsDao.lastLimit,
+      widgetSnapshotMaxRecentBrewTimes,
+      reason: 'the limit is the service’s decision, not the caller’s',
+    );
+    await countingDb.close();
   });
 
   test('fetchDiaryEntries(limit:) bounds the query to the newest rows',
@@ -210,7 +256,8 @@ void main() {
       clock: () => writtenAt,
     );
 
-    await snapshots.refresh();
+    snapshots.scheduleRefresh();
+    await pumpUntil(() => calls.isNotEmpty);
 
     final payload =
         jsonDecode(calls.single.arguments as String) as Map<String, Object?>;
@@ -225,7 +272,8 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     final snapshots = service();
 
-    await snapshots.clearSnapshot();
+    snapshots.clearSnapshot();
+    await pumpUntil(() => calls.isNotEmpty);
 
     expect(calls, hasLength(1));
     expect(calls.single.method, 'clearWidgetSnapshot');
@@ -256,8 +304,9 @@ void main() {
       clock: () => writtenAt,
     );
 
-    await snapshots.refresh();
-    await snapshots.clearSnapshot();
+    snapshots.scheduleRefresh();
+    snapshots.clearSnapshot();
+    await settle();
 
     expect(countingDb.userStatsDao.diaryQueries, 0,
         reason: 'the diary is not read');
@@ -269,8 +318,9 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
-    await snapshots.refresh();
-    await snapshots.clearSnapshot();
+    snapshots.scheduleRefresh();
+    snapshots.clearSnapshot();
+    await settle();
     expect(calls, isEmpty);
   });
 
@@ -279,12 +329,12 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     final firstWriteEntered = Completer<void>();
     final releaseFirstWrite = Completer<void>();
-    var saves = 0;
+    var savesSeen = 0;
     final snapshots = service(
       onCall: (call) async {
         if (call.method != 'saveWidgetSnapshot') return;
-        saves++;
-        if (saves == 1) {
+        savesSeen++;
+        if (savesSeen == 1) {
           firstWriteEntered.complete();
           // Hold the first write open so the ticks below land during it.
           await releaseFirstWrite.future;
@@ -298,27 +348,24 @@ void main() {
     snapshots.scheduleRefresh();
     releaseFirstWrite.complete();
 
-    for (var i = 0; i < 200 && saves < 2; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-    expect(saves, 2, reason: 'three ticks: the write in flight and one trailing');
-
-    for (var i = 0; i < 200 && saves < 2; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-    expect(saves, 2, reason: 'and then the queue stays quiet');
+    await pumpUntil(() => savesSeen >= 2);
+    // The wait-until-idle part: a third save must not arrive once the
+    // queue has had time to run everything it could have queued.
+    await settle();
+    expect(savesSeen, 2, reason: 'three ticks: the write in flight and one trailing');
+    expect(saves(), 2);
   });
 
   test('a write overtaken by disposal publishes nothing more', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     final firstWriteEntered = Completer<void>();
     final releaseFirstWrite = Completer<void>();
-    var saves = 0;
+    var savesSeen = 0;
     final snapshots = service(
       onCall: (call) async {
         if (call.method != 'saveWidgetSnapshot') return;
-        saves++;
-        if (saves == 1) {
+        savesSeen++;
+        if (savesSeen == 1) {
           firstWriteEntered.complete();
           await releaseFirstWrite.future;
         }
@@ -330,7 +377,148 @@ void main() {
     snapshots.dispose();
     releaseFirstWrite.complete();
 
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(saves, 1, reason: 'no trailing write after dispose');
+    await settle();
+    expect(savesSeen, 1, reason: 'no trailing write after dispose');
+  });
+
+  test('a clear asked for while an old read is still in flight saves '
+      'nothing after it', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final countingDb = _CountingDatabase();
+    final readGate = Completer<void>();
+    countingDb.userStatsDao.readGate = readGate.future;
+    final snapshots = service(database: countingDb);
+
+    snapshots.scheduleRefresh();
+    await pumpUntil(() => countingDb.userStatsDao.diaryQueries == 1);
+
+    // Queue an extra refresh before the clear too — neither the in-flight
+    // read nor a refresh queued before the clear may save after it.
+    snapshots.scheduleRefresh();
+    snapshots.clearSnapshot();
+    readGate.complete();
+
+    await pumpUntil(() => calls.any((call) => call.method == 'clearWidgetSnapshot'));
+    await settle();
+
+    expect(
+      calls.where((call) => call.method == 'saveWidgetSnapshot'),
+      isEmpty,
+      reason: 'the old account’s read must not save over the clear',
+    );
+    expect(
+      calls.where((call) => call.method == 'clearWidgetSnapshot'),
+      hasLength(1),
+    );
+    await countingDb.close();
+  });
+
+  test('clearPlatformSnapshot sends the clear on iOS and no-ops off iOS',
+      () async {
+    registerHandler(null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await WidgetSnapshotService.clearPlatformSnapshot();
+    expect(calls, isEmpty);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await WidgetSnapshotService.clearPlatformSnapshot();
+    expect(calls, hasLength(1));
+    expect(calls.single.method, 'clearWidgetSnapshot');
+  });
+
+  test('a save is skipped when the partition is no longer the active one',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final scopedDb = AppDatabase(
+      NativeDatabase.memory(),
+      enableForeignKeyConstraints: false,
+      accountScope: AccountDatabaseScope(
+        userId: 'user-1',
+        partitionId: 'user-1',
+        supabaseUrl: 'http://localhost:54321',
+        supabaseKey: 'test-anon-key',
+        currentSession: () => null,
+        // The partition switched away from mid-read.
+        localPartitionIsActive: () => false,
+      ),
+    );
+    await scopedDb
+        .into(scopedDb.brewingMethods)
+        .insert(
+          BrewingMethodsCompanion.insert(
+            brewingMethodId: 'method-1',
+            brewingMethod: 'V60',
+          ),
+        );
+    final snapshots = service(database: scopedDb);
+
+    snapshots.scheduleRefresh();
+    await settle();
+
+    expect(calls, isEmpty,
+        reason: 'the old partition’s snapshot never lands');
+    await scopedDb.close();
+  });
+
+  test('a write to each snapshot table after a refresh triggers another',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final snapshots = service();
+
+    snapshots.scheduleRefresh();
+    await pumpUntil(() => calls.isNotEmpty);
+    expect(saves(), 1);
+
+    // A late recipe change — a catalog sync committing after start-up
+    // writes recipe rows without notifying any provider.
+    await db
+        .into(db.recipes)
+        .insert(
+          RecipesCompanion.insert(
+            id: 'recipe-new',
+            brewingMethodId: 'method-1',
+            coffeeAmount: 14,
+            waterAmount: 240,
+            waterTemp: 92,
+            brewTime: 170,
+          ),
+        );
+    await pumpUntil(() => saves() >= 2);
+    expect(saves(), 2, reason: 'a recipes row alone triggers a refresh');
+
+    await db
+        .into(db.recipeLocalizations)
+        .insert(
+          RecipeLocalizationsCompanion.insert(
+            id: 'recipe-new-en',
+            recipeId: 'recipe-new',
+            locale: 'de',
+            name: 'Neues Rezept',
+            grindSize: 'Fein',
+            shortDescription: 'Beschreibung',
+          ),
+        );
+    await pumpUntil(() => saves() >= 3);
+    expect(saves(), 3, reason: 'so does a recipeLocalizations row');
+
+    await brew('stat-new', 'recipe-live', brewC.add(const Duration(hours: 1)));
+    await pumpUntil(() => saves() >= 4);
+    expect(saves(), 4, reason: 'and a new brew in userStats');
+  });
+
+  test('disposing cancels the table subscription: late writes refresh '
+      'nothing', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final snapshots = service();
+
+    snapshots.scheduleRefresh();
+    await pumpUntil(() => calls.isNotEmpty);
+    expect(saves(), 1);
+
+    snapshots.dispose();
+    await brew('stat-after-dispose', 'recipe-live', brewC.add(const Duration(hours: 2)));
+    await settle();
+
+    expect(saves(), 1, reason: 'the subscription no longer ticks the queue');
   });
 }

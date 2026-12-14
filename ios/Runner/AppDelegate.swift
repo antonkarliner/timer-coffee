@@ -220,27 +220,39 @@ import flutter_local_notifications
   private static let widgetAppGroup = "group.timer.coffee"
 
   /// Stores the snapshot whole, as Data, in the app group's defaults and
-  /// reloads the widget timelines. One key, one JSON value: the extension
-  /// never decodes a half-updated state.
+  /// asks WidgetKit to reload the widget timelines. One key, one JSON
+  /// value: the extension never decodes a half-updated state.
   private func saveWidgetSnapshot(_ json: String, result: @escaping FlutterResult) {
     guard let data = json.data(using: .utf8) else {
       result(FlutterError(code: "ENCODE_FAILED", message: "Snapshot is not UTF-8 encodable", details: nil))
       return
     }
-    let defaults = UserDefaults(suiteName: AppDelegate.widgetAppGroup)
-    defaults?.set(data, forKey: AppDelegate.widgetSnapshotKey)
+    guard let defaults = UserDefaults(suiteName: AppDelegate.widgetAppGroup) else {
+      // The suite is what the widget extension reads through; without it a
+      // snapshot could never be seen. Report the failure instead of
+      // pretending the write happened.
+      result(FlutterError(code: "APP_GROUP_UNAVAILABLE", message: "Could not open the widget app group \(AppDelegate.widgetAppGroup)", details: nil))
+      return
+    }
+    defaults.set(data, forKey: AppDelegate.widgetSnapshotKey)
     reloadWidgetTimelines(result: result)
   }
 
-  /// Removes the snapshot — a sign-out with no account left — and reloads
-  /// the timelines, so no tile keeps showing the account that just left.
+  /// Removes the snapshot — a sign-out with no account left — and asks
+  /// WidgetKit to reload the timelines, so no tile keeps showing the
+  /// account that just left.
   private func clearWidgetSnapshot(result: @escaping FlutterResult) {
-    UserDefaults(suiteName: AppDelegate.widgetAppGroup)?.removeObject(
-      forKey: AppDelegate.widgetSnapshotKey
-    )
+    guard let defaults = UserDefaults(suiteName: AppDelegate.widgetAppGroup) else {
+      result(FlutterError(code: "APP_GROUP_UNAVAILABLE", message: "Could not open the widget app group \(AppDelegate.widgetAppGroup)", details: nil))
+      return
+    }
+    defaults.removeObject(forKey: AppDelegate.widgetSnapshotKey)
     reloadWidgetTimelines(result: result)
   }
 
+  /// Asks WidgetKit to reload every widget timeline. This is a request,
+  /// not a confirmation: WidgetKit schedules the reload, and whether the
+  /// displayed tile actually refreshed is not reported back here.
   private func reloadWidgetTimelines(result: @escaping FlutterResult) {
     WidgetCenter.shared.reloadAllTimelines()
     result(true)

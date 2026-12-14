@@ -515,7 +515,14 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   }
 
   void _libraryChanged() {
-    if (mounted && _owner != widget.store.localOwnerId) setState(_prepare);
+    if (!mounted || _owner == widget.store.localOwnerId) return;
+    // The account that is leaving must not keep its snapshot up while the
+    // next partition loads, and the old app state — with its snapshot
+    // service — is going away. Clear straight over the channel before the
+    // new partition is prepared; the new state's first write publishes the
+    // new account's data, or an empty snapshot.
+    unawaited(WidgetSnapshotService.clearPlatformSnapshot());
+    setState(_prepare);
   }
 
   @override
@@ -834,10 +841,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
 
   /// Builds and writes the Home Screen widget snapshot (S08-16 phase 1).
   /// The database is ready before this state exists — `_prepareAccountApp`
-  /// awaited it — so the first write can be scheduled at once.
+  /// awaited it — so the first write can be scheduled at once. Null off
+  /// iOS: the channel's native side is iOS-only, so nothing is wired there.
   WidgetSnapshotService? _widgetSnapshots;
-  RecipeProvider? _recipeProviderForWidgetSnapshots;
-  UserRecipeProvider? _userRecipeProviderForWidgetSnapshots;
 
   /// Counts shortcut refreshes: a run that was superseded, or whose state
   /// was disposed while it read the database, must not publish.
@@ -892,23 +898,23 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       widget.widgetLinkInbox.routerReady();
       _onAppShortcutsRefreshTick();
     });
-    // Brews saved, deleted, restored or edited and the brew sync notify
-    // [UserStatProvider]; recipe deletions, restorations, renames and
-    // syncs notify the recipe providers; a language change notifies
-    // [ResolvedAppLocale]. Every tick lands in one coalesced write.
-    _widgetSnapshots = WidgetSnapshotService(
-      database: widget.database,
-      localeLanguageCode:
-          () =>
-              ResolvedAppLocale.languageCode.value ??
-              widget.initialLocale.languageCode,
-      brewingMethods: widget.brewingMethods,
-    );
-    widget.userStatProvider.addListener(_onWidgetSnapshotTick);
-    ResolvedAppLocale.languageCode.addListener(_onWidgetSnapshotTick);
-    widget.accountDataStore.addListener(_onWidgetSnapshotAccountChanged);
-    _listenForWidgetSnapshotRecipeChanges(framesLeft: 10);
-    _widgetSnapshots!.scheduleRefresh();
+    // The Home Screen widget snapshot (S08-16). Nothing here is wired off
+    // iOS: the service is a no-op there, so the state also skips
+    // constructing it, subscribing and scheduling. Brews, recipe changes
+    // and syncs reach it through its own Drift table subscription; a
+    // language change still comes through [ResolvedAppLocale].
+    if (WidgetSnapshotService.isPlatformSupported) {
+      _widgetSnapshots = WidgetSnapshotService(
+        database: widget.database,
+        localeLanguageCode:
+            () =>
+                ResolvedAppLocale.languageCode.value ??
+                widget.initialLocale.languageCode,
+        brewingMethods: widget.brewingMethods,
+      );
+      ResolvedAppLocale.languageCode.addListener(_onWidgetSnapshotTick);
+      _widgetSnapshots!.scheduleRefresh();
+    }
     unawaited(
       _syncNotificationMilestone(
         widget.onboardingService,
@@ -971,15 +977,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     widget.userStatProvider.removeListener(_onAppShortcutsRefreshTick);
     ResolvedAppLocale.languageCode.removeListener(_onAppShortcutsRefreshTick);
     widget.onboardingService.removeListener(_onAppShortcutsRefreshTick);
-    widget.userStatProvider.removeListener(_onWidgetSnapshotTick);
-    ResolvedAppLocale.languageCode.removeListener(_onWidgetSnapshotTick);
-    widget.accountDataStore.removeListener(_onWidgetSnapshotAccountChanged);
-    _recipeProviderForWidgetSnapshots?.removeListener(_onWidgetSnapshotTick);
-    _userRecipeProviderForWidgetSnapshots?.removeListener(
-      _onWidgetSnapshotTick,
-    );
+    if (_widgetSnapshots != null) {
+      ResolvedAppLocale.languageCode.removeListener(_onWidgetSnapshotTick);
+      _widgetSnapshots!.dispose();
+    }
     widget.widgetLinkInbox.detach(_handleWidgetLink);
-    _widgetSnapshots?.dispose();
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
     _notificationMilestoneSubscription?.cancel();
@@ -1063,46 +1065,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  /// Any change the widget snapshot reflects — brews, recipe changes, syncs,
-  /// a language change — queues one coalesced write of it.
+  /// Any change the widget snapshot reflects — a language change here; the
+  /// brew, recipe and sync changes through the service's Drift table
+  /// subscription — queues one coalesced write of it.
   void _onWidgetSnapshotTick() {
     _widgetSnapshots?.scheduleRefresh();
-  }
-
-  /// A sign-out with no account left clears the snapshot at once: while the
-  /// next partition loads, the widget must not keep showing the account
-  /// that just left. A sign-in or an account switch rebuilds this app under
-  /// a new partition instead, and the new state's first write publishes
-  /// that account's data — or a cleared snapshot for an empty library.
-  void _onWidgetSnapshotAccountChanged() {
-    if (!mounted) return;
-    if (widget.accountDataStore.localOwnerId == null) {
-      unawaited(_widgetSnapshots?.clearSnapshot());
-    }
-  }
-
-  /// Adds the widget-snapshot tick to the recipe providers, which exist
-  /// only under the provider tree below the router's first page, so the
-  /// call retries for a few frames like [_showLibraryNotices].
-  void _listenForWidgetSnapshotRecipeChanges({int framesLeft = 0}) {
-    if (!mounted || _recipeProviderForWidgetSnapshots != null) return;
-    final context = widget.appRouter.navigatorKey.currentContext;
-    if (context == null || !context.mounted) {
-      if (framesLeft == 0) return;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _listenForWidgetSnapshotRecipeChanges(
-          framesLeft: framesLeft - 1,
-        ),
-      );
-      WidgetsBinding.instance.ensureVisualUpdate();
-      return;
-    }
-    final recipes = context.read<RecipeProvider>();
-    final userRecipes = context.read<UserRecipeProvider>();
-    recipes.addListener(_onWidgetSnapshotTick);
-    userRecipes.addListener(_onWidgetSnapshotTick);
-    _recipeProviderForWidgetSnapshots = recipes;
-    _userRecipeProviderForWidgetSnapshots = userRecipes;
   }
 
   /// Opens a tapped home-screen shortcut, following the notification

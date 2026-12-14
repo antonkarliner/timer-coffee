@@ -1,8 +1,14 @@
 import 'package:coffee_timer/app_router.dart';
 import 'package:coffee_timer/app_router.gr.dart';
 
-/// Custom URL schemes the app registers (`timercoffee`, plus the legacy
-/// `timercofee` typo on Android and the `app` scheme used in push payloads).
+/// Custom URL schemes the app's Dart routing accepts (`timercoffee`, plus
+/// the legacy `timercofee` typo on Android and the `app` scheme).
+///
+/// `app` (including `app://brew`) is an internal alias — used in push
+/// payloads and in links the app composes for itself — not a scheme the OS
+/// can launch: iOS registers only `timercoffee`, so a widget tile, an email
+/// or a web page must open a `timercoffee` URL. A link that reaches the app
+/// through the OS with the `app` scheme can only come from inside it.
 const appDeepLinkSchemes = {'timercoffee', 'timercofee', 'app'};
 
 /// The host of the Brew tab link (`timercoffee://brew`). The tab is the
@@ -25,10 +31,11 @@ bool isBrewTabAppDeepLink(Uri uri) {
   return uri.host.toLowerCase() == brewTabDeepLinkHost;
 }
 
-/// Whether [uri] is an app-scheme link a widget tile opened: the widgets'
-/// recipe links carry the query `source=widget`, because a widget's link
-/// cannot be told from any other link with the same URL. Such a link gets
-/// the home-screen shortcuts' onboarding gate; links from other apps and
+/// Whether [uri] is an app-scheme link a widget tile opened. A widget's
+/// link cannot be told from any other link with the same URL, so by a URL
+/// convention between the widget extension and this app, the widgets mark
+/// their recipe links with the query `source=widget`; such a link gets the
+/// home-screen shortcuts' onboarding gate, and links from other apps and
 /// from the web keep today's behaviour.
 bool isWidgetSourceAppDeepLink(Uri uri) {
   if (!appDeepLinkSchemes.contains(uri.scheme.toLowerCase())) return false;
