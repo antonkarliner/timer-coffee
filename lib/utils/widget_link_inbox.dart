@@ -5,29 +5,37 @@ import 'app_logger.dart';
 /// Holds the widget links that arrive before anybody can act on them, and
 /// hands them over once one can.
 ///
-/// The platform delivers a widget tap as a push-route message at the first
-/// frame of the app — at a cold start that frame is the loading app, long
-/// before the account router exists, and a warm tap would otherwise reach
-/// auto_route, which closes every pageless route on top before it hands a
-/// link to the deep-link builder. The [WidgetLinkObserver] above both apps
-/// puts the widgets' links — the Brew tab link and links marked
-/// `source=widget` — in here instead, and the account state attaches its
-/// handler and signals when its router can navigate.
+/// iOS delivers a widget tap as a push-route message once the app has drawn
+/// its first frame — and drops it when that takes more than three seconds,
+/// which is why `main` draws one under the splash before it awaits
+/// anything. At a cold start that frame comes long before the account
+/// router exists, and a warm tap would otherwise reach auto_route, which
+/// closes every pageless route on top before it hands a link to the
+/// deep-link builder. The [WidgetLinkObserver] above every root the
+/// startup builds puts the widgets' links — the Brew tab link and links
+/// marked `source=widget` — in here instead, and the account state attaches
+/// its handler and signals when its router can navigate.
 class WidgetLinkInbox {
   Future<void> Function(Uri uri)? _handler;
   bool _routerReady = false;
-  bool _handling = false;
+
+  /// The attachment whose link is being handled, or whose handling has just
+  /// ended: while it is set a further link is dropped (see [_handle]). An
+  /// attachment and not a flag, so a handler that was detached meanwhile
+  /// can neither keep the next attachment out nor end its drop.
+  Future<void> Function(Uri uri)? _busyFor;
+  Timer? _window;
   Uri? _held;
-  Timer? _handlingWindow;
 
   /// Puts [uri] in the inbox. A link that arrives while another tap's
   /// navigation is still starting is dropped, so two deliveries of one tap
   /// never push two pages; the drop lasts only the short window after the
-  /// handler returned (see [_handle]). Anything earlier — no handler
+  /// handler returned (see [_handle]), and ends with its attachment.
+  /// Anything earlier — no handler
   /// attached yet, or the router not ready — is held until it can be
   /// handled; the newest tap replaces an older held one.
   void deliver(Uri uri) {
-    if (_handling) return;
+    if (_busyFor != null) return;
     if (!_routerReady || _handler == null) {
       _held = uri;
       return;
@@ -53,10 +61,25 @@ class WidgetLinkInbox {
   /// detaches before the next state attaches; should the order ever be the
   /// other way around — or two handlers race — a stale handler must not
   /// remove the current one. A link delivered in between is held.
+  ///
+  /// The drop window goes with the handler: a tap that arrives before the
+  /// next attachment is for whoever attaches next.
   void detach(Future<void> Function(Uri uri) handler) {
     if (_handler != handler) return;
     _handler = null;
     _routerReady = false;
+    _held = null;
+    _window?.cancel();
+    _window = null;
+    _busyFor = null;
+  }
+
+  /// Drops a link that is held. The account shell calls this when the owner
+  /// changes before any handler has attached: a tap that arrived while the
+  /// leaving owner's library was still loading has no handler whose detach
+  /// would clear it, and must not be pushed into the next owner's library.
+  /// A tap from now on is held for the incoming owner as usual.
+  void discardHeld() {
     _held = null;
   }
 
@@ -73,8 +96,7 @@ class WidgetLinkInbox {
   Future<void> _handle(Uri uri) async {
     final handler = _handler;
     if (handler == null) return;
-    _handling = true;
-    _handlingWindow?.cancel();
+    _busyFor = handler;
     try {
       await handler(uri);
     } catch (error, stackTrace) {
@@ -84,17 +106,25 @@ class WidgetLinkInbox {
         stackTrace: stackTrace,
       );
     } finally {
-      // The handler ends with its own work — the gate, the shortcut's pops,
-      // the push being issued — and does not wait for the pushed page's
-      // life. The drop survives a short window after it returned, so two
-      // deliveries in one turn still give one push. A timer, not a frame:
-      // nothing schedules frames while the app is hidden or paused, and a
-      // drop must not last until the first frame after resume.
-      _handlingWindow?.cancel();
-      _handlingWindow = Timer(const Duration(milliseconds: 300), () {
-        _handling = false;
-        _handlingWindow = null;
-      });
+      _endHandling(handler);
     }
+  }
+
+  /// Ends [handler]'s handling with its short drop window: the handler ends
+  /// with its own work — the gate, the shortcut's pops, the push being
+  /// issued — and does not wait for the pushed page's life, so the drop
+  /// survives a moment after it returned and two deliveries in one turn
+  /// still give one push. A timer, not a frame: nothing schedules frames
+  /// while the app is hidden or paused, and a drop must not last until the
+  /// first frame after resume. Another attachment has taken over since —
+  /// this handler was detached — then it is not this handler's to end.
+  void _endHandling(Future<void> Function(Uri uri) handler) {
+    if (_busyFor != handler) return;
+    _window = Timer(const Duration(milliseconds: 300), () {
+      if (_busyFor == handler) {
+        _busyFor = null;
+        _window = null;
+      }
+    });
   }
 }
