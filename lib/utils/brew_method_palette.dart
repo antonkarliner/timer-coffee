@@ -108,10 +108,11 @@ int weekFillStep(int dayTotal) => (dayTotal - 1).clamp(0, 3);
 
 /// The tint painted in a day cell for [methodId] on a day of [dayTotal]
 /// brews: the base colour blended over [AppShareColors.paper] at the day's
-/// fill step (`Color.alphaBlend(base.withOpacity(a), paper)`, what the mock
-/// computes). An unknown method keeps the neutral ink ramp; on a divided day
-/// of 4+ brews its stripe is capped at the neutral's third step (50 %), the
-/// darkest tint the single ink numeral still reads on (A.11, point 8).
+/// fill step (`Color.alphaBlend` of the colour at alpha `a` over the paper,
+/// what the mock computes). An unknown method keeps the neutral ink ramp; on
+/// a divided day of 4+ brews its stripe is capped at the neutral's third step
+/// (50 %), the darkest tint the single ink numeral still reads on (A.11,
+/// point 8).
 Color weekCellTint(
   String methodId,
   int dayTotal, {
