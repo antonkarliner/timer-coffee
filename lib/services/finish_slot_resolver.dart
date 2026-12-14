@@ -176,11 +176,12 @@ enum FinishSlotCandidateId {
   layoutTry,
 
   /// The finish-screen duplicate of the home-screen launch popup (plan 039
-  /// Item C, Phase C2) — the second-registered **ask** candidate, ranked
+  /// Item C, Phase C2), ranked
   /// below [reviewNudge] per decision D3: bean-review eligibility is
   /// perishable (tied to a bag that gets consumed, expiring against a
   /// per-bean impression cap), whereas popup content persists across
-  /// sessions and already has an independent home-screen surface.
+  /// sessions and already has an independent home-screen surface. Only an
+  /// active campaign is an ask.
   whatsNew,
 
   /// One voluntary support invitation on the tenth brew.
@@ -257,7 +258,6 @@ const List<FinishSlotCandidateRegistration> kFinishSlotCandidates = [
   FinishSlotCandidateRegistration(
     id: FinishSlotCandidateId.whatsNew,
     resolvesSynchronously: false,
-    isAsk: true,
   ),
   FinishSlotCandidateRegistration(
     id: FinishSlotCandidateId.support,
@@ -573,7 +573,7 @@ class FinishSlotResolver {
   ///   `lastPopupId_<locale>` so a reflex-Close at home never suppresses
   ///   this exposure.
   ///
-  /// Finally consults [EngagementBudgetService.allowAsk] under
+  /// Active campaigns consult [EngagementBudgetService.allowAsk] under
   /// [EngagementSurface.finishPopup] with the popup id as the ask id — the
   /// same ask id the home popup records under [EngagementSurface.homePopup],
   /// so the two surfaces dedup against each other per
@@ -609,11 +609,13 @@ class FinishSlotResolver {
       return null;
     }
 
-    final allowed = await _budget.allowAsk(
-      surface: EngagementSurface.finishPopup,
-      askId: popup.id.toString(),
-    );
-    if (!allowed) return null;
+    if (popup.isCampaignActive &&
+        !await _budget.allowAsk(
+          surface: EngagementSurface.finishPopup,
+          askId: popup.id.toString(),
+        )) {
+      return null;
+    }
 
     return FinishSlotContent.whatsNew(popup: popup);
   }

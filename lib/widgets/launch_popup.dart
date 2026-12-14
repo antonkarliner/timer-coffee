@@ -140,36 +140,25 @@ class _LaunchPopupWidgetState extends State<LaunchPopupWidget> {
 
     if (!mounted) return;
 
-    // Set session guard before showing to avoid racing rebuilds
-    _shownThisSession = true;
-
-    AnalyticsService.maybeInstance?.track(
-      'popup_shown',
-      properties: {
-        'popup_id': popup.id,
-        'source_screen': _kSourceScreen,
-        'locale': locale,
-      },
-    );
-
-    // Record this exposure against the engagement budget (plan 039, Item C).
-    // A later finish-screen exposure of the same popup_id (Phase C2) dedups
-    // against this entry via EngagementBudgetService's popup-sharing rule.
-    final budgetService = widget.budgetServiceBuilder != null
-        ? widget.budgetServiceBuilder!(prefs)
-        : EngagementBudgetService(prefs: prefs);
-    await budgetService.recordAsk(
-      surface: EngagementSurface.homePopup,
-      askId: popup.id.toString(),
-    );
-
-    if (!mounted) return;
-
-    // Plan 052, Item A: an active campaign popup additionally renders the
-    // shared support block inside the dialog's scrollable content. The flag
-    // is captured once so the dialog tree (and the dismissal bookkeeping
-    // below) cannot flip if the campaign expires while the dialog is open.
+    // Only active campaigns share the engagement ask budget with Finish.
+    // Keep this classification fixed for the lifetime of the dialog.
     final campaignActive = popup.isCampaignActive;
+    final askId = popup.id.toString();
+    final budgetService = campaignActive
+        ? (widget.budgetServiceBuilder?.call(prefs) ??
+              EngagementBudgetService(prefs: prefs))
+        : null;
+    if (budgetService != null &&
+        !await budgetService.allowAsk(
+          surface: EngagementSurface.homePopup,
+          askId: askId,
+        )) {
+      return;
+    }
+    if (!mounted || _shownThisSession) return;
+
+    _shownThisSession = true;
+    var impressionRecorded = false;
     var campaignCtaTapped = false;
 
     // showDialog<bool> resolves to `true` only when the Close button popped
@@ -182,6 +171,22 @@ class _LaunchPopupWidgetState extends State<LaunchPopupWidget> {
     final closedExplicitly = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!context.mounted || impressionRecorded) return;
+          impressionRecorded = true;
+          AnalyticsService.maybeInstance?.track(
+            'popup_shown',
+            properties: {
+              'popup_id': popup.id,
+              'source_screen': _kSourceScreen,
+              'locale': locale,
+            },
+          );
+          await budgetService?.recordAsk(
+            surface: EngagementSurface.homePopup,
+            askId: askId,
+          );
+        });
         return AlertDialog(
           title: Text(
             popup.title ?? AppLocalizations.of(context)!.whatsnewtitle,
@@ -219,6 +224,8 @@ class _LaunchPopupWidgetState extends State<LaunchPopupWidget> {
         );
       },
     );
+
+    if (!impressionRecorded) return;
 
     // S04-01: a campaign CTA tap navigated away from the dialog (e.g. to
     // the donation screen), so the popup counts as acted-on rather than
