@@ -20,6 +20,7 @@ import '../utils/app_logger.dart';
 import '../widgets/gift_discount_chip.dart';
 import 'package:coffee_timer/config/supabase_endpoint_resolver.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/services/date_time_format_service.dart';
 import '../utils/region_labels.dart';
 import '../widgets/app_bar_title.dart';
 import '../widgets/base_buttons.dart';
@@ -458,8 +459,12 @@ class _GiftBoxOfferDetailScreenState extends State<GiftBoxOfferDetailScreen> {
   }
 
   String _formatDate(BuildContext context, DateTime date) {
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    return DateFormat.yMMMd(locale).format(date.toLocal());
+    final l10n = AppLocalizations.of(context)!;
+    final fmtSvc = context.watch<DateTimeFormatService>();
+    return DateFormat(
+      fmtSvc.datePattern(l10n.dateFormat),
+      l10n.localeName,
+    ).format(date.toLocal());
   }
 
   Widget _chip(String label, ThemeData theme,

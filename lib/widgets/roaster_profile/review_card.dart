@@ -68,13 +68,13 @@ class _ReviewCardState extends State<ReviewCard> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final fmtSvc = Provider.of<DateTimeFormatService>(context, listen: false);
+    final fmtSvc = context.watch<DateTimeFormatService>();
     final review = widget.review;
 
     final hasOrigin =
         review.beanOrigin != null && review.beanOrigin!.isNotEmpty;
     final roastDateLine = review.beanRoastDate != null
-        ? '${l10n.roastDate}: ${DateFormat(fmtSvc.datePattern(l10n.dateFormat)).format(review.beanRoastDate!)}'
+        ? '${l10n.roastDate}: ${DateFormat(fmtSvc.datePattern(l10n.dateFormat), l10n.localeName).format(review.beanRoastDate!)}'
         : null;
 
     return Card(

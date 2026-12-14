@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'localized_input_formatters.dart';
 import 'labeled_field.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -252,9 +252,7 @@ class _NumericTextFieldState extends State<NumericTextField> {
       autofocus: widget.autofocus,
       controller: _controller,
       inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          RegExp(widget.allowDecimal ? r'^\d+\.?\d*' : r'^\d+'),
-        ),
+        localizedNumberInput(decimal: widget.allowDecimal),
       ],
       validator: _validateInput,
       onChanged: (value) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'localized_input_formatters.dart';
 
 import '../../theme/design_tokens.dart';
 
@@ -162,6 +163,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.field),
                     child: Row(
+                      textDirection: TextDirection.ltr,
                       children: List.generate(widget.length, (index) {
                         final isActive =
                             widget.enabled &&
@@ -210,9 +212,11 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
                   enabled: widget.enabled,
                   autofocus: widget.autofocus,
                   keyboardType: TextInputType.number,
+                  textDirection: TextDirection.ltr,
                   textInputAction: TextInputAction.done,
                   autofillHints: const [AutofillHints.oneTimeCode],
                   inputFormatters: [
+                    normalizeDigits,
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(widget.length),
                   ],

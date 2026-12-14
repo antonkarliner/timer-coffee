@@ -433,7 +433,7 @@ class _AccountScreenState extends State<AccountScreen> {
       AppLogger.error("Error picking/cropping image", errorObject: e);
       if (mounted) {
         scaffoldMessenger.showSnackBar(
-          SnackBar(content: Text(l10n.updatePictureError(e.toString()))),
+          SnackBar(content: Text(l10n.updatePictureError)),
         ); // Use localization
       }
     }
@@ -492,9 +492,6 @@ class _AccountScreenState extends State<AccountScreen> {
 
       final moderationResult = moderationResponse.data as Map<String, dynamic>;
       if (moderationResult['safe'] != true) {
-        final reason =
-            moderationResult['reason'] ??
-            l10n.moderationReasonDefault; // Use localization
         AnalyticsService.maybeInstance?.track(
           'profile_updated',
           properties: const {
@@ -504,7 +501,12 @@ class _AccountScreenState extends State<AccountScreen> {
           },
         );
         reported = true;
-        throw Exception(l10n.moderationFailedBody(reason)); // Use localization
+        if (mounted) {
+          scaffoldMessenger.showSnackBar(
+            SnackBar(content: Text(l10n.profilePhotoRejected)),
+          );
+        }
+        return;
       }
       AppLogger.debug("Moderation passed for profile picture.");
 
@@ -576,7 +578,7 @@ class _AccountScreenState extends State<AccountScreen> {
       AppLogger.error("Error processing/uploading image", errorObject: e);
       if (mounted) {
         scaffoldMessenger.showSnackBar(
-          SnackBar(content: Text(l10n.updatePictureError(e.toString()))),
+          SnackBar(content: Text(l10n.updatePictureError)),
         ); // Use localization
       }
     } finally {

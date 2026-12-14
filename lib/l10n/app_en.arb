@@ -9,7 +9,7 @@
   "@supportMilestoneAlready": {"description": "Dismisses Finish support prompts for people who already support the app, including elsewhere."},
   "monthlySupport": "Monthly support",
   "oneTimeCoffee": "One-time coffee",
-  "monthlySupportAeropress": "Aeropress Supporter",
+  "monthlySupportAeropress": "AeroPress Supporter",
   "monthlySupportPourOver": "Pour-over Supporter",
   "monthlySupportChemex": "Chemex Supporter",
   "monthlySupportPrice": "{price}/month",
@@ -35,8 +35,8 @@
   "scanNotNow": "Not now",
 
   "@@locale": "en",
-  "beansStatsSectionTitle": "Beans stats",
-  "totalBeansBrewedLabel": "Total beans brewed",
+  "beansStatsSectionTitle": "Bean stats",
+  "totalBeansBrewedLabel": "Distinct coffees brewed",
   "newBeansTriedLabel": "New beans tried",
   "originsExploredLabel": "Origins explored",
   "regionsExploredLabel": "Regions explored",
@@ -44,8 +44,9 @@
   "favoriteRoastersLabel": "Favorite roasters",
   "topOriginsLabel": "Top origins",
   "topRegionsLabel": "Top regions",
-  "lastrecipe": "Most Recently Used Recipe:",
-  "userRecipesTitle": "Your Recipes",
+  "lastrecipe": "Most Recently Used Recipe: {recipeName}",
+  "@lastrecipe": {"description": "Most recent recipe, used as the label, tooltip and accessible name.", "placeholders": {"recipeName": {"type": "String"}}},
+  "userRecipesTitle": "Your recipes",
   "userRecipesSectionCreated": "Created by you",
   "userRecipesSectionImported": "Imported by you",
   "userRecipesEmpty": "No recipes found",
@@ -67,20 +68,20 @@
   "author": "Author",
   "authortext": "Timer.Coffee App is created by Anton Karliner, a coffee enthusiast, media specialist, and photojournalist. I hope that this app will help you enjoy your coffee. Feel free to contribute on GitHub.",
   "contributors": "Contributors",
-  "errorLoadingContributors": "Error loading Contributors",
+  "errorLoadingContributors": "Couldn’t load contributors",
   "license": "License",
   "licensetext": "This application is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.",
   "licensebutton": "Read the GNU General Public License v3",
   "website": "Website",
   "sourcecode": "Source code",
   "support": "Buy me a coffee",
-  "supportButtonLabel": "Support",
+  "supportButtonLabel": "Contact support",
   "allrecipes": "All Recipes",
   "favoriterecipes": "Favorite Recipes",
   "coffeeamount": "Coffee amount (g)",
   "wateramount": "Water amount (ml)",
-  "watertemp": "Water Temperature",
-  "grindsize": "Grind Size",
+  "watertemp": "Water temperature",
+  "grindsize": "Grind size",
   "lastGrindSuggestion": "Last time with this bean: {grind}",
   "@lastGrindSuggestion": {
     "placeholders": {
@@ -97,13 +98,9 @@
   "brewingprocess": "Brewing Process",
   "step": "Step",
   "seconds": "{count, plural, =0{seconds} =1{second} other{seconds}}",
-  "@seconds": {
-    "description": "Pluralization for seconds",
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "finishmsg": "Thanks for using Timer.Coffee! Enjoy your",
+  "@seconds": {"description": "Unit only. The caller supplies the number separately.", "placeholders": {"count": {"type": "int"}}},
+  "finishmsg": "Thanks for brewing with Timer.Coffee! Enjoy your coffee.\nBrewing method: {method}",
+  "@finishmsg": {"description": "End of the brew. The method is a name such as V60 or French press.", "placeholders": {"method": {"type": "String"}}},
   "coffeefact": "Coffee Fact",
   "home": "Home",
   "appversion": "App Version",
@@ -227,6 +224,7 @@
     }
   },
   "someoneJustBrewed": "Someone just brewed {recipeName}",
+  "@someoneJustBrewed": {"description": "Name of the recipe in the recent brew notification.", "placeholders": {"recipeName": {"type": "String"}}},
   "pulseSomeoneBrewed": "Someone brewed {recipeName}",
   "@pulseSomeoneBrewed": {
     "description": "Feed card text for a brew event with recipe name placeholder",
@@ -986,10 +984,10 @@
   "recipeCreationScreenRecipeNameLabel": "Recipe Name",
   "recipeCreationScreenShortDescriptionLabel": "Short Description",
   "recipeCreationScreenBrewingMethodLabel": "Brewing Method",
-  "recipeCreationScreenCoffeeAmountLabel": "Coffee Amount (g)",
-  "recipeCreationScreenWaterAmountLabel": "Water Amount (ml)",
-  "recipeCreationScreenWaterTempLabel": "Water Temperature (°C)",
-  "recipeCreationScreenGrindSizeLabel": "Grind Size",
+  "recipeCreationScreenCoffeeAmountLabel": "Coffee amount (g)",
+  "recipeCreationScreenWaterAmountLabel": "Water amount (ml)",
+  "recipeCreationScreenWaterTempLabel": "Water temperature (°C)",
+  "recipeCreationScreenGrindSizeLabel": "Grind size",
   "recipeCreationScreenTotalBrewTimeLabel": "Total Brew Time:",
   "recipeCreationScreenMinutesLabel": "Minutes",
   "recipeCreationScreenSecondsLabel": "Seconds",
@@ -1164,7 +1162,7 @@
     }
   },
   "dismiss": "Dismiss",
-  "reviewRecipeButton": "Review Recipe",
+  "reviewRecipeButton": "Check recipe",
   "signInRequiredTitle": "Sign In Required",
   "signInRequiredBodyShare": "You need to sign in to share your own recipes.",
   "syncSuccess": "Sync successful!",
@@ -1261,16 +1259,12 @@
       }
     }
   },
-  "updatePictureError": "Failed to update profile picture: {error}",
-  "@updatePictureError": {
-    "description": "Error message when updating profile picture fails",
-    "placeholders": {
-      "error": {
-        "type": "String",
-        "example": "Upload error"
-      }
-    }
-  },
+  "updatePictureError": "Failed to update profile picture.",
+  "profilePhotoRejected": "This photo can’t be used as your profile picture. Choose another photo.",
+  "@profilePhotoRejected": {"description": "Photo rejected by moderation. Do not display the raw moderation result."},
+  "webDescription": "Brew better coffee with Timer.Coffee.",
+  "@webDescription": {"description": "Page description for the web app."},
+  "@updatePictureError": {"description": "A profile picture update or removal failed."},
   "updatePictureSuccess": "Profile picture updated successfully!",
   "deletePictureTooltip": "Delete Picture",
   "account": "Account",
@@ -1376,20 +1370,27 @@
   "dateFieldClearButtonTooltip": "Clear date",
   "chipInputDuplicateError": "This tag is already added",
   "chipInputMaxTagsError": "Maximum number of tags reached ({maxChips})",
+  "@chipInputMaxTagsError": {"description": "Maximum number of tags allowed.", "placeholders": {"maxChips": {"type": "int", "format": "decimalPattern"}}},
   "chipInputHintText": "Add a tag...",
   "unitFieldRequiredError": "This field is required",
   "unitFieldInvalidNumberError": "Please enter a valid number",
   "unitFieldMinValueError": "Value must be at least {min}",
+  "@unitFieldMinValueError": {"description": "Lower limit for this field.", "placeholders": {"min": {"type": "num", "format": "decimalPattern"}}},
   "unitFieldMaxValueError": "Value must be at most {max}",
+  "@unitFieldMaxValueError": {"description": "Upper limit for this field.", "placeholders": {"max": {"type": "num", "format": "decimalPattern"}}},
   "numericFieldRequiredError": "This field is required",
   "numericFieldInvalidNumberError": "Please enter a valid number",
   "numericFieldMinValueError": "Value must be at least {min}",
+  "@numericFieldMinValueError": {"description": "Lower limit for this field.", "placeholders": {"min": {"type": "num", "format": "decimalPattern"}}},
   "numericFieldMaxValueError": "Value must be at most {max}",
+  "@numericFieldMaxValueError": {"description": "Upper limit for this field.", "placeholders": {"max": {"type": "num", "format": "decimalPattern"}}},
   "dropdownSearchHintText": "Type to search...",
   "dropdownSearchLoadingError": "Error loading suggestions: {error}",
+  "@dropdownSearchLoadingError": {"description": "Error while loading suggestions.", "placeholders": {"error": {"type": "String"}}},
   "dropdownSearchNoResults": "No results found",
   "dropdownSearchLoading": "Searching...",
   "dropdownSearchUseCustomEntry": "Use \"{currentQuery}\"",
+  "@dropdownSearchUseCustomEntry": {"description": "Use the search text as a custom entry.", "placeholders": {"currentQuery": {"type": "String"}}},
   "requiredInfoSubtitle": "* Required",
   "inventoryWeightExample": "e.g., 250.5",
   "unsavedChangesTitle": "Unsaved Changes",
@@ -1454,7 +1455,7 @@
   "notificationsEnabled": "Enabled",
   "holidayGiftBoxTitle": "Holiday Gift Box",
   "holidayGiftBoxInfoTrigger": "What is this?",
-  "holidayGiftBoxInfoBody": "Curated seasonal offers from partners. Links are not affiliate - our goal is simply to bring a bit of joy to Timer.Coffee users these holidays. Pull to refresh anytime.",
+  "holidayGiftBoxInfoBody": "Seasonal offers from our partners. We don’t earn a commission on these links. We just want to share some holiday cheer with the Timer.Coffee community. Pull down to refresh.",
   "holidayGiftBoxNoOffers": "No offers available right now.",
   "holidayGiftBoxNoOffersSub": "Pull to refresh or check back soon.",
   "holidayGiftBoxShowingRegion": "Showing offers for {region}",
@@ -1497,12 +1498,7 @@
     }
   },
   "holidayGiftBoxEndsInDays": "{days, plural, =0{Ends today} =1{Ends tomorrow} other{Ends in {days} days}}",
-  "@holidayGiftBoxEndsInDays": {
-    "description": "Relative expiry label for Gift Box offers (used when the offer ends within 7 days).",
-    "placeholders": {
-      "days": {}
-    }
-  },
+  "@holidayGiftBoxEndsInDays": {"description": "Relative expiry label for Gift Box offers (used when the offer ends within 7 days).", "placeholders": {"days": {"type": "int", "format": "decimalPattern"}}},
   "holidayGiftBoxValidWhileAvailable": "Valid while available",
   "holidayGiftBoxUpdated": "Updated {date}",
   "@holidayGiftBoxUpdated": {
@@ -1812,7 +1808,7 @@
     }
   },
   "settingsBeanReviewNudge": "Bean review reminders",
-  "settingsBeanReviewNudgeSubtitle": "Asks for a review after you’ve brewed a bag 5 times",
+  "settingsBeanReviewNudgeSubtitle": "Asks for a review after 5 brews from a bag, or when you finish it after at least 2 brews",
   "settingsNotificationsToggle": "Enable notifications",
   "settingsMorningReminder": "Morning brew reminder",
   "settingsMorningReminderSubtitle": "Reminds you to brew every morning",
@@ -2660,7 +2656,7 @@
   "@extractionCalcHistoryChangeButton": {
     "description": "Small button next to the prefilled-from-history badge that reopens the recent-brews picker."
   },
-  "extractionCalcDetachTooltip": "Remove attached brew",
+  "extractionCalcDetachTooltip": "Unlink this brew",
   "@extractionCalcDetachTooltip": {
     "description": "Tooltip/accessibility label for the small close button that detaches the prefilled-from-history brew, clearing the badge without clearing entered numeric values."
   },
@@ -2842,7 +2838,7 @@
   "diaryBeans": "Beans",
   "diaryAnyBean": "Any bean",
   "@diaryAnyBean": {"description": "Summary shown when the Brew Diary bean filter has no selected beans."},
-  "diarySelectedBeanCount": "{count, plural, =1{1 bean selected} other{{count} beans selected}}",
+  "diarySelectedBeanCount": "{count, plural, one{{count} coffee selected} other{{count} coffees selected}}",
   "@diarySelectedBeanCount": {
     "description": "Summary of the number of beans selected in the Brew Diary filter.",
     "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "3"}}
@@ -2851,7 +2847,7 @@
   "@diaryChooseBeans": {"description": "Title of the Brew Diary bean filter chooser."},
   "diaryBeanSearch": "Search beans and roasters",
   "@diaryBeanSearch": {"description": "Label for searching beans and roasters in the Brew Diary filter."},
-  "diaryBeanCount": "{count, plural, =1{1 bean} other{{count} beans}}",
+  "diaryBeanCount": "{count, plural, one{{count} coffee} other{{count} coffees}}",
   "@diaryBeanCount": {
     "description": "Number of beans available for a roaster in the Brew Diary filter.",
     "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "12"}}
@@ -2998,7 +2994,7 @@
   "@journeyBetterTaste": {"description": "Accessibility label for the preferable taste result when Balanced is compared with Sour or Bitter."},
   "journeyMethodSelectorLabel": "Show progress for",
   "@journeyMethodSelectorLabel": {"description": "Visible label and accessibility label for the brewing-method selector that scopes only journey progress."},
-  "journeyProgressChartLabel": "{method} progress: {evaluated} of {total} attempts evaluated",
+  "journeyProgressChartLabel": "{method} progress. Brews rated: {evaluated} of {total}.",
   "@journeyProgressChartLabel": {
     "description": "Accessibility summary for a method-specific brew progress chart.",
     "placeholders": {
@@ -3393,11 +3389,11 @@
   "@tasteProfileIntro": {
     "description": "First line of the taste profile screen’s summary; explains where the profile comes from."
   },
-  "tasteNotEnoughHistory": "Add at least 2 beans and log 3 brews, and we’ll work out what you like. You can already tell us below.",
+  "tasteNotEnoughHistory": "Add at least 2 coffees and log 3 brews to see your taste profile. You can already set your preferences below.",
   "@tasteNotEnoughHistory": {
     "description": "Shown instead of the summary lines when there is not enough history yet. The numbers (2 beans, 3 brews) are fixed thresholds — keep them."
   },
-  "tasteSummaryOrigins": "{shape, select, single{Origin you drink most: {items}} other{Origins you drink most: {items}}}",
+  "tasteSummaryOrigins": "{shape, select, single{Most common coffee origin: {items}} other{Most common coffee origins: {items}}}",
   "@tasteSummaryOrigins": {
     "description": "Summary line naming the coffee origins (producing countries) the user drinks most; shown only when there is enough history. {items} is one country name (shape = single) or two joined with “and” (shape = other); use the singular or plural wording accordingly.",
     "placeholders": {
@@ -3428,7 +3424,7 @@
       }
     }
   },
-  "tasteSummaryFlavors": "{shape, select, single{Flavor you drink most: {items}} other{Flavors you drink most: {items}}}",
+  "tasteSummaryFlavors": "{shape, select, single{Most common flavor note: {items}} other{Most common flavor notes: {items}}}",
   "@tasteSummaryFlavors": {
     "description": "Summary line naming the flavour families the user drinks most; shown only when there is enough history. {items} is one flavour name (shape = single) or two joined with “and” (shape = other); use the singular or plural wording accordingly.",
     "placeholders": {
@@ -3539,7 +3535,7 @@
       }
     }
   },
-  "tasteTimingNote": "Never applies right away. More and Less apply the next time your suggestions are rebuilt, within about an hour.",
+  "tasteTimingNote": "“Never” takes effect immediately. “More” and “Less” take effect when your suggestions refresh, usually within an hour.",
   "@tasteTimingNote": {
     "description": "Footer of the last section; explains when adjustments take effect. Never / More / Less are the choice labels above."
   },

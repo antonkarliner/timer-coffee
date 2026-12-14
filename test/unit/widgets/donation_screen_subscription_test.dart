@@ -281,7 +281,7 @@ void main() {
     try {
       await openScreen(tester);
       final monthly = find.bySemanticsLabel(
-        'Aeropress Supporter · €3.49/month',
+        'AeroPress Supporter · €3.49/month',
       );
       expect(monthly, findsOneWidget);
       await tester.tap(monthly);
@@ -393,7 +393,7 @@ void main() {
             child: SizedBox(
               width: scenario.width,
               child: AppElevatedButton(
-                label: 'Aeropress Supporter',
+                label: 'AeroPress Supporter',
                 detail: scenario.price,
                 icon: Icons.coffee,
                 onPressed: () {},
@@ -402,7 +402,7 @@ void main() {
           ),
         ),
       );
-      final title = tester.getRect(find.text('Aeropress Supporter'));
+      final title = tester.getRect(find.text('AeroPress Supporter'));
       final price = tester.getRect(find.text(scenario.price));
       expect(
         price.top >= title.bottom,

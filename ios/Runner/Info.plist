@@ -39,21 +39,27 @@
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
-		<string>ru</string>
-		<string>de</string>
-		<string>fr</string>
-		<string>es</string>
-		<string>ja</string>
-		<string>zh_CN</string>
-		<string>pt</string>
-		<string>pl</string>
 		<string>ar</string>
+		<string>de</string>
+		<string>el</string>
+		<string>es</string>
+		<string>fa</string>
+		<string>fi</string>
+		<string>fr</string>
+		<string>hr</string>
 		<string>id</string>
 		<string>it</string>
-		<string>tr</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>nb</string>
 		<string>nl</string>
-		<string>uk</string>
+		<string>pl</string>
+		<string>pt-PT</string>
 		<string>ro</string>
+		<string>ru</string>
+		<string>tr</string>
+		<string>uk</string>
+		<string>zh-Hans</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>Timer.Coffee</string>

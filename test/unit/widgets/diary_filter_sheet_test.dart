@@ -54,7 +54,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('diaryBeanOverview')));
     await tester.pumpAndSettle();
 
-    expect(find.text('10 beans'), findsNWidgets(10));
+    expect(find.text('10 coffees'), findsNWidgets(10));
 
     await tester.enterText(find.byType(TextFormField), 'Bean 03-07');
     await tester.pump();
@@ -118,7 +118,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('diaryFilterBack')));
     await tester.pumpAndSettle();
-    expect(find.text('2 beans selected'), findsOneWidget);
+    expect(find.text('2 coffees selected'), findsOneWidget);
 
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();

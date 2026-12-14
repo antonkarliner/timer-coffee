@@ -1,6 +1,8 @@
 import '../services/support_entry_point.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/services/date_time_format_service.dart';
+import 'package:provider/provider.dart';
 import 'package:coffee_timer/models/launch_popup_model.dart';
 import '../widgets/app_bar_title.dart';
 import '../widgets/smart_back_button.dart';
@@ -83,7 +85,11 @@ class _InfoScreenState extends State<InfoScreen> {
                     return const SizedBox.shrink();
                   }
                   final popups = snapshot.data!;
-                  final dateFormatter = DateFormat.yMMMd();
+                  final fmtSvc = context.watch<DateTimeFormatService>();
+                  final dateFormatter = DateFormat(
+                    fmtSvc.datePattern(l10n.dateFormat),
+                    l10n.localeName,
+                  );
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

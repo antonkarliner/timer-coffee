@@ -119,14 +119,8 @@ class FcmService {
     }
   }
 
-  String _normalizeLocaleCode(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return _fallbackLocale;
-    final normalized = trimmed.replaceAll('-', '_');
-    final primary = normalized.split('_').first.trim();
-    if (primary.isEmpty) return _fallbackLocale;
-    return primary.toLowerCase();
-  }
+  String _normalizeLocaleCode(String raw) =>
+      ResolvedAppLocale.primaryCode(raw) ?? _fallbackLocale;
 
   /// The language the app is rendered in, which is what translated broadcasts
   /// must target. The `locale` pref is only the fallback for a call made before

@@ -857,14 +857,14 @@ void main() {
     final temperatureLabel = find.byKey(
       const ValueKey('journeyComparisonLabel_temperature'),
     );
-    expect(
-      find.descendant(of: temperatureLabel, matching: find.text('Water')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: temperatureLabel, matching: find.text('Temperature')),
-      findsOneWidget,
-    );
+    final words = loc.watertemp.split(' ');
+    expect(words, hasLength(2));
+    for (final word in words) {
+      expect(
+        find.descendant(of: temperatureLabel, matching: find.text(word)),
+        findsOneWidget,
+      );
+    }
     expect(tester.takeException(), isNull);
   });
 

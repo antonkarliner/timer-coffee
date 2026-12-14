@@ -14,6 +14,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import '../utils/text_wrapping.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/recipe_model.dart';
 import '../providers/bean_review_provider.dart';
@@ -1214,7 +1215,9 @@ class _FinishScreenState extends State<FinishScreen> {
                       child: Semantics(
                         identifier: 'finishMessage',
                         child: Text(
-                          '${AppLocalizations.of(context)!.finishmsg} ${widget.brewingMethodName}!',
+                          AppLocalizations.of(context)!.finishmsg(
+                            isolateName(context, widget.brewingMethodName),
+                          ),
                           textAlign: TextAlign.center,
                           style: AppTextStyles.headline.copyWith(
                             fontWeight: FontWeight.w400,

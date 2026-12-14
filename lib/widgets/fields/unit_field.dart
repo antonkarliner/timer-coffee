@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'localized_input_formatters.dart';
 import '../../theme/design_tokens.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -363,7 +363,7 @@ class _UnitFieldState extends State<UnitField> {
           enabled: widget.enabled,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+            localizedNumberInput(decimal: true),
           ],
           validator: _validateInput,
           onFieldSubmitted: (value) {

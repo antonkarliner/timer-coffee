@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/brew_flow_async_context_test.mocks.dart';
 
@@ -16,8 +17,12 @@ void main() {
     WidgetTester tester, {
     required Locale locale,
     required bool isFavorite,
+    String? expectedDate,
+    String? ymd,
   }) async {
     final semantics = tester.ensureSemantics();
+    final service = DateTimeFormatService();
+    addTearDown(service.dispose);
     final coffeeBeansProvider = MockCoffeeBeansProvider();
     final bean = CoffeeBeansModel(
       beansUuid: 'bean-1',
@@ -37,7 +42,7 @@ void main() {
 
     await tester.pumpWidget(
       ChangeNotifierProvider<DateTimeFormatService>.value(
-        value: DateTimeFormatService(),
+        value: service,
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -57,6 +62,13 @@ void main() {
     final l10n = AppLocalizations.of(
       tester.element(find.byType(CoffeeBeansHeroHeader)),
     )!;
+    if (expectedDate != null) {
+      expect(find.text(expectedDate), findsOneWidget);
+      SharedPreferences.setMockInitialValues({});
+      await service.setDateStyle(DateStyle.ymd);
+      await tester.pumpAndSettle();
+      expect(find.text(ymd!), findsOneWidget);
+    }
     final parentData = tester
         .getSemantics(
           find.bySemanticsIdentifier('coffeeBeansHeroHeader_${bean.beansUuid}'),
@@ -152,4 +164,22 @@ void main() {
       isFavorite: true,
     );
   });
+
+  for (final (code, auto, ymd) in [
+    ('fr', '1 juil. 2026', '2026-07-01'),
+    ('ko', '2026년 7월 1일', '2026-07-01'),
+    ('fa', '۲۰۲۶/۰۷/۰۱', '۲۰۲۶-۰۷-۰۱'),
+  ]) {
+    testWidgets('roast date follows $code and an explicit override', (
+      tester,
+    ) async {
+      await verifyLocalizedSemantics(
+        tester,
+        locale: Locale(code),
+        isFavorite: false,
+        expectedDate: auto,
+        ymd: ymd,
+      );
+    });
+  }
 }

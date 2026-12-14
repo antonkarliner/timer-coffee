@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:coffee_timer/utils/bean_amount_format.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_router.gr.dart';
@@ -99,13 +100,13 @@ class _BeanJourneyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final formatService = context.read<DateTimeFormatService>();
+    final formatService = context.watch<DateTimeFormatService>();
     final newestBrew = stats
         .map((stat) => stat.createdAt)
         .reduce((current, date) => date.isAfter(current) ? date : current);
     final dateFormat = DateFormat(
       formatService.datePattern(loc.dateFormat),
-      Localizations.localeOf(context).toString(),
+      loc.localeName,
     );
     final summaryParts = [
       loc.diaryGroupBrewCount(stats.length),
@@ -190,7 +191,7 @@ class _BrewRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final recipeProvider = Provider.of<RecipeProvider>(context, listen: false);
-    final fmtSvc = Provider.of<DateTimeFormatService>(context, listen: false);
+    final fmtSvc = context.watch<DateTimeFormatService>();
     final loc = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final is24h =
@@ -198,7 +199,7 @@ class _BrewRow extends StatelessWidget {
     final timePattern = is24h ? 'HH:mm' : 'hh:mm a';
     final dateFormat = DateFormat(
       '${fmtSvc.datePattern(loc.dateFormat)} $timePattern',
-      Localizations.localeOf(context).toString(),
+      loc.localeName,
     );
 
     return FutureBuilder<List<String>>(
@@ -224,7 +225,7 @@ class _BrewRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '$methodName${loc.summarySeparator}${stat.coffeeAmount.toStringAsFixed(1)}g / ${stat.waterAmount.toStringAsFixed(0)}ml',
+                '$methodName${loc.summarySeparator}${loc.grams(stat.coffeeAmount)} / ${loc.milliliters(stat.waterAmount)}',
                 style: theme.textTheme.bodySmall,
               ),
               Text(

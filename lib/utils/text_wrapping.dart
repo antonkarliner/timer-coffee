@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 final RegExp _numberUnitWhitespace = RegExp(
   r'(\d)[ \t]+(?=[\p{L}°%])',
   unicode: true,
@@ -14,3 +16,10 @@ String keepNumbersWithUnits(String text) => text.replaceAllMapped(
   _numberUnitWhitespace,
   (match) => '${match[1]}\u00A0',
 );
+
+/// Let an inserted method or recipe name choose its own direction without
+/// reordering the surrounding Arabic or Persian label and punctuation.
+String isolateName(BuildContext context, String name) =>
+    Directionality.of(context) == TextDirection.rtl
+        ? '\u2068$name\u2069'
+        : name;

@@ -105,7 +105,7 @@ const Map<String, String> _fiFromOverrides = {
   'CC': 'Kookossaarista',
   'CK': 'Cookinsaarista',
   'FI': 'Suomesta',
-  'FK': 'Falkandinsaarista',
+  'FK': 'Falklandinsaarilta',
   'FO': 'Färsaarista',
   'GB': 'Yhdistyneestä kuningaskunnasta',
   'GR': 'Kreikasta',

@@ -3,3 +3,5 @@ class DocumentStub {
 }
 
 final document = DocumentStub();
+
+void setPageLanguage(String locale, String description) {}

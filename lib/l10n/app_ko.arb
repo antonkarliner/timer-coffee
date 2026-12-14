@@ -19,11 +19,11 @@
   "supportStorePartial": "일부 옵션을 불러오지 못했습니다.",
   "supportStoreUnavailable": "현재 이 상품들을 구매할 수 없습니다.",
   "scanReviewTitle": "스캔 결과 확인",
-  "scanUseAsCover": "커버로 사용",
+  "scanUseAsCover": "표지 사진으로 사용",
   "scanAddDate": "날짜 추가",
   "scanNotNow": "나중에",
   "@@locale": "ko",
-  "reviewRequiresOwnedBeans": "리뷰를 작성하려면 이 로스터의 원두를 추가하세요.",
+  "reviewRequiresOwnedBeans": "리뷰를 작성하려면 이 로스터리의 원두를 추가하세요.",
   "@reviewRequiresOwnedBeans": {
     "description": "Hint shown when the user cannot write a review because they have not logged any beans from this roaster"
   },
@@ -32,7 +32,7 @@
     "description": "Number of bean bags from this roaster logged by all users (incl. anonymous), shown on the roaster profile"
   },
   "beansStatsSectionTitle": "원두 통계",
-  "totalBeansBrewedLabel": "사용한 원두 총량",
+  "totalBeansBrewedLabel": "사용한 원두 종류 수",
   "newBeansTriedLabel": "처음 시도한 원두",
   "originsExploredLabel": "탐색한 원산지",
   "regionsExploredLabel": "탐색한 지역",
@@ -40,7 +40,7 @@
   "favoriteRoastersLabel": "좋아하는 로스터리",
   "topOriginsLabel": "상위 원산지",
   "topRegionsLabel": "상위 지역",
-  "lastrecipe": "가장 최근 사용된 레시피:",
+  "lastrecipe": "가장 최근 사용된 레시피: {recipeName}",
   "userRecipesTitle": "내 레시피",
   "userRecipesSectionCreated": "직접 만든 레시피",
   "userRecipesSectionImported": "가져온 레시피",
@@ -72,7 +72,7 @@
   "support": "커피 사주기",
   "supportButtonLabel": "문의하기",
   "allrecipes": "모든 레시피",
-  "favoriterecipes": "좋아하는 레시피",
+  "favoriterecipes": "즐겨찾기 레시피",
   "coffeeamount": "커피 양 (g)",
   "wateramount": "물 양 (ml)",
   "watertemp": "물 온도",
@@ -88,14 +88,8 @@
   "brewingprocess": "추출 과정",
   "step": "단계",
   "seconds": "{count, plural, =0{초} =1{초} other{초}}",
-  "@seconds": {
-    "description": "Pluralization for seconds",
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "finishmsg": "Timer.Coffee 사용 감사해요! 즐거운",
-  "coffeefact": "커피 사실",
+  "finishmsg": "Timer.Coffee를 이용해 주셔서 감사해요! 커피 맛있게 드세요.\n추출 방식: {method}",
+  "coffeefact": "커피 상식",
   "home": "홈",
   "appversion": "앱 버전",
   "tipsmall": "작은 커피 사기",
@@ -141,7 +135,7 @@
   "noFavoriteRecipesTitle": "아직 즐겨찾기가 없습니다",
   "noFavoriteRecipesCta": "레시피 둘러보기",
   "explore": "탐색",
-  "dateFormat": "MMM d, yyyy",
+  "dateFormat": "yyyy년 M월 d일",
   "timeFormat": "hh:mm a",
   "brewdiary": "브루잉 일지",
   "brewdiarynotfound": "항목을 찾을 수 없습니다",
@@ -169,7 +163,7 @@
   "noInternetConnection": "인터넷 연결이 없습니다",
   "noInternetConnectionDesc": "이 콘텐츠를 보려면 인터넷에 연결하세요.",
   "error": "오류: {error}",
-  "someoneJustBrewed": "누군가 방금 {recipeName}을 추출했어요",
+  "someoneJustBrewed": "방금 누군가 내린 커피: {recipeName}",
   "timePeriodToday": "오늘",
   "timePeriodYesterday": "어제",
   "timePeriodThisWeek": "이번 주",
@@ -202,8 +196,8 @@
   "recipeDuplicateConfirmTitle": "레시피를 복제하시겠습니까?",
   "recipeDuplicateConfirmMessage": "이 작업을 수행하면 레시피 사본이 생성되어 독립적으로 편집할 수 있습니다. 계속하시겠습니까?",
   "confirmDeleteMessage": "이 항목을 삭제하시겠습니까? 삭제 후 몇 초 동안은 실행 취소할 수 있습니다.",
-  "removeFavorite": "좋아하는 목록에서 제거",
-  "addFavorite": "좋아하는 목록에 추가",
+  "removeFavorite": "즐겨찾기에서 삭제",
+  "addFavorite": "즐겨찾기에 추가",
   "toggleEditMode": "편집 모드 토글",
   "coffeeBeansDetails": "커피 원두 세부 정보",
   "edit": "편집",
@@ -236,7 +230,7 @@
   },
   "roastDateConfirmAction": "확인",
   "roastLevel": "로스팅 레벨",
-  "cuppingScore": "컵핑 점수",
+  "cuppingScore": "커핑 점수",
   "flavorProfile": "풍미 프로필",
   "tastingNotes": "시음 노트",
   "additionalNotes": "추가 노트",
@@ -284,7 +278,7 @@
   "enterRegion": "지역 입력",
   "enterTastingNotes": "시음 노트 입력",
   "enterElevation": "고도 입력",
-  "enterCuppingScore": "컵핑 점수 입력",
+  "enterCuppingScore": "커핑 점수 입력",
   "enterNotes": "노트 입력",
   "selectHarvestDate": "수확 날짜 선택",
   "selectRoastDate": "로스팅 날짜 선택",
@@ -344,7 +338,7 @@
   "selectRoaster": "로스터리 선택",
   "selectOrigin": "원산지 선택",
   "resetFilters": "필터 재설정",
-  "showFavoritesOnly": "좋아하는 것만 표시",
+  "showFavoritesOnly": "즐겨찾기만 표시",
   "apply": "적용",
   "selectSize": "크기 선택",
   "sizeStandard": "표준",
@@ -816,16 +810,9 @@
       }
     }
   },
-  "updatePictureError": "프로필 사진 업데이트 실패: {error}",
-  "@updatePictureError": {
-    "description": "Error message when updating profile picture fails",
-    "placeholders": {
-      "error": {
-        "type": "String",
-        "example": "Upload error"
-      }
-    }
-  },
+  "updatePictureError": "프로필 사진 업데이트 실패.",
+  "profilePhotoRejected": "이 사진은 프로필 사진으로 사용할 수 없어요. 다른 사진을 선택해 주세요.",
+  "webDescription": "Timer.Coffee로 더 맛있는 커피를 내려 보세요.",
   "updatePictureSuccess": "프로필 사진 업데이트 성공!",
   "deletePictureTooltip": "사진 삭제",
   "account": "계정",
@@ -849,11 +836,11 @@
   "@searchBeans": {
     "description": "Placeholder text for the search field in coffee beans screen"
   },
-  "favorites": "좋아하는",
+  "favorites": "즐겨찾기",
   "@favorites": {
     "description": "Label for favorites filter chip"
   },
-  "searchPrefix": "검색:",
+  "searchPrefix": "검색: ",
   "@searchPrefix": {
     "description": "Prefix for search filter chip"
   },
@@ -893,7 +880,7 @@
   "@unpublishRecipeDialogBullet1": {
     "description": "First privacy change bullet point"
   },
-  "unpublishRecipeDialogBullet2": "새 사용자 가져오기 방지",
+  "unpublishRecipeDialogBullet2": "새 사용자는 이 레시피를 가져올 수 없습니다",
   "@unpublishRecipeDialogBullet2": {
     "description": "Second privacy change bullet point"
   },
@@ -924,8 +911,8 @@
       }
     }
   },
-  "recipePublicTooltip": "레시피 공개 - 비공개로 만들기 탭",
-  "recipePrivateTooltip": "레시피 비공개 - 공유하여 공개 만들기",
+  "recipePublicTooltip": "공개 레시피입니다. 탭하면 비공개로 전환됩니다.",
+  "recipePrivateTooltip": "비공개 레시피입니다. 공유하면 공개로 전환됩니다.",
   "inventory": "재고",
   "amountLeft": "남은 양",
   "approxBrewsLeft": "{count, plural, =1{≈ 1회 추출 가능} other{≈ {count}회 추출 가능}}",
@@ -1042,12 +1029,6 @@
     }
   },
   "holidayGiftBoxEndsInDays": "{days, plural, =0{오늘 종료} =1{내일 종료} other{종료까지 {days}일}}",
-  "@holidayGiftBoxEndsInDays": {
-    "description": "Relative expiry label for Gift Box offers (used when the offer ends within 7 days).",
-    "placeholders": {
-      "days": {}
-    }
-  },
   "holidayGiftBoxValidWhileAvailable": "재고 소진 시까지 유효",
   "holidayGiftBoxUpdated": "{date} 업데이트",
   "@holidayGiftBoxUpdated": {
@@ -1069,7 +1050,7 @@
   "holidayGiftBoxLoadFailed": "혜택을 불러오지 못했습니다",
   "holidayGiftBoxOfferUnavailable": "혜택을 사용할 수 없습니다",
   "holidayGiftBoxBannerTitle": "홀리데이 기프트 박스를 확인하세요",
-  "holidayGiftBoxBannerCta": "오퍼 보기",
+  "holidayGiftBoxBannerCta": "혜택 보기",
   "regionEurope": "유럽",
   "regionNorthAmerica": "북아메리카",
   "regionAsia": "아시아",
@@ -1087,8 +1068,8 @@
   "inventorySetToZeroFail": "재고를 0으로 설정하는 데 실패했습니다",
   "pulseUserRecipe": "사용자 레시피",
   "refresh": "새로고침",
-  "pulseSomeoneBrewed": "누군가 {recipeName}을 추출했어요",
-  "pulseSomeoneFromBrewed": "{country}에서 누군가 {recipeName}을 추출했어요",
+  "pulseSomeoneBrewed": "누군가 내린 커피: {recipeName}",
+  "pulseSomeoneFromBrewed": "{country}에서 누군가 내린 커피: {recipeName}",
   "pulseTitle": "펄스",
   "hubPulseSubtitle": "실시간 추출 피드",
   "pulseLiveSummary": "실시간 요약",
@@ -1135,7 +1116,7 @@
     }
   },
   "coffeeJourneyMilestoneAddBeans": "첫 원두 추가하기",
-  "coffeeJourneyMilestoneFavorite": "레시피를 좋아하는 목록에 추가하기",
+  "coffeeJourneyMilestoneFavorite": "레시피를 즐겨찾기에 추가하기",
   "coffeeJourneyMilestoneStats": "추출 통계 확인하기",
   "coffeeJourneyMilestonePulse": "전 세계 사람들이 어떻게 추출하는지 보기",
   "coffeeJourneyMilestoneNotifications": "추출 알림 켜기",
@@ -1219,17 +1200,17 @@
   "notifBeanFreshnessTitle": "커피 내릴 시간이에요",
   "notifBeanFreshnessRestBody": "{beanName} 원두가 가장 맛있어질 때예요 — 잊지 말고 내려 보세요",
   "notifBeanFreshnessIdleBody": "가장 맛있는 시기가 지나기 전에 {beanName} 원두를 내려 보세요",
-  "notifBeanReviewNudgeTitle": "{roaster}의 {beanName}는 어땠나요?",
-  "notifBeanReviewNudgeTitleNoRoaster": "{beanName}는 어땠나요?",
+  "notifBeanReviewNudgeTitle": "{roaster}의 {beanName} 원두는 어땠나요?",
+  "notifBeanReviewNudgeTitleNoRoaster": "{beanName} 원두는 어땠나요?",
   "notifBeanReviewDepletionTitle": "{roaster}의 {beanName}, 다 마셨네요. 어땠나요?",
   "notifBeanReviewDepletionTitleNoRoaster": "{beanName}, 다 마셨네요. 어땠나요?",
   "notifBeanReviewNudgeBody": "탭해서 리뷰를 추가하세요.",
-  "notifBrewLaterTitle": "준비되면 {recipe}를 시작해 보세요",
+  "notifBrewLaterTitle": "준비되면 {recipe} 레시피로 시작해 보세요",
   "notifBrewLaterBody": "레시피를 열고 추출을 시작하세요.",
   "notifSecondBrewTitle": "다음 한 잔 준비되셨나요?",
   "notifSecondBrewBody": "{recipe} 레시피를 탭 한 번으로 열 수 있어요.",
   "settingsBeanReviewNudge": "원두 리뷰 알림",
-  "settingsBeanReviewNudgeSubtitle": "한 봉지를 5번 추출하면 리뷰를 요청합니다",
+  "settingsBeanReviewNudgeSubtitle": "같은 봉지의 원두로 5회 추출하거나 2회 이상 추출한 뒤 원두를 다 쓰면 리뷰를 요청합니다",
   "settingsNotificationsToggle": "알림 사용",
   "settingsMorningReminder": "아침 커피 알림",
   "settingsMorningReminderSubtitle": "매일 아침 추출을 알려줍니다",
@@ -1310,9 +1291,9 @@
   "selectBeanForReview": "원두 선택",
   "reviewBeanLabel": "원두",
   "submitReviewButton": "제출",
-  "finishReviewNudgeTitle": "{beanName}는 어땠나요?",
+  "finishReviewNudgeTitle": "{beanName} 원두는 어땠나요?",
   "finishReviewNudgeSubtitle": "{roasterName}",
-  "finishReviewNudgeDepletedSubtitle": "이 봉지를 다 마셨네요 — 어땠나요?",
+  "finishReviewNudgeDepletedSubtitle": "이 원두로 내린 커피를 다 드셨네요. 맛은 어땠나요?",
   "finishReviewNudgeWriteButton": "리뷰 작성하기",
   "finishReviewNudgeThanks": "감사합니다! 리뷰가 다른 커피 애호가들에게 도움이 됩니다.",
   "finishEvalSheetTitle": "이 추출 평가하기",
@@ -1323,7 +1304,7 @@
   "reviewsCount": "{count, plural, other{리뷰 {count}개}}",
   "reviewBrewMethodLabel": "추출 방법",
   "reviewBrewMethodHint": "추출 방법 선택",
-  "reviewWouldBuyAgainLabel": "다시 구매할까요?",
+  "reviewWouldBuyAgainLabel": "다시 구매할 의향이 있나요?",
   "reviewFlavorNotesLabel": "향미 노트",
   "tasteProfileAdvancedTitle": "풍미 프로필",
   "tasteBrightness": "밝기",
@@ -1384,7 +1365,7 @@
   "allCountries": "모든 국가",
   "roasterCountryCount": "{count, plural, other{로스터리 {count}곳}}",
   "roastersCatalogEmpty": "로스터리를 찾을 수 없습니다",
-  "roastersCatalogEmptySearch": "\"{query}\"와 일치하는 로스터리가 없습니다",
+  "roastersCatalogEmptySearch": "검색 결과에 일치하는 로스터리가 없습니다: “{query}”",
   "@roastersCatalogEmptySearch": {
     "placeholders": {
       "query": {
@@ -1505,7 +1486,7 @@
   "extractionCalcHistoryEmptyHint": "먼저 추출을 기록하세요 — 그런 다음 여기서 선택하면 이 계산기가 자동으로 채워집니다.",
   "extractionCalcHistoryPrefilledBadge": "{recipeName}에서 채움",
   "extractionCalcHistoryChangeButton": "변경",
-  "extractionCalcDetachTooltip": "첨부된 추출 제거",
+  "extractionCalcDetachTooltip": "추출 기록 연결 해제",
   "extractionCalcDoseLabel": "도징량 (g)",
   "extractionCalcBeverageLabel": "추출액 무게 (g)",
   "extractionCalcShotLabel": "샷 무게 (g)",
@@ -1538,7 +1519,7 @@
   "extractionCalcSaveButton": "이 브루잉에 저장",
   "extractionCalcSaveSuccess": "브루잉 일지에 저장되었습니다",
   "extractionCalcDiaryLine": "EY {ey}% · TDS {tds}%",
-  "extractionCalcDiaryAction": "추출량 계산",
+  "extractionCalcDiaryAction": "추출 수율 계산",
   "finishRatePrompt": "이 추출은 어땠나요?",
   "tasteFeedbackPrompt": "맛이 어땠나요?",
   "tasteSour": "신맛",
@@ -1550,18 +1531,18 @@
   "brewDiaryCalculate": "계산 →",
   "brewDiaryTasted": "맛",
   "brewDiaryAutoLogged": "추출 중 자동 기록됨",
-  "diarySearchHint": "추출 일지 검색",
+  "diarySearchHint": "브루잉 일지 검색",
   "diaryRatingFourPlus": "★4+",
   "diaryBookmarked": "저장됨",
   "diaryMarkBookmark": "북마크 추가",
   "diaryRemoveBookmark": "북마크에서 삭제",
-  "diaryFilterSheetTitle": "추출 일지 필터",
+  "diaryFilterSheetTitle": "브루잉 일지 필터",
   "diaryMethods": "추출 방식",
   "diaryBeans": "원두",
   "diaryAnyBean": "모든 원두",
   "diarySelectedBeanCount": "{count, plural, =1{원두 1개 선택됨} other{원두 {count}개 선택됨}}",
   "diaryChooseBeans": "원두 선택",
-  "diaryBeanSearch": "원두 및 로스터 검색",
+  "diaryBeanSearch": "원두 및 로스터리 검색",
   "diaryBeanCount": "{count, plural, =1{원두 1개} other{원두 {count}개}}",
   "diaryOrigins": "원산지",
   "diaryRating": "평점",
@@ -1592,14 +1573,14 @@
   "diaryOnThisDaySubtitle": "{label} · {method}",
   "diaryWeekOf": "{date} 주간",
   "diaryWeekBest": "최고: {label} ★{rating}",
-  "diaryDialedIn": "{method}로 {bean} 추출을 완성했어요",
+  "diaryDialedIn": "{method} 방식으로 {bean} 추출을 완성했어요",
   "brewAgain": "다시 추출",
   "diaryBrewNotFound": "이 추출 기록을 찾을 수 없습니다.",
   "diaryFiltersClearedForDay": "이 날짜를 표시하기 위해 필터를 해제했습니다.",
   "journeyHeld": "{field} 유지",
   "journeyCompare": "비교",
-  "journeyCompareTitle": "시도 비교",
-  "journeySelectTwo": "시도 두 개 선택",
+  "journeyCompareTitle": "추출 기록 비교",
+  "journeySelectTwo": "추출 기록 두 개 선택",
   "journeyBestCup": "최고의 한 잔",
   "journeyRatioDelta": "비율 변화 {delta}",
   "journeyProgress": "진행 상황",
@@ -1832,7 +1813,7 @@
   "libraryOpenGuest": "게스트 라이브러리 열기",
   "libraryCloudUnconfirmed": "클라우드에 저장됐는지 확인할 수 없는 항목 수: {count}개.",
   "supportReportTitle": "지원 보고서",
-  "supportReportIntro": "공유하기 전에 기기 정보, 동기화 상태, 분석 설정 및 보관함 항목 수를 확인하세요. 모든 입력란은 선택 사항입니다.",
+  "supportReportIntro": "공유하기 전에 기기 정보, 동기화 상태, 분석 설정 및 라이브러리 항목 수를 확인하세요. 모든 입력란은 선택 사항입니다.",
   "supportReportIssue": "어떤 문제가 있었나요?",
   "supportRecoveryMerge": "복원 및 병합",
   "supportRecoveryConsent": "이전 라이브러리가 본인의 것이라면 준비된 항목을 현재 게스트 라이브러리에 추가하세요. 기존 항목은 유지됩니다.",

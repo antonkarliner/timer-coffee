@@ -8,7 +8,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../providers/database_provider.dart';
-import '../providers/recipe_provider.dart';
 import '../providers/user_stat_provider.dart';
 import 'package:auto_route/auto_route.dart';
 import '../app_router.gr.dart'; // Ensure this import is correct
@@ -40,7 +39,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  late Locale initialLocale;
   (String?, String?)? _dismissedLibraryPair;
   bool _showBanner = false; // Banner flag
   bool _yearlyStats25BannerDismissed = false;
@@ -59,33 +57,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       web.document.title = 'Timer.Coffee App';
       _fetchCountryAndBanner();
     }
-
-    // Correctly obtain initialLocale from the Provider
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Ensure context is valid before accessing Provider
-      if (mounted) {
-        initialLocale = Provider.of<Locale>(context, listen: false);
-        if (kIsWeb) {
-          var recipeProvider = Provider.of<RecipeProvider>(
-            context,
-            listen: false,
-          );
-          var tempLocale = const Locale(
-            'av',
-          ); // An example temporary locale for simulation
-          recipeProvider.setLocale(tempLocale).then((_) {
-            Future.delayed(const Duration(milliseconds: 100), () {
-              if (mounted) {
-                // Check mounted again before accessing provider
-                recipeProvider.setLocale(
-                  initialLocale,
-                ); // Revert to the initial app locale
-              }
-            });
-          });
-        }
-      }
-    });
 
     // Add post frame callback to check for recipes needing moderation
     WidgetsBinding.instance.addPostFrameCallback((_) {

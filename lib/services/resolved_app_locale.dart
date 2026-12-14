@@ -13,6 +13,13 @@ import 'package:flutter/foundation.dart';
 class ResolvedAppLocale {
   ResolvedAppLocale._();
 
+  /// The app, recipe database and notification audience use 'no' for Bokmål.
+  static String? primaryCode(String? tag) {
+    final code = tag?.split(RegExp('[-_]')).first.trim().toLowerCase();
+    if (code == null || code.isEmpty) return null;
+    return code == 'nb' ? 'no' : code;
+  }
+
   static final ValueNotifier<String?> languageCode = ValueNotifier<String?>(
     null,
   );

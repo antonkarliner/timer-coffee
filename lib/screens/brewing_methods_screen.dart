@@ -13,6 +13,7 @@ import '../services/settings_analytics.dart';
 import '../theme/design_tokens.dart';
 import '../utils/icon_utils.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import '../utils/text_wrapping.dart';
 import '../widgets/coffee_journey_card.dart';
 import '../widgets/collections_carousel.dart';
 
@@ -181,6 +182,9 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
     );
   }
 
+  String _lastRecipeLabel(BuildContext context, RecipeModel recipe) =>
+      AppLocalizations.of(context)!.lastrecipe(isolateName(context, recipe.name));
+
   /// Expanded quick actions: one full-width [ListTile] per action, each pinned
   /// to [_actionRowHeight] so the column height exactly matches the header's
   /// max extent.
@@ -218,12 +222,12 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
             height: _actionRowHeight,
             child: Semantics(
               identifier: 'lastRecipe_${mostRecentRecipe.id}',
-              label: '${l10n.lastrecipe}${mostRecentRecipe.name}',
+              label: _lastRecipeLabel(context, mostRecentRecipe),
               child: ListTile(
                 leading: getIconByBrewingMethod(
                   mostRecentRecipe.brewingMethodId,
                 ),
-                title: Text('${l10n.lastrecipe} ${mostRecentRecipe.name}'),
+                title: Text(_lastRecipeLabel(context, mostRecentRecipe)),
                 onTap: () => context.router.push(
                   RecipeDetailRoute(
                     brewingMethodId: mostRecentRecipe.brewingMethodId,
@@ -274,12 +278,12 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
           if (mostRecentRecipe != null)
             Semantics(
               identifier: 'lastRecipeCompact_${mostRecentRecipe.id}',
-              label: '${l10n.lastrecipe}${mostRecentRecipe.name}',
+              label: _lastRecipeLabel(context, mostRecentRecipe),
               button: true,
               child: IconButton(
                 icon: getIconByBrewingMethod(mostRecentRecipe.brewingMethodId),
                 iconSize: AppIconSize.medium,
-                tooltip: '${l10n.lastrecipe} ${mostRecentRecipe.name}',
+                tooltip: _lastRecipeLabel(context, mostRecentRecipe),
                 onPressed: () => context.router.push(
                   RecipeDetailRoute(
                     brewingMethodId: mostRecentRecipe.brewingMethodId,

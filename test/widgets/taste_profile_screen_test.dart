@@ -14,20 +14,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _intro =
     'Worked out from the beans you add and brew. It shapes your bean suggestions.';
 const _notEnough =
-    'Add at least 2 beans and log 3 brews, and we’ll work out what you like. '
-    'You can already tell us below.';
-const _twoOrigins = 'Origins you drink most: Ethiopia and Kenya';
-const _oneOrigin = 'Origin you drink most: Ethiopia';
+    'Add at least 2 coffees and log 3 brews to see your taste profile. You '
+    'can already set your preferences below.';
+const _twoOrigins = 'Most common coffee origins: Ethiopia and Kenya';
+const _oneOrigin = 'Most common coffee origin: Ethiopia';
 const _processLine = 'Most common process: Washed';
 const _roastLine = 'Most common roast: Light';
 const _roastDarkLine = 'Most common roast: Dark';
-const _twoFlavors = 'Flavors you drink most: Fruity and Berry';
+const _twoFlavors = 'Most common flavor notes: Fruity and Berry';
 const _ofYourCoffees = ' of your coffees';
 const _notInHistory = 'Not in your history yet';
 const _addOrigin = 'Add an origin';
 const _timingNote =
-    'Never applies right away. More and Less apply the next time your '
-    'suggestions are rebuilt, within about an hour.';
+    '“Never” takes effect immediately. “More” and “Less” take effect when '
+    'your suggestions refresh, usually within an hour.';
 const _loadFailed = 'Couldn’t load your taste profile';
 const _saveFailed = 'Couldn’t save that change. Try again.';
 const _retry = 'Retry';

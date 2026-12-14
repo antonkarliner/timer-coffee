@@ -131,7 +131,7 @@ void main() {
           .widgetList<AppElevatedButton>(find.byType(AppElevatedButton))
           .map((button) => '${button.label} · ${button.detail}'),
       [
-        r'Aeropress Supporter · $2.99/month',
+        r'AeroPress Supporter · $2.99/month',
         r'Pour-over Supporter · $4.99/month',
         r'Chemex Supporter · $9.99/month',
       ],

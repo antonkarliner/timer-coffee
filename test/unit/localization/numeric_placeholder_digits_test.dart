@@ -21,7 +21,7 @@ import 'package:intl/intl.dart' as intl;
 ///   it is shown for every number in CLDR `one` — 0 in fa/fr/pt, 21/31/101 in
 ///   hr/ru/uk. `#` is not supported at all and renders as a literal "#".
 void main() {
-  const counts = [0, 1, 2, 5, 21, 101, 1234];
+  const counts = [0, 1, 2, 3, 4, 5, 11, 21, 22, 31, 101, 1234];
 
   // Number formats other than decimalPattern, by key.
   const otherFormats = {'showAllNBrews': 'compact'};
@@ -36,6 +36,13 @@ void main() {
   // Every message with a numeric placeholder; all numeric arguments get the
   // same value.
   final messages = <String, String Function(AppLocalizations, int)>{
+    'seconds': (l, n) => l.seconds(n),
+    'holidayGiftBoxEndsInDays': (l, n) => l.holidayGiftBoxEndsInDays(n),
+    'chipInputMaxTagsError': (l, n) => l.chipInputMaxTagsError(n),
+    'unitFieldMinValueError': (l, n) => l.unitFieldMinValueError(n),
+    'unitFieldMaxValueError': (l, n) => l.unitFieldMaxValueError(n),
+    'numericFieldMinValueError': (l, n) => l.numericFieldMinValueError(n),
+    'numericFieldMaxValueError': (l, n) => l.numericFieldMaxValueError(n),
     'showAllNBrews': (l, n) => l.showAllNBrews(n),
     'libraryRemoveWarning': (l, n) => l.libraryRemoveWarning(n),
     'libraryCloudUnconfirmed': (l, n) => l.libraryCloudUnconfirmed(n),
@@ -121,14 +128,21 @@ void main() {
   final template = readArb('lib/l10n/app_en.arb');
   final templateNumeric = numericPlaceholders(template);
 
-  test('every numeric placeholder in the template has a number format', () {
+  test('every displayed number in the template has a number format', () {
     for (final MapEntry(key: key, value: names) in templateNumeric.entries) {
       final placeholders = template['@$key']['placeholders'] as Map;
+      // A selector with no interpolated number would generate an unused
+      // formatter. The unit-only contract is tested below in every locale.
+      if (key == 'seconds') {
+        expect(placeholders['count']['format'], isNull);
+        continue;
+      }
       for (final name in names) {
         expect(
           placeholders[name]['format'],
           otherFormats[key] ?? 'decimalPattern',
-          reason: '$key.$name: without a format it is printed with '
+          reason:
+              '$key.$name: without a format it is printed with '
               'toString(), in Latin digits in every locale',
         );
       }
@@ -136,21 +150,22 @@ void main() {
   });
 
   test('no locale ARB redeclares a numeric placeholder', () {
-    final arbs = Directory('lib/l10n')
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.arb') && !f.path.endsWith('_en.arb'));
+    final arbs = Directory('lib/l10n').listSync().whereType<File>().where(
+      (f) => f.path.endsWith('.arb') && !f.path.endsWith('_en.arb'),
+    );
     for (final file in arbs) {
       final arb = readArb(file.path);
       for (final MapEntry(key: key, value: names) in templateNumeric.entries) {
         final meta = arb['@$key'];
         if (meta is! Map || meta['placeholders'] is! Map) continue;
-        final redeclared =
-            names.intersection((meta['placeholders'] as Map).keys.toSet());
+        final redeclared = names.intersection(
+          (meta['placeholders'] as Map).keys.toSet(),
+        );
         expect(
           redeclared,
           isEmpty,
-          reason: '${file.path} @$key redeclares $redeclared, which replaces '
+          reason:
+              '${file.path} @$key redeclares $redeclared, which replaces '
               "the template's placeholder (and its format) for that locale",
         );
       }
@@ -159,6 +174,43 @@ void main() {
 
   test('the table below covers every numeric message in the template', () {
     expect(messages.keys.toSet(), templateNumeric.keys.toSet());
+  });
+
+  test('one and few forms retain the actual count', () {
+    for (final code in ['hr', 'ru', 'uk']) {
+      final loc = lookupAppLocalizations(Locale(code));
+      for (final n in [1, 2, 3, 4, 5, 11, 21, 22, 31, 101]) {
+        expect(loc.notifWeeklyBody(n), contains('$n'));
+        expect(loc.aiScanPhotosSaved(n), contains('$n'));
+        expect(loc.holidayGiftBoxEndsInDays(n), contains('$n'));
+      }
+    }
+    final ru = lookupAppLocalizations(const Locale('ru'));
+    for (final n in [2, 3, 4, 22]) {
+      expect(ru.dataExportIncorrectCodeAttempts(n), contains('$n попытки'));
+    }
+    expect(ru.dataExportIncorrectCodeAttempts(11), contains('11 попыток'));
+    expect(ru.dataExportIncorrectCodeAttempts(101), contains('101 попытка'));
+    final fa = lookupAppLocalizations(const Locale('fa'));
+    expect(fa.holidayGiftBoxEndsInDays(2), 'تا ۲ روز دیگر تمام می‌شود');
+  });
+
+  test('unit selectors omit digits and paired counts stay distinct', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final loc = lookupAppLocalizations(locale);
+      final digits = intl.NumberFormat.decimalPattern(loc.localeName);
+      for (final n in counts) {
+        expect(loc.seconds(n), isNot(matches(RegExp('[0-9٠-٩۰-۹]'))));
+      }
+      for (final text in [
+        loc.settingsMethodsShownCount(3, 17),
+        loc.relativeTimeHoursMinutesAgo(3, 17),
+        loc.aiScanPhotosPartiallySaved(3, 17),
+      ]) {
+        expect(text, contains(digits.format(3)), reason: '$locale $text');
+        expect(text, contains(digits.format(17)), reason: '$locale $text');
+      }
+    }
   });
 
   test('every locale prints the real count, in its own digits', () {
@@ -210,8 +262,10 @@ void main() {
       // Persian zero (۰) is a dot: "فعال · ۱" reads as "۱۰". fa separates
       // summary parts with the Persian comma instead.
       expect(fa.summarySeparator, '، ');
-      expect(lookupAppLocalizations(const Locale('en')).summarySeparator,
-          ' · ');
+      expect(
+        lookupAppLocalizations(const Locale('en')).summarySeparator,
+        ' · ',
+      );
       final dotted = [
         for (final entry in readArb('lib/l10n/app_fa.arb').entries)
           if (!entry.key.startsWith('@') &&

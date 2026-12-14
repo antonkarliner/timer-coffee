@@ -4,6 +4,7 @@ import 'package:coffeico_plus/coffeico_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
+import 'package:coffee_timer/utils/bean_amount_format.dart';
 import 'package:provider/provider.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
@@ -197,7 +198,7 @@ class CoffeeBeansInfoCard extends StatelessWidget {
   /// Builds the card content based on the card type
   List<Widget> _buildContent(BuildContext context, AppLocalizations loc,
       DateTimeFormatService fmtSvc) {
-    final datePattern = fmtSvc.datePattern('MMM d, yyyy');
+    final datePattern = fmtSvc.datePattern(loc.dateFormat);
     switch (type) {
       case CoffeeBeansInfoCardType.basicInfo:
         return _buildBasicInfoContent(loc);
@@ -268,7 +269,7 @@ class CoffeeBeansInfoCard extends StatelessWidget {
     if (bean.harvestDate != null) {
       items.add(DetailItemRow(
         label: loc.harvestDate,
-        value: DateFormat(datePattern).format(bean.harvestDate!),
+        value: DateFormat(datePattern, loc.localeName).format(bean.harvestDate!),
       ));
     }
 
@@ -290,7 +291,7 @@ class CoffeeBeansInfoCard extends StatelessWidget {
       final days = DateTime.now().difference(bean.roastDate!).inDays;
       items.add(DetailItemRow(
         label: loc.roastDate,
-        value: DateFormat(datePattern).format(bean.roastDate!),
+        value: DateFormat(datePattern, loc.localeName).format(bean.roastDate!),
         valueSubtitle: days > 0 ? loc.daysAgo(days) : null,
       ));
     }
@@ -320,7 +321,7 @@ class CoffeeBeansInfoCard extends StatelessWidget {
     if (bean.validatedPackageWeightGrams != null) {
       items.add(DetailItemRow(
         label: loc.amountLeft,
-        value: '${bean.validatedPackageWeightGrams!.toStringAsFixed(1)}g',
+        value: loc.grams(bean.validatedPackageWeightGrams!),
       ));
 
       items.add(const SizedBox(height: AppSpacing.sm));

@@ -54,6 +54,7 @@ import 'package:coffee_timer/utils/date_digits.dart';
 import 'package:coffee_timer/utils/log_config.dart';
 import 'package:coffee_timer/services/notification_migration_service.dart';
 import 'package:coffee_timer/services/resolved_app_locale.dart';
+import 'webhelper/web_helper.dart' as web;
 import 'services/feature_flags/feature_flags_repository.dart';
 import 'services/onboarding_service.dart';
 import 'services/analytics_service.dart';
@@ -563,19 +564,13 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
     (e) => e.toString().split('.').last == themeModeString,
     orElse: () => ThemeMode.system,
   );
-  String? savedLocaleCode = prefs.getString('locale');
-  if (savedLocaleCode != null) {
-    savedLocaleCode = savedLocaleCode
-        .split(RegExp('[-_]'))
-        .first
-        .trim()
-        .toLowerCase();
-    if (savedLocaleCode.isEmpty) {
-      savedLocaleCode = null;
-    }
-  }
-  Locale systemLocale = Locale(
-    WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+  final savedLocaleCode = ResolvedAppLocale.primaryCode(
+    prefs.getString('locale'),
+  );
+  final systemLocale = Locale(
+    ResolvedAppLocale.primaryCode(
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+    ) ?? 'en',
   );
   // Choose an initial locale BEFORE DB init so first-launch uses correct language.
   // Constrain to generated l10n locales to avoid empty/unsynced DB lists on first run.
@@ -1512,7 +1507,6 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         Provider<List<BrewingMethodModel>>(
           create: (_) => widget.brewingMethods,
         ),
-        Provider<Locale>.value(value: widget.initialLocale),
         Provider<DatabaseProvider>.value(value: widget.databaseProvider),
         ChangeNotifierProvider<CoffeeBeansProvider>.value(
           value: widget.coffeeBeansProvider,
@@ -1653,7 +1647,13 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
               ],
             ),
             debugShowCheckedModeBanner: false,
-            title: 'Timer.Coffee',
+            onGenerateTitle: (context) {
+              if (kIsWeb) {
+                final loc = AppLocalizations.of(context)!;
+                web.setPageLanguage(loc.localeName, loc.webDescription);
+              }
+              return 'Timer.Coffee';
+            },
             theme: themeProvider.lightTheme,
             darkTheme: themeProvider.darkTheme,
             themeMode: themeProvider.themeMode,

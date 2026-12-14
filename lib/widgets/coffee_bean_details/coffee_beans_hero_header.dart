@@ -3,6 +3,7 @@ import 'package:auto_size_text_plus/auto_size_text_plus.dart';
 import 'package:coffeico_plus/coffeico_plus.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
+import 'package:coffee_timer/utils/bean_amount_format.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/coffee_beans_model.dart';
@@ -92,7 +93,7 @@ class CoffeeBeansHeroHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     final fmtSvc = Provider.of<DateTimeFormatService>(context);
-    final datePattern = fmtSvc.datePattern('MMM d, yyyy');
+    final datePattern = fmtSvc.datePattern(loc.dateFormat);
     final theme = Theme.of(context);
 
     // Theme-adaptive text colors
@@ -330,7 +331,10 @@ class CoffeeBeansHeroHeader extends StatelessWidget {
                 QuickStatChip(
                   icon: Icons.calendar_today,
                   label: loc.roastDate,
-                  value: DateFormat(datePattern).format(bean.roastDate!),
+                  value: DateFormat(
+                    datePattern,
+                    loc.localeName,
+                  ).format(bean.roastDate!),
                   subtitle: _daysAgoText(bean.roastDate!, loc),
                   expandHeight: true,
                 ),
@@ -338,8 +342,7 @@ class CoffeeBeansHeroHeader extends StatelessWidget {
                 QuickStatChip(
                   icon: Coffeico.bag_with_bean,
                   label: loc.amountLeft,
-                  value:
-                      '${bean.validatedPackageWeightGrams!.toStringAsFixed(1)}g',
+                  value: loc.grams(bean.validatedPackageWeightGrams!),
                   subtitle: brewsLeft != null
                       ? loc.approxBrewsLeft(brewsLeft!)
                       : null,
