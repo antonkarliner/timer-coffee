@@ -52,6 +52,9 @@ import 'package:coffee_timer/utils/app_deep_link.dart';
 import 'package:coffee_timer/utils/app_logger.dart';
 import 'package:coffee_timer/utils/date_digits.dart';
 import 'package:coffee_timer/utils/log_config.dart';
+import 'package:coffee_timer/utils/widget_link_handler.dart';
+import 'package:coffee_timer/utils/widget_link_inbox.dart';
+import 'package:coffee_timer/widgets/widget_link_observer.dart';
 import 'package:coffee_timer/services/notification_migration_service.dart';
 import 'package:coffee_timer/services/resolved_app_locale.dart';
 import 'package:coffee_timer/services/widget_snapshot_service.dart';
@@ -461,12 +464,19 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   int _generation = 0;
   bool _reportedOpen = false;
 
+  /// The widget links the [WidgetLinkObserver] below catches before either
+  /// app sees them. One inbox for the whole app: an account switch mounts
+  /// the new app state — which attaches to it — before this state lets go
+  /// of the old one, so a link tapped around a switch is not lost.
+  final WidgetLinkInbox _widgetLinks = WidgetLinkInbox();
+
   void _prepare() {
     _owner = widget.store.localOwnerId;
     final generation = ++_generation;
     _app = _prepareAccountApp(
       widget.store,
       widget.featureFlags,
+      _widgetLinks,
       () =>
           mounted &&
           generation == _generation &&
@@ -517,37 +527,47 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<CoffeeTimerApp?>(
-    future: _app,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.done &&
-          _owner == widget.store.localOwnerId &&
-          snapshot.data != null) {
-        return snapshot.data!;
-      }
-      return MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Center(
-            child: snapshot.hasError
-                ? Builder(
-                    builder: (context) => AppElevatedButton(
-                      label: AppLocalizations.of(context)!.retry,
-                      onPressed: () => setState(_prepare),
-                    ),
-                  )
-                : const CircularProgressIndicator(),
+  Widget build(BuildContext context) => WidgetLinkObserver(
+    inbox: _widgetLinks,
+    // The observer is the root, so it exists from the first frame — above
+    // the loading app and above the account app — and is asked before the
+    // router's own route-information provider, which would otherwise hand
+    // a widget link to auto_route and let it pop whatever is pageless on
+    // top. A widget tap at a cold start arrives while the loading app is
+    // up, where it would be pushed as a named route and lost.
+    child: FutureBuilder<CoffeeTimerApp?>(
+      future: _app,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            _owner == widget.store.localOwnerId &&
+            snapshot.data != null) {
+          return snapshot.data!;
+        }
+        return MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: snapshot.hasError
+                  ? Builder(
+                      builder: (context) => AppElevatedButton(
+                        label: AppLocalizations.of(context)!.retry,
+                        onPressed: () => setState(_prepare),
+                      ),
+                    )
+                  : const CircularProgressIndicator(),
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 
 Future<CoffeeTimerApp?> _prepareAccountApp(
   AccountDataStore store,
   FeatureFlagsRepository featureFlagsRepository,
+  WidgetLinkInbox widgetLinks,
   bool Function() isCurrent,
   bool Function() reportAppOpen,
 ) async {
@@ -746,6 +766,7 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
     initialLocale: initialLocale,
     themeMode: themeMode,
     appRouter: appRouter,
+    widgetLinkInbox: widgetLinks,
     coffeeBeansProvider: coffeeBeansProvider,
     userStatProvider: userStatProvider,
     beansStatsProvider: beansStatsProvider,
@@ -767,6 +788,7 @@ class CoffeeTimerApp extends StatefulWidget {
   final Locale initialLocale;
   final ThemeMode themeMode;
   final AppRouter appRouter;
+  final WidgetLinkInbox widgetLinkInbox;
   final CoffeeBeansProvider coffeeBeansProvider;
   final UserStatProvider userStatProvider;
   final BeansStatsProvider beansStatsProvider;
@@ -787,6 +809,7 @@ class CoffeeTimerApp extends StatefulWidget {
     required this.initialLocale,
     required this.themeMode,
     required this.appRouter,
+    required this.widgetLinkInbox,
     required this.coffeeBeansProvider,
     required this.userStatProvider,
     required this.beansStatsProvider,
@@ -833,6 +856,12 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       (_) => _showLibraryNotices(framesLeft: 10),
     );
     _setupNotificationTapHandler();
+    // Widget links (S08-16) are consumed above the router by the
+    // [WidgetLinkObserver] and land in the inbox; this state takes them
+    // from it. Attach before the router is built, so a link the inbox
+    // holds from a cold start has somewhere to go the moment the router
+    // can navigate.
+    widget.widgetLinkInbox.attach(_handleWidgetLink);
     // Home-screen quick actions (S08-20). initialize must run before the
     // first frame: a cold-start launch action is delivered during it, and
     // the service queues it until the router is ready below.
@@ -852,16 +881,17 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
       ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
       widget.onboardingService.addListener(_onAppShortcutsRefreshTick);
-      // Not at this state's first frame: the router builds its first page
-      // from an async deep-link builder, so it is still empty while this
-      // mounts, and a queued cold-start launch delivered now would be lost
-      // to that page.
-      whenRouterHasNavigator(widget.appRouter, () {
-        if (!mounted) return;
-        _appShortcuts?.routerReady();
-        _onAppShortcutsRefreshTick();
-      });
     }
+    // Not at this state's first frame: the router builds its first page
+    // from an async deep-link builder, so it is still empty while this
+    // mounts, and a queued cold-start launch delivered now would be lost
+    // to that page. The widget inbox is flushed by the same signal.
+    whenRouterHasNavigator(widget.appRouter, () {
+      if (!mounted) return;
+      _appShortcuts?.routerReady();
+      widget.widgetLinkInbox.routerReady();
+      _onAppShortcutsRefreshTick();
+    });
     // Brews saved, deleted, restored or edited and the brew sync notify
     // [UserStatProvider]; recipe deletions, restorations, renames and
     // syncs notify the recipe providers; a language change notifies
@@ -948,6 +978,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     _userRecipeProviderForWidgetSnapshots?.removeListener(
       _onWidgetSnapshotTick,
     );
+    widget.widgetLinkInbox.detach(_handleWidgetLink);
     _widgetSnapshots?.dispose();
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
@@ -1089,7 +1120,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// only opens the app on onboarding: completing it is the user's step, not
   /// a side effect of a launcher tap, which is what the deep-link gate does
   /// for every page but `/`. The widgets' links run through the same gate
-  /// from the deep-link builder below.
+  /// from [_handleWidgetLink], once the inbox hands them over.
   void _handleShortcutLaunch(String routePath) {
     if (!mounted) return;
     if (showOnboardingForShortcutLikeLink(
@@ -1111,50 +1142,21 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     await _navigateToRoute(routePath);
   }
 
-  /// A widget tile's tap (S08-16): `timercoffee://brew`, or a recipe link
-  /// marked `source=widget` (a widget's link cannot be told from any other
-  /// link with the same URL). The links follow the home-screen shortcuts'
-  /// rules. With onboarding incomplete, onboarding is pushed if it is not
-  /// on top, nothing is completed, and the link is not navigated — the same
-  /// gate [_handleShortcutLaunch] runs; links from other apps and from the
-  /// web keep their behaviour. With onboarding complete, the Brew tab link
-  /// returns to the topmost Home and switches the tab in place, exactly as
-  /// the "Start brewing" shortcut does; when that is not possible — a
-  /// pageless route on top, a navigation in flight — the path is navigated
-  /// to as any other route, which never dismisses a brew in progress.
-  ///
-  /// Returns the deep link to hand back to the router: [DeepLink.none] when
-  /// the link was handled here, null when the normal builder path must take
-  /// it. A cold start has no stack to return to or to switch, so the normal
-  /// path keeps the link: the router's first page is onboarding, or Home's
-  /// Brew tab as the transformed link already resolves it.
-  Future<DeepLink?> _handleWidgetAppDeepLink(PlatformDeepLink deepLink) async {
-    final uri = deepLink.uri;
-    final isBrewTabLink = isBrewTabAppDeepLink(uri);
-    if (!isBrewTabLink && !isWidgetSourceAppDeepLink(uri)) return null;
-
-    if (widget.appRouter.stackData.isEmpty) {
-      // Cold start: the router has no navigator yet, so pushing onboarding
-      // would lose it to the first page — it comes back as the initial
-      // stack instead.
-      if (widget.onboardingService.onboardingComplete) return null;
-      return DeepLink([const OnboardingRoute()]);
-    }
-
-    if (showOnboardingForShortcutLikeLink(
-      widget.onboardingService,
-      widget.appRouter,
-    )) {
-      return DeepLink.none;
-    }
-    if (!isBrewTabLink) return null;
-    if (await showHomeTabForShortcut(widget.appRouter, '/')) {
-      return DeepLink.none;
-    }
-    if (!mounted) return deepLink;
-    await widget.appRouter.pushPath('/');
-    return DeepLink.none;
-  }
+  /// A widget tile's tap (S08-16), handed over by the inbox once the router
+  /// can navigate: `timercoffee://brew`, or a recipe link marked
+  /// `source=widget` (a widget's link cannot be told from any other link
+  /// with the same URL). The rules live in [handleWidgetAppDeepLink]; this
+  /// wrapper binds them to this account's services and router, and gives
+  /// it the navigation the shortcuts use.
+  Future<void> _handleWidgetLink(Uri uri) => handleWidgetAppDeepLink(
+    uri,
+    onboarding: widget.onboardingService,
+    router: widget.appRouter,
+    navigateToRoute: (routePath) async {
+      if (!mounted) return;
+      await _navigateToRoute(routePath);
+    },
+  );
 
   /// Republishes the three shortcuts with the current titles and last-recipe
   /// target. Needs the navigator's context for the locale, so it runs from
@@ -1751,9 +1753,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
               deepLinkTransformer: (uri) =>
                   SynchronousFuture(_resolveAppDeepLink(uri)),
               deepLinkBuilder: (deepLink) async {
-                final widgetLink = await _handleWidgetAppDeepLink(deepLink);
-                if (widgetLink != null) return widgetLink;
-
+                // The widgets' links never reach this builder: the observer
+                // above both apps consumes them before the router mounts
+                // and hands them to the inbox. Everything else — launcher
+                // shortcuts, notification taps, links from other apps and
+                // the web — keeps today's path.
                 final decision = await _completeOnboardingForInternalRoute(
                   // The builder still sees the platform's original URI.
                   _resolveAppDeepLink(deepLink.uri),

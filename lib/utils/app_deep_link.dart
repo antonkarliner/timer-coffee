@@ -9,6 +9,11 @@ const appDeepLinkSchemes = {'timercoffee', 'timercofee', 'app'};
 /// router's root path, so the host-form mapping sends it to `/`.
 const brewTabDeepLinkHost = 'brew';
 
+/// The route path the Brew tab link stands for — what
+/// [hostFormAppDeepLinkPath] returns for it, and the path of the "Start
+/// brewing" home-screen shortcut, which the link follows.
+const brewTabRoutePath = '/';
+
 /// Whether [uri] is an app-scheme link to the Brew tab (`timercoffee://brew`
 /// and friends), the link every widget tile falls back to when what it
 /// shows no longer exists. Only the host form counts: the root form

@@ -1,0 +1,81 @@
+import 'dart:async';
+
+import 'app_logger.dart';
+
+/// Holds the widget links that arrive before anybody can act on them, and
+/// hands them over once one can.
+///
+/// The platform delivers a widget tap as a push-route message at the first
+/// frame of the app — at a cold start that frame is the loading app, long
+/// before the account router exists, and a warm tap would otherwise reach
+/// auto_route, which closes every pageless route on top before it hands a
+/// link to the deep-link builder. The [WidgetLinkObserver] above both apps
+/// puts the widgets' links in here instead, and the account state attaches
+/// its handler and signals when its router can navigate.
+class WidgetLinkInbox {
+  Future<void> Function(Uri uri)? _handler;
+  bool _routerReady = false;
+  bool _handling = false;
+  Uri? _held;
+
+  /// Puts [uri] in the inbox. A link that arrives while another is still
+  /// being handled is dropped, so two quick taps never push two pages.
+  /// Anything earlier — no handler attached yet, or the router not ready —
+  /// is held until it can be handled; the newest tap replaces an older held
+  /// one.
+  void deliver(Uri uri) {
+    if (_handling) return;
+    if (!_routerReady || _handler == null) {
+      _held = uri;
+      return;
+    }
+    unawaited(_handle(uri));
+  }
+
+  /// Attaches the handler that receives the links. Attaching resets the
+  /// router-ready signal: the handler attaches before its router exists,
+  /// and must signal [routerReady] once that router can navigate.
+  void attach(Future<void> Function(Uri uri) handler) {
+    _handler = handler;
+    _routerReady = false;
+  }
+
+  /// Removes [handler]. Links delivered until the next [attach] are held.
+  ///
+  /// Takes the handler to remove, and does nothing when it is no longer the
+  /// attached one: an account switch mounts the new app state — whose
+  /// `initState` attaches — before it unmounts the old one, whose `dispose`
+  /// then runs. Only the handler that is still attached may be removed.
+  void detach(Future<void> Function(Uri uri) handler) {
+    if (_handler != handler) return;
+    _handler = null;
+    _routerReady = false;
+  }
+
+  /// Signals that the attached handler's router can navigate; hands a held
+  /// link over.
+  void routerReady() {
+    _routerReady = true;
+    final held = _held;
+    if (held == null) return;
+    _held = null;
+    deliver(held);
+  }
+
+  Future<void> _handle(Uri uri) async {
+    final handler = _handler;
+    if (handler == null) return;
+    _handling = true;
+    try {
+      await handler(uri);
+    } catch (error, stackTrace) {
+      AppLogger.warning(
+        'Could not handle a widget link',
+        errorObject: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      _handling = false;
+    }
+  }
+}
