@@ -169,7 +169,8 @@ class _FinishScreenState extends State<FinishScreen> {
   // disabled until then since a rating write targets a row that doesn't
   // exist yet.
   bool _ratingRowReady = false;
-  Future<void> _ratingWrite = Future<void>.value();
+  final _evalWrites = BrewEvalWrites();
+  int _ratingTap = 0;
 
   // Approximate moment the brew finished — used as the anchor for the
   // in-sync window query.
@@ -737,11 +738,8 @@ class _FinishScreenState extends State<FinishScreen> {
 
   /// Tapping a star (1) instantly writes `rating` to the `_statUuid` row and
   /// (2) opens [BrewEvalSheet] pre-seeded with that rating (plan 039, Item
-  /// B, D2 — budget-exempt, always visible). Mirrors the retired
-  /// `_selectTasteBalance`'s serialized-write pattern so rapid taps can't
-  /// interleave writes: `_ratingWrite = _ratingWrite.then(...)`. The sheet
-  /// only opens after the write settles (success or failure), so its own
-  /// field saves never race the initial rating write for the same row.
+  /// B, D2 — budget-exempt, always visible). Share the write queue across
+  /// presentations so the previous sheet's final save precedes a new rating.
   ///
   /// Plan 039 triage item 7: once the write succeeds, emits
   /// `diary_entry_edited {field: 'rating', entry_source, source:
@@ -754,45 +752,39 @@ class _FinishScreenState extends State<FinishScreen> {
   Future<void> _tapRatingStar(double value) async {
     if (!_ratingRowReady) return;
     setState(() => _rating = value);
-
-    _ratingWrite = _ratingWrite
-        .then((_) async {
-          await _insertBrewingDataFuture;
-          if (!mounted) return;
-          final userStatProvider = Provider.of<UserStatProvider>(
-            context,
-            listen: false,
-          );
-          await writeFinishScreenStarRating(
-            userStatProvider: userStatProvider,
-            statUuid: _statUuid,
-            rating: value,
-            entrySource: finishScreenEntrySourceLabel(),
-          );
-        })
-        .catchError((Object error) {
-          AppLogger.error(
-            'Error saving finish-screen rating',
-            errorObject: error,
-          );
-        });
-    await _ratingWrite;
-    if (!mounted) return;
-    unawaited(
-      showBrewEvalSheet(
+    final tap = ++_ratingTap;
+    final provider = context.read<UserStatProvider>();
+    final source = finishScreenEntrySourceLabel();
+    _evalWrites.enqueue(
+      () => writeFinishScreenStarRating(
+        userStatProvider: provider,
+        statUuid: _statUuid,
+        rating: value,
+        entrySource: source,
+      ),
+    );
+    try {
+      await showBrewEvalSheet(
         context,
         statUuid: _statUuid,
-        entrySource: finishScreenEntrySourceLabel(),
+        entrySource: source,
+        writes: _evalWrites,
         initialRating: value,
         // Keep the star row in sync with edits made inside the sheet —
         // without this it kept showing the originally tapped value after
         // the sheet closed.
         onRatingChanged: (updated) {
-          if (!mounted) return;
+          if (!mounted || tap != _ratingTap) return;
           setState(() => _rating = updated);
         },
-      ),
-    );
+      );
+    } catch (error, stack) {
+      AppLogger.error(
+        'Error opening brew evaluation',
+        errorObject: error,
+        stackTrace: stack,
+      );
+    }
   }
 
   Widget _buildRatingRow(BuildContext context) {

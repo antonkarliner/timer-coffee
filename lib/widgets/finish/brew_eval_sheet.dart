@@ -31,6 +31,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/user_stat_provider.dart';
 import '../../services/analytics_service.dart';
 import '../../theme/design_tokens.dart';
+import '../../utils/app_logger.dart';
 import '../../utils/diary_tags.dart';
 import '../brew_diary/diary_field_editors.dart';
 import '../fields/labeled_field.dart';
@@ -41,20 +42,42 @@ import '../fields/labeled_field.dart';
 typedef BrewEvalAnalyticsTrack =
     void Function(String event, Map<String, Object?> properties);
 
-/// Opens [BrewEvalSheet] as a modal bottom sheet, mirroring
-/// `showBrewDetailSheet`'s presentation (scroll-controlled, safe-area
-/// aware).
+/// Each diary edit fetches and replaces the whole row. Serialize the star
+/// row and all sheets for this brew so one edit can't undo another.
+class BrewEvalWrites {
+  Future<void> _pending = Future<void>.value();
+
+  void enqueue(Future<void> Function() save) {
+    _pending = _pending.then((_) => save()).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
+      AppLogger.error(
+        'Error saving brew evaluation',
+        errorObject: error,
+        stackTrace: stack,
+      );
+    });
+  }
+}
+
+/// Read back the saved evaluation after the star tap and any edits still
+/// finishing from the previous presentation. Only the last tap opens a sheet.
 Future<void> showBrewEvalSheet(
   BuildContext context, {
   required String statUuid,
   required String entrySource,
-  double? initialRating,
-  int? initialTasteBalance,
-  String? initialNotes,
-  List<String> initialTags = const [],
+  required BrewEvalWrites writes,
+  required double initialRating,
   ValueChanged<double>? onRatingChanged,
-}) {
-  return showModalBottomSheet<void>(
+}) async {
+  final stats = context.read<UserStatProvider>();
+  final pending = writes._pending;
+  await pending;
+  if (!context.mounted || pending != writes._pending) return;
+  final stat = await stats.fetchUserStatByUuid(statUuid);
+  if (!context.mounted || pending != writes._pending || stat == null) return;
+  await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -62,10 +85,11 @@ Future<void> showBrewEvalSheet(
     builder: (_) => BrewEvalSheet(
       statUuid: statUuid,
       entrySource: entrySource,
+      writes: writes,
       initialRating: initialRating,
-      initialTasteBalance: initialTasteBalance,
-      initialNotes: initialNotes,
-      initialTags: initialTags,
+      initialTasteBalance: stat.tasteBalance,
+      initialNotes: stat.notes,
+      initialTags: diaryTagsFromStorage(stat.tags),
       onRatingChanged: onRatingChanged,
     ),
   );
@@ -76,6 +100,7 @@ class BrewEvalSheet extends StatefulWidget {
     super.key,
     required this.statUuid,
     required this.entrySource,
+    this.writes,
     this.initialRating,
     this.initialTasteBalance,
     this.initialNotes,
@@ -95,6 +120,7 @@ class BrewEvalSheet extends StatefulWidget {
   /// The finish screen always passes `timer` (its brews are always
   /// `entrySource: 0`).
   final String entrySource;
+  final BrewEvalWrites? writes;
 
   final double? initialRating;
 
@@ -124,6 +150,9 @@ class _BrewEvalSheetState extends State<BrewEvalSheet> {
   late int? _tasteBalance;
   late List<String> _tags;
   late Future<List<String>> _tagSuggestions;
+  late final UserStatProvider _stats;
+  late final BrewEvalWrites _writes;
+  late String _notes;
   Timer? _notesDebounce;
 
   @override
@@ -132,80 +161,97 @@ class _BrewEvalSheetState extends State<BrewEvalSheet> {
     _rating = widget.initialRating;
     _tasteBalance = widget.initialTasteBalance;
     _tags = widget.initialTags;
+    _notes = widget.initialNotes ?? '';
+    _stats = context.read<UserStatProvider>();
+    _writes = widget.writes ?? BrewEvalWrites();
     _tagSuggestions =
-        widget.tagSuggestionsFuture ??
-        context.read<UserStatProvider>().fetchAllDistinctTags();
+        widget.tagSuggestionsFuture ?? _stats.fetchAllDistinctTags();
   }
 
   @override
   void dispose() {
-    _notesDebounce?.cancel();
+    _flushNotes();
     super.dispose();
   }
 
-  void _track(String field) {
-    _trackEvent('diary_entry_edited', {
-      'field': field,
-      'entry_source': widget.entrySource,
-      'source': 'finish_eval_sheet',
+  void _save(String field, Future<void> Function(BrewEvalSheet) write) {
+    // A write can finish after disposal. Capture its configuration now.
+    final sheet = widget;
+    _writes.enqueue(() async {
+      await write(sheet);
+      final track = sheet.trackEvent ?? _defaultTrack;
+      track('diary_entry_edited', {
+        'field': field,
+        'entry_source': sheet.entrySource,
+        'source': 'finish_eval_sheet',
+      });
     });
   }
 
-  void _trackEvent(String event, Map<String, Object?> properties) {
-    final track = widget.trackEvent ?? _defaultTrack;
-    track(event, properties);
-  }
-
-  void _defaultTrack(String event, Map<String, Object?> properties) {
+  static void _defaultTrack(String event, Map<String, Object?> properties) {
     AnalyticsService.maybeInstance?.track(event, properties: properties);
   }
 
-  Future<void> _saveRating(double value) async {
+  void _saveRating(double value) {
     setState(() => _rating = value);
-    await context.read<UserStatProvider>().updateDiaryRating(
-      statUuid: widget.statUuid,
-      rating: value,
-    );
-    _track('rating');
-    // Push the new value back to whoever opened the sheet (the finish
-    // screen's star row) so its own display stays in sync. Fired per save
-    // rather than on close, so a swipe-dismiss can't strand a stale row.
-    widget.onRatingChanged?.call(value);
+    _save('rating', (sheet) async {
+      await _stats.updateDiaryRating(statUuid: sheet.statUuid, rating: value);
+      sheet.onRatingChanged?.call(value);
+    });
   }
 
-  Future<void> _saveTaste(int value) async {
+  void _saveTaste(int value) {
     setState(() => _tasteBalance = value);
-    await context.read<UserStatProvider>().updateDiaryTasteBalance(
-      statUuid: widget.statUuid,
-      tasteBalance: value,
+    _save(
+      'taste',
+      (sheet) => _stats.updateDiaryTasteBalance(
+        statUuid: sheet.statUuid,
+        tasteBalance: value,
+      ),
     );
-    _track('taste');
   }
 
   void _onNotesChanged(String value) {
+    if (value == _notes) return;
+    _notes = value;
     _notesDebounce?.cancel();
-    _notesDebounce = Timer(_notesDebounceDelay, () => _saveNotes(value));
+    _notesDebounce = Timer(_notesDebounceDelay, _flushNotes);
   }
 
-  Future<void> _saveNotes(String value) async {
-    await context.read<UserStatProvider>().updateDiaryNotes(
-      statUuid: widget.statUuid,
-      notes: value,
+  void _flushNotes() {
+    if (_notesDebounce == null) return;
+    _notesDebounce!.cancel();
+    _notesDebounce = null;
+    final value = _notes;
+    _save(
+      'notes',
+      (sheet) =>
+          _stats.updateDiaryNotes(statUuid: sheet.statUuid, notes: value),
     );
-    _track('notes');
   }
 
-  Future<void> _saveTags(List<String> value) async {
+  void _saveTags(List<String> value) {
     setState(() => _tags = value);
-    await context.read<UserStatProvider>().updateDiaryTags(
-      statUuid: widget.statUuid,
-      tags: diaryTagsToStorage(value),
+    final tags = diaryTagsToStorage(value);
+    _save(
+      'tags',
+      (sheet) => _stats.updateDiaryTags(statUuid: sheet.statUuid, tags: tags),
     );
-    _track('tags');
   }
 
   @override
   Widget build(BuildContext context) {
+    // Queue pending edits at pop, before the reverse animation finishes and
+    // the star row can open another sheet. Disposal also covers route removal.
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _flushNotes();
+      },
+      child: _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return SafeArea(
