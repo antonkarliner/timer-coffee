@@ -57,6 +57,7 @@ import 'package:coffee_timer/utils/widget_link_inbox.dart';
 import 'package:coffee_timer/widgets/widget_link_observer.dart';
 import 'package:coffee_timer/services/notification_migration_service.dart';
 import 'package:coffee_timer/services/resolved_app_locale.dart';
+import 'package:coffee_timer/services/widget_link_channel.dart';
 import 'package:coffee_timer/services/widget_snapshot_service.dart';
 import 'services/feature_flags/feature_flags_repository.dart';
 import 'services/onboarding_service.dart';
@@ -203,22 +204,22 @@ void main() async {
   FlutterNativeSplash.preserve(widgetsBinding: WidgetsBinding.instance);
   configureDateDigits();
 
-  // iOS hands the engine a launch URL only once the app has drawn its first
-  // frame, and drops it when that takes more than three seconds
-  // (`FlutterEngine.mm`, `sendDeepLinkToFramework:`). Nothing below draws
-  // before Firebase, the notifications and the session have been awaited,
-  // so a widget tap that cold-starts the app on a slow launch could open
-  // the app and nothing else. One empty frame under the preserved splash,
-  // with the link observer already mounted, ends that wait at once; the
-  // splash stays up until the account app is ready, as before. One inbox
-  // for every root the startup builds, so a link held here reaches the
-  // account app that attaches later.
+  // iOS hands Flutter an opened URL only once the app has sent its first
+  // frame, and gives up after three seconds (`FlutterEngine.mm`,
+  // `sendDeepLinkToFramework:`). The splash holds that frame back until the
+  // library is ready, so a widget tap that cold-starts the app on a slow
+  // launch would reach nobody. iOS keeps a copy of such a link
+  // (`ios/Runner/SceneDelegate.swift`); this takes the copy once the frame
+  // is away and Flutter has not delivered the link itself. One inbox for
+  // every root the startup builds, so a link held here reaches the account
+  // app that attaches later.
   final widgetLinks = WidgetLinkInbox();
   if (!kIsWeb && Platform.isIOS) {
-    runApp(
-      WidgetLinkObserver(
-        inbox: widgetLinks,
-        child: const SizedBox.shrink(),
+    unawaited(
+      takeNativeWidgetLink(
+        widgetLinks,
+        firstFrameRasterized:
+            WidgetsBinding.instance.waitUntilFirstFrameRasterized,
       ),
     );
   }
@@ -556,11 +557,13 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
     // new partition is prepared; the new state's first write publishes the
     // new account's data, or an empty snapshot.
     unawaited(WidgetSnapshotService.clearPlatformSnapshot());
-    // A link tapped while the leaving owner's library was still loading has
-    // no handler whose detach would clear it: drop it here, so it is not
-    // pushed into the next owner's library. A tap from now on is held for
-    // the incoming owner.
-    widget.widgetLinks.discardHeld();
+    // Synchronously, before the rebuild: the leaving owner's handler is
+    // detached now — it stays attached until its state is disposed, and a
+    // tap in that gap must not run on the leaving router — and a link
+    // tapped while its library was still loading, which has no detach to
+    // clear it, is dropped. A tap from now on is held for the incoming
+    // owner; the leaving state's later detach finds nothing of its own.
+    widget.widgetLinks.retire();
     setState(_prepare);
   }
 
@@ -575,12 +578,12 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   @override
   Widget build(BuildContext context) => WidgetLinkObserver(
     inbox: widget.widgetLinks,
-    // The observer is the root, so it exists from the first frame — above
-    // the loading app and above the account app — and is asked before the
-    // router's own route-information provider, which would otherwise hand
-    // a widget link to auto_route and let it pop whatever is pageless on
-    // top. A widget tap at a cold start arrives while the loading app is
-    // up, where it would be pushed as a named route and lost.
+    // The observer is the root, so it is part of whichever frame the app
+    // sends first — the loading app's or the account app's — and is asked
+    // before the router's own route-information provider, which would
+    // otherwise hand a widget link to auto_route and let it pop whatever
+    // is pageless on top. Flutter hands a cold-start link over right after
+    // that first frame.
     child: FutureBuilder<CoffeeTimerApp?>(
       future: _app,
       builder: (context, snapshot) {

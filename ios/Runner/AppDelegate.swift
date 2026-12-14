@@ -159,6 +159,10 @@ import flutter_local_notifications
           self.saveWidgetSnapshot(json, result: result)
         case "clearWidgetSnapshot":
           self.clearWidgetSnapshot(result: result)
+        case "takePendingWidgetLink":
+          // Dart takes the widget link SceneDelegate kept for a cold start,
+          // and so clears it, whether or not Flutter delivered the link.
+          result(WidgetLinkBuffer.take())
         default:
           result(FlutterMethodNotImplemented)
         }
