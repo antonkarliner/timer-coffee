@@ -74,6 +74,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'a tier never inherits a different product’s iOS accessibility node',
+    (tester) async {
+      installStore();
+      final l10n = await open(tester);
+      Set<int> nodesFor(String prefix) => {
+        for (final id in _CatalogStore.allPrices.keys.where(
+          (id) => id.startsWith(prefix),
+        ))
+          tester
+              .getSemantics(find.bySemanticsIdentifier('productButton_$id'))
+              .id,
+      };
+
+      final monthly = nodesFor('support_');
+      expect(monthly, hasLength(3));
+      await tap(tester, l10n.oneTimeCoffee);
+      final tips = nodesFor('tip_');
+      expect(tips, hasLength(3));
+      expect(tips.intersection(monthly), isEmpty);
+      await tap(tester, l10n.monthlySupport);
+      expect(nodesFor('support_').intersection(tips), isEmpty);
+    },
+    variant: ios,
+  );
+
   testWidgets('a partial monthly catalog can recover without a false outage', (
     tester,
   ) async {

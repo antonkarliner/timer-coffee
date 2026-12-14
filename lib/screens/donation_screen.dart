@@ -274,6 +274,9 @@ class _DonationScreenState extends State<DonationScreen> {
         else ...[
           for (final product in products)
             Padding(
+              // iOS can retain a previous tier's accessibility identifier
+              // when the same semantics node is reused across tabs.
+              key: ValueKey(product.id),
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: _buildProductButton(product, productTitles),
             ),
