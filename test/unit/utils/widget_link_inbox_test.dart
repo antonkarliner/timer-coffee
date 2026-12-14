@@ -150,8 +150,10 @@ void main() {
     inbox.attach(handler);
     inbox.routerReady();
     inbox.deliver(uri);
+    // Let the handling finish and arm its drop window before the detach.
+    await tester.pump();
     expect(delivered, [uri]);
-    // The drop window of that handling is open now.
+    await tester.pump(const Duration(milliseconds: 200));
 
     // The account app goes away inside the window; nothing is attached.
     inbox.detach(handler);
@@ -165,6 +167,14 @@ void main() {
       [uri, second],
       reason: 'the window went with the detached handler; the tap was held',
     );
+    await tester.pump();
+
+    // The first handling's window, had the detach not cancelled it, would
+    // end now and let a further tap through. The new attachment is inside
+    // its own window, which is closed.
+    await tester.pump(const Duration(milliseconds: 150));
+    inbox.deliver(Uri.parse('timercoffee://brew?x=3'));
+    expect(delivered, [uri, second]);
     await endOfWindow(tester);
   });
 
@@ -204,22 +214,70 @@ void main() {
     await endOfWindow(tester);
   });
 
-  testWidgets('discardHeld drops a held link and keeps the inbox', (
+  testWidgets('retire ends the attachment and drops the held link', (
     tester,
   ) async {
     final inbox = WidgetLinkInbox();
-    // Tapped while an owner's library is still loading: nobody is attached.
+    inbox.attach(handler);
+    // Tapped while an owner's library is still loading: held.
     inbox.deliver(uri);
     expect(delivered, isEmpty);
 
-    // The owner changes before any handler attaches.
-    inbox.discardHeld();
+    // The owner changes: the account shell retires the attachment at once,
+    // before the leaving state is disposed.
+    inbox.retire();
+    // The tap that follows belongs to the incoming owner, which has no
+    // handler attached yet: held.
+    final second = Uri.parse('timercoffee://brew?x=1');
+    inbox.deliver(second);
+
+    // The leaving state is disposed later; its detach must leave the
+    // incoming tap alone.
+    inbox.detach(handler);
     inbox.attach(handler);
     inbox.routerReady();
-    expect(delivered, isEmpty, reason: 'the held link was dropped');
-
-    inbox.deliver(uri);
-    expect(delivered, [uri], reason: 'the inbox still works');
+    expect(delivered, [second]);
     await endOfWindow(tester);
+  });
+
+  testWidgets('retire also ends a handling still in flight', (tester) async {
+    final inbox = WidgetLinkInbox();
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    Future<void> slowHandler(Uri link) async {
+      delivered.add(link);
+      entered.complete();
+      await release.future;
+    }
+
+    inbox.attach(slowHandler);
+    inbox.routerReady();
+    inbox.deliver(uri);
+    await entered.future;
+
+    // The owner changes while the leaving handler is still running: the
+    // next attachment is not held out by it.
+    inbox.retire();
+    release.complete();
+    await tester.pump();
+    inbox.attach(handler);
+    inbox.routerReady();
+    inbox.deliver(uri);
+    expect(delivered, [uri, uri]);
+    await endOfWindow(tester);
+  });
+
+  testWidgets('hasReceivedLink says whether any link reached the inbox', (
+    tester,
+  ) async {
+    final inbox = WidgetLinkInbox();
+    expect(inbox.hasReceivedLink, isFalse);
+
+    // Held, not handled yet: a link reached the inbox all the same.
+    inbox.deliver(uri);
+    expect(inbox.hasReceivedLink, isTrue);
+
+    inbox.retire();
+    expect(inbox.hasReceivedLink, isTrue, reason: 'an owner change does not reset it');
   });
 }
