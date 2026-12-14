@@ -25,7 +25,10 @@ import 'home_tab_shortcuts.dart';
 ///   dismissed.
 /// - A recipe link marked `source=widget` is pushed on top of whatever is
 ///   there, through [navigateToRoute]; a push never unwinds the stack, so
-///   a brew under it keeps running.
+///   a brew under it keeps running. A marked link with no host is consumed
+///   and does nothing, and a marked link to a Home tab path is pushed —
+///   not switched in place, as the shortcut would; the extension produces
+///   neither.
 ///
 /// [navigateToRoute] is started, not awaited: its future completes only
 /// when the pushed page is popped, and the handler must not stay busy for

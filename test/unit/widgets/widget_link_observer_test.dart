@@ -243,6 +243,12 @@ void main() {
         (_) {},
       );
 
+  /// Ends the short drop window a handled link leaves open, so a further
+  /// delivery is handled rather than dropped — and no timer is left
+  /// pending when the test ends.
+  Future<void> endOfWindow(WidgetTester tester) =>
+      tester.pump(const Duration(milliseconds: 350));
+
   testWidgets('a widget link never reaches the router; a non-widget link '
       'does', (tester) async {
     final received = <Uri>[];
@@ -257,6 +263,7 @@ void main() {
 
     await deliver(tester, Uri.parse('timercoffee://brew'));
     await tester.pumpAndSettle();
+    await endOfWindow(tester);
     expect(received, isEmpty, reason: 'the observer consumed it above the '
         'router: the Brew tab link ended with the app state');
     expect(
@@ -267,6 +274,7 @@ void main() {
 
     await deliver(tester, _recipeLink('recipe-1'));
     await tester.pumpAndSettle();
+    await endOfWindow(tester);
     expect(received, isEmpty, reason: 'so are marked recipe links');
     expect(router.stackData.map((e) => e.name), [
       HomeRoute.name,
@@ -314,6 +322,7 @@ void main() {
     unawaited(router.navigatorKey.currentState!.maybePop());
     await tester.pumpAndSettle();
     expect(visible(), 'brewing screen');
+    await endOfWindow(tester);
   });
 
   testWidgets('1b. a dialog on top is not dismissed either', (tester) async {
@@ -339,6 +348,7 @@ void main() {
       HomeRoute.name,
       HomeRoute.name,
     ], reason: 'the fallback Home, over the dialog');
+    await endOfWindow(tester);
   });
 
   testWidgets('2. a marked recipe link is pushed on top; the pages below '
@@ -355,6 +365,7 @@ void main() {
       RecipeDetailRoute.name,
     ], reason: 'a push never unwinds the stack');
     expect(visible(), RecipeDetailRoute.name);
+    await endOfWindow(tester);
   });
 
   testWidgets('3. a cold-start tap is held above the loading app and '
@@ -391,6 +402,7 @@ void main() {
       0,
       reason: 'the Brew tab is the one the link asked for',
     );
+    await endOfWindow(tester);
   });
 
   testWidgets('3b. a cold-start recipe tap opens the recipe exactly once',
@@ -418,6 +430,7 @@ void main() {
       HomeRoute.name,
       RecipeDetailRoute.name,
     ], reason: 'pushed once — not once per delivery');
+    await endOfWindow(tester);
   });
 
   testWidgets('4. with onboarding incomplete, links open onboarding and '
@@ -426,6 +439,7 @@ void main() {
 
     await deliver(tester, Uri.parse('timercoffee://brew'));
     await tester.pumpAndSettle();
+    await endOfWindow(tester);
     expect(router.stackData.map((e) => e.name), [
       HomeRoute.name,
       OnboardingRoute.name,
@@ -442,6 +456,7 @@ void main() {
     ]);
     expect(onboarding.onboardingComplete, isFalse);
     expect(visible(), OnboardingRoute.name);
+    await endOfWindow(tester);
   });
 
   testWidgets('5. a second link while the first is still handled is dropped',
@@ -458,6 +473,7 @@ void main() {
       HomeRoute.name,
       RecipeDetailRoute.name,
     ], reason: 'the second tap pushed nothing');
+    await endOfWindow(tester);
   });
 
   testWidgets('5b. a tap works while the recipe page a previous tap pushed '
@@ -465,6 +481,7 @@ void main() {
     await start(tester, onboardingComplete: true);
     await deliver(tester, _recipeLink('recipe-1'));
     await tester.pumpAndSettle();
+    await endOfWindow(tester);
     expect(router.stackData.map((e) => e.name), [
       HomeRoute.name,
       RecipeDetailRoute.name,
@@ -492,6 +509,7 @@ void main() {
 
     await deliver(tester, Uri.parse('timercoffee://brew'));
     await tester.pumpAndSettle();
+    await endOfWindow(tester);
     expect(router.stackData.map((e) => e.name), [
       HomeRoute.name,
       RecipeDetailRoute.name,
@@ -506,6 +524,7 @@ void main() {
       HomeRoute.name,
       RecipeDetailRoute.name,
     ], reason: 'the further tap pushed the recipe on top: not dropped');
+    await endOfWindow(tester);
   });
 
   testWidgets('6. a link that is not a widget link still reaches the router',
@@ -574,5 +593,6 @@ void main() {
       HomeRoute.name,
       RecipeDetailRoute.name,
     ], reason: 'delivered once, by the new handler');
+    await endOfWindow(tester);
   });
 }

@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
-import 'package:coffee_timer/models/brewing_method_model.dart';
 import 'package:coffee_timer/models/diary_entry.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
 import 'package:coffee_timer/models/widget_snapshot.dart';
@@ -40,7 +39,8 @@ class _CountingUserStatsDao extends UserStatsDao {
 }
 
 class _CountingDatabase extends AppDatabase {
-  _CountingDatabase() : super(NativeDatabase.memory(), enableForeignKeyConstraints: false);
+  _CountingDatabase({super.accountScope})
+    : super(NativeDatabase.memory(), enableForeignKeyConstraints: false);
 
   late final _CountingUserStatsDao _dao = _CountingUserStatsDao(this);
 
@@ -156,9 +156,6 @@ void main() {
     final instance = WidgetSnapshotService(
       database: database ?? db,
       localeLanguageCode: () => 'de',
-      brewingMethods: [
-        BrewingMethodModel(brewingMethodId: 'method-1', brewingMethod: 'V60'),
-      ],
       clock: () => writtenAt,
     );
     addTearDown(instance.dispose);
@@ -250,9 +247,6 @@ void main() {
     final snapshots = WidgetSnapshotService(
       database: db,
       localeLanguageCode: () => 'de',
-      brewingMethods: [
-        BrewingMethodModel(brewingMethodId: 'method-1', brewingMethod: 'V60'),
-      ],
       clock: () => writtenAt,
     );
 
@@ -268,12 +262,11 @@ void main() {
     expect(payload['recentBrewTimes'], hasLength(3));
   });
 
-  test('is cleared on sign-out', () async {
+  test('the production clear, sent over the channel, goes out on iOS', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    final snapshots = service();
+    registerHandler(null);
 
-    snapshots.clearSnapshot();
-    await pumpUntil(() => calls.isNotEmpty);
+    await WidgetSnapshotService.clearPlatformSnapshot();
 
     expect(calls, hasLength(1));
     expect(calls.single.method, 'clearWidgetSnapshot');
@@ -298,14 +291,10 @@ void main() {
     final snapshots = WidgetSnapshotService(
       database: countingDb,
       localeLanguageCode: () => 'de',
-      brewingMethods: [
-        BrewingMethodModel(brewingMethodId: 'method-1', brewingMethod: 'V60'),
-      ],
       clock: () => writtenAt,
     );
 
     snapshots.scheduleRefresh();
-    snapshots.clearSnapshot();
     await settle();
 
     expect(countingDb.userStatsDao.diaryQueries, 0,
@@ -319,7 +308,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
     snapshots.scheduleRefresh();
-    snapshots.clearSnapshot();
+    await WidgetSnapshotService.clearPlatformSnapshot();
     await settle();
     expect(calls, isEmpty);
   });
@@ -381,10 +370,28 @@ void main() {
     expect(savesSeen, 1, reason: 'no trailing write after dispose');
   });
 
-  test('a clear asked for while an old read is still in flight saves '
-      'nothing after it', () async {
+  test('the shell’s clear, then an old partition read finishing late, '
+      'sends no save', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    final countingDb = _CountingDatabase();
+    var partitionActive = true;
+    final countingDb = _CountingDatabase(
+      accountScope: AccountDatabaseScope(
+        userId: 'user-1',
+        partitionId: 'user-1',
+        supabaseUrl: 'http://localhost:54321',
+        supabaseKey: 'test-anon-key',
+        currentSession: () => null,
+        localPartitionIsActive: () => partitionActive,
+      ),
+    );
+    await countingDb
+        .into(countingDb.brewingMethods)
+        .insert(
+          BrewingMethodsCompanion.insert(
+            brewingMethodId: 'method-1',
+            brewingMethod: 'V60',
+          ),
+        );
     final readGate = Completer<void>();
     countingDb.userStatsDao.readGate = readGate.future;
     final snapshots = service(database: countingDb);
@@ -392,23 +399,26 @@ void main() {
     snapshots.scheduleRefresh();
     await pumpUntil(() => countingDb.userStatsDao.diaryQueries == 1);
 
-    // Queue an extra refresh before the clear too — neither the in-flight
-    // read nor a refresh queued before the clear may save after it.
-    snapshots.scheduleRefresh();
-    snapshots.clearSnapshot();
+    // The sign-out: the shell clears the snapshot over the channel and the
+    // partition stops being the active one, while the old account's read
+    // is still in flight. What holds the guarantee is not the clear — it
+    // is the `accountScope.isLocalLibraryActive` check right before the
+    // save: the late read lands into nothing.
+    await WidgetSnapshotService.clearPlatformSnapshot();
+    partitionActive = false;
     readGate.complete();
 
-    await pumpUntil(() => calls.any((call) => call.method == 'clearWidgetSnapshot'));
     await settle();
 
+    expect(
+      calls.where((call) => call.method == 'clearWidgetSnapshot'),
+      hasLength(1),
+      reason: 'the clear went out while the read was in flight',
+    );
     expect(
       calls.where((call) => call.method == 'saveWidgetSnapshot'),
       isEmpty,
       reason: 'the old account’s read must not save over the clear',
-    );
-    expect(
-      calls.where((call) => call.method == 'clearWidgetSnapshot'),
-      hasLength(1),
     );
     await countingDb.close();
   });
@@ -504,6 +514,14 @@ void main() {
     await brew('stat-new', 'recipe-live', brewC.add(const Duration(hours: 1)));
     await pumpUntil(() => saves() >= 4);
     expect(saves(), 4, reason: 'and a new brew in userStats');
+
+    // The method catalog is re-upserted by every sync; a renamed method
+    // must reach the widget on its own.
+    await (db.update(db.brewingMethods)
+          ..where((methods) => methods.brewingMethodId.equals('method-1')))
+        .write(BrewingMethodsCompanion(brewingMethod: const Value('V60 II')));
+    await pumpUntil(() => saves() >= 5);
+    expect(saves(), 5, reason: 'so does a renamed brewing method');
   });
 
   test('disposing cancels the table subscription: late writes refresh '

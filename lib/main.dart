@@ -320,19 +320,27 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
     FlutterNativeSplash.remove();
     var retrying = false;
     runApp(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Center(
-            child: Builder(
-              builder: (context) => AppElevatedButton(
-                label: AppLocalizations.of(context)!.retry,
-                onPressed: () {
-                  if (retrying) return;
-                  retrying = true;
-                  unawaited(_startWithSessionStorage(supabaseUrl));
-                },
+      WidgetLinkObserver(
+        // Nothing attaches to this inbox: there is no account app here to
+        // handle a link. The observer still consumes the Brew tab link and
+        // links marked source=widget, so a widget tap on this screen can
+        // not push a second copy of the retry screen underneath the
+        // router's link handling; the link is held and goes nowhere.
+        inbox: WidgetLinkInbox(),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => AppElevatedButton(
+                  label: AppLocalizations.of(context)!.retry,
+                  onPressed: () {
+                    if (retrying) return;
+                    retrying = true;
+                    unawaited(_startWithSessionStorage(supabaseUrl));
+                  },
+                ),
               ),
             ),
           ),
@@ -465,9 +473,11 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   bool _reportedOpen = false;
 
   /// The widget links the [WidgetLinkObserver] below catches before either
-  /// app sees them. One inbox for the whole app: an account switch mounts
-  /// the new app state — which attaches to it — before this state lets go
-  /// of the old one, so a link tapped around a switch is not lost.
+  /// app sees them. One inbox for the whole app: an account switch swaps
+  /// this app state's child for the loading app — whose dispose detaches
+  /// the old handler — before the new account app mounts and attaches, so
+  /// a link delivered in between is held for the incoming handler, and
+  /// only the handler that is still attached is ever removed.
   final WidgetLinkInbox _widgetLinks = WidgetLinkInbox();
 
   void _prepare() {
@@ -910,7 +920,6 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
             () =>
                 ResolvedAppLocale.languageCode.value ??
                 widget.initialLocale.languageCode,
-        brewingMethods: widget.brewingMethods,
       );
       ResolvedAppLocale.languageCode.addListener(_onWidgetSnapshotTick);
       _widgetSnapshots!.scheduleRefresh();
@@ -1720,7 +1729,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
               deepLinkTransformer: (uri) =>
                   SynchronousFuture(_resolveAppDeepLink(uri)),
               deepLinkBuilder: (deepLink) async {
-                // The widgets' links never reach this builder: the observer
+                // The Brew tab link (from any source) and links marked
+                // source=widget never reach this builder: the observer
                 // above both apps consumes them before the router mounts
                 // and hands them to the inbox. Everything else — launcher
                 // shortcuts, notification taps, links from other apps and
