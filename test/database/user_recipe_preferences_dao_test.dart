@@ -290,6 +290,9 @@ void main() {
 
   group('getFavoritePreferences', () {
     test('returns only favorited recipes', () async {
+      await insertRecipe(db, 'r1');
+      await insertRecipe(db, 'r2');
+      await insertRecipe(db, 'r3');
       await db.userRecipePreferencesDao.updatePreferences(
         'r1',
         isFavorite: true,
