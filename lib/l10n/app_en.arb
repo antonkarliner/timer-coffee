@@ -1,12 +1,16 @@
 {
   "monthlySupport": "Monthly support",
   "oneTimeCoffee": "One-time coffee",
+  "monthlySupportAeropress": "Aeropress Supporter",
+  "monthlySupportPourOver": "Pour-over Supporter",
+  "monthlySupportChemex": "Chemex Supporter",
   "monthlySupportPrice": "{price}/month",
   "monthlySupportDisclosure": "Monthly support renews automatically until you cancel. Every recipe and feature is free for everyone.",
   "manageSubscriptions": "Manage subscription",
   "restorePurchases": "Restore purchases",
   "purchasesRestored": "Purchase history restored.",
   "termsOfUse": "Terms of use",
+  "supportStorePartial": "Some options couldn’t be loaded.",
   "supportStoreUnavailable": "These purchases are currently unavailable.",
   "@monthlySupportPrice": {
     "placeholders": {
