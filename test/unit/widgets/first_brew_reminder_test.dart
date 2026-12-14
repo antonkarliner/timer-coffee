@@ -78,8 +78,10 @@ void main() {
     await tester.pump();
   }
 
-  final action = find.text('Remind me tomorrow');
-  final success = find.text('Reminder set for tomorrow morning.');
+  final action = find.text('Remind me to brew again');
+  final success = find.text(
+    'We’ll remind you to brew this recipe tomorrow morning.',
+  );
   final failure = find.text('Couldn’t set the reminder.');
 
   testWidgets('inline invitation never opens a prompt on its own', (
@@ -91,7 +93,9 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
     expect(action, findsOneWidget);
     expect(
-      find.text('Turns on notifications. Choose your reminders in Settings.'),
+      find.text(
+        'Tomorrow morning’s reminder opens this recipe. Other notifications will also be enabled.',
+      ),
       findsOneWidget,
     );
     expect(prefs.getBool('notif_perm_ab_shown'), isTrue);
@@ -229,7 +233,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final language in ['de', 'ar']) {
+  for (final locale in AppLocalizations.supportedLocales) {
+    final language = locale.languageCode;
     testWidgets('narrow screen, large text in $language', (tester) async {
       tester.view.physicalSize = const Size(320, 844);
       tester.view.devicePixelRatio = 1;
@@ -242,7 +247,10 @@ void main() {
       final loc = AppLocalizations.of(context)!;
       expect(find.text(loc.firstBrewRemindTomorrow), findsOneWidget);
       expect(find.text(loc.firstBrewReminderDisclosure), findsOneWidget);
-      expect(action, findsNothing);
+      await tester.ensureVisible(find.text(loc.firstBrewRemindTomorrow));
+      await tester.tap(find.text(loc.firstBrewRemindTomorrow));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.firstBrewReminderScheduled), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
