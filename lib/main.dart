@@ -54,6 +54,7 @@ import 'package:coffee_timer/utils/date_digits.dart';
 import 'package:coffee_timer/utils/log_config.dart';
 import 'package:coffee_timer/services/notification_migration_service.dart';
 import 'package:coffee_timer/services/resolved_app_locale.dart';
+import 'package:coffee_timer/services/widget_snapshot_service.dart';
 import 'services/feature_flags/feature_flags_repository.dart';
 import 'services/onboarding_service.dart';
 import 'services/analytics_service.dart';
@@ -808,6 +809,13 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   StreamSubscription<bool>? _notificationMilestoneSubscription;
   AppShortcutsService? _appShortcuts;
 
+  /// Builds and writes the Home Screen widget snapshot (S08-16 phase 1).
+  /// The database is ready before this state exists — `_prepareAccountApp`
+  /// awaited it — so the first write can be scheduled at once.
+  WidgetSnapshotService? _widgetSnapshots;
+  RecipeProvider? _recipeProviderForWidgetSnapshots;
+  UserRecipeProvider? _userRecipeProviderForWidgetSnapshots;
+
   /// Counts shortcut refreshes: a run that was superseded, or whose state
   /// was disposed while it read the database, must not publish.
   int _appShortcutsRefreshGeneration = 0;
@@ -854,6 +862,23 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         _onAppShortcutsRefreshTick();
       });
     }
+    // Brews saved, deleted, restored or edited and the brew sync notify
+    // [UserStatProvider]; recipe deletions, restorations, renames and
+    // syncs notify the recipe providers; a language change notifies
+    // [ResolvedAppLocale]. Every tick lands in one coalesced write.
+    _widgetSnapshots = WidgetSnapshotService(
+      database: widget.database,
+      localeLanguageCode:
+          () =>
+              ResolvedAppLocale.languageCode.value ??
+              widget.initialLocale.languageCode,
+      brewingMethods: widget.brewingMethods,
+    );
+    widget.userStatProvider.addListener(_onWidgetSnapshotTick);
+    ResolvedAppLocale.languageCode.addListener(_onWidgetSnapshotTick);
+    widget.accountDataStore.addListener(_onWidgetSnapshotAccountChanged);
+    _listenForWidgetSnapshotRecipeChanges(framesLeft: 10);
+    _widgetSnapshots!.scheduleRefresh();
     unawaited(
       _syncNotificationMilestone(
         widget.onboardingService,
@@ -895,6 +920,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // Returning to the foreground re-publishes the shortcuts so "Last
       // recipe" reflects anything that changed while the app was away.
       _onAppShortcutsRefreshTick();
+      // The widget snapshot for the same reason: the language, or the
+      // library through a sync, may have changed while the app was away.
+      _onWidgetSnapshotTick();
       unawaited(
         LocalNotificationSchedulerService.instance
             .rescheduleMorningReminderOnResume(
@@ -913,6 +941,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     widget.userStatProvider.removeListener(_onAppShortcutsRefreshTick);
     ResolvedAppLocale.languageCode.removeListener(_onAppShortcutsRefreshTick);
     widget.onboardingService.removeListener(_onAppShortcutsRefreshTick);
+    widget.userStatProvider.removeListener(_onWidgetSnapshotTick);
+    ResolvedAppLocale.languageCode.removeListener(_onWidgetSnapshotTick);
+    widget.accountDataStore.removeListener(_onWidgetSnapshotAccountChanged);
+    _recipeProviderForWidgetSnapshots?.removeListener(_onWidgetSnapshotTick);
+    _userRecipeProviderForWidgetSnapshots?.removeListener(
+      _onWidgetSnapshotTick,
+    );
+    _widgetSnapshots?.dispose();
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
     _notificationMilestoneSubscription?.cancel();
@@ -996,6 +1032,48 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// Any change the widget snapshot reflects — brews, recipe changes, syncs,
+  /// a language change — queues one coalesced write of it.
+  void _onWidgetSnapshotTick() {
+    _widgetSnapshots?.scheduleRefresh();
+  }
+
+  /// A sign-out with no account left clears the snapshot at once: while the
+  /// next partition loads, the widget must not keep showing the account
+  /// that just left. A sign-in or an account switch rebuilds this app under
+  /// a new partition instead, and the new state's first write publishes
+  /// that account's data — or a cleared snapshot for an empty library.
+  void _onWidgetSnapshotAccountChanged() {
+    if (!mounted) return;
+    if (widget.accountDataStore.localOwnerId == null) {
+      unawaited(_widgetSnapshots?.clearSnapshot());
+    }
+  }
+
+  /// Adds the widget-snapshot tick to the recipe providers, which exist
+  /// only under the provider tree below the router's first page, so the
+  /// call retries for a few frames like [_showLibraryNotices].
+  void _listenForWidgetSnapshotRecipeChanges({int framesLeft = 0}) {
+    if (!mounted || _recipeProviderForWidgetSnapshots != null) return;
+    final context = widget.appRouter.navigatorKey.currentContext;
+    if (context == null || !context.mounted) {
+      if (framesLeft == 0) return;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _listenForWidgetSnapshotRecipeChanges(
+          framesLeft: framesLeft - 1,
+        ),
+      );
+      WidgetsBinding.instance.ensureVisualUpdate();
+      return;
+    }
+    final recipes = context.read<RecipeProvider>();
+    final userRecipes = context.read<UserRecipeProvider>();
+    recipes.addListener(_onWidgetSnapshotTick);
+    userRecipes.addListener(_onWidgetSnapshotTick);
+    _recipeProviderForWidgetSnapshots = recipes;
+    _userRecipeProviderForWidgetSnapshots = userRecipes;
+  }
+
   /// Opens a tapped home-screen shortcut, following the notification
   /// deep-link machinery below. "Start brewing" and "My beans" are Home
   /// tabs: the pages above the topmost Home are closed the way the Back
@@ -1010,16 +1088,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// be tapped (an entry left on the launcher by an older build), the tap
   /// only opens the app on onboarding: completing it is the user's step, not
   /// a side effect of a launcher tap, which is what the deep-link gate does
-  /// for every page but `/`.
+  /// for every page but `/`. The widgets' links run through the same gate
+  /// from the deep-link builder below.
   void _handleShortcutLaunch(String routePath) {
     if (!mounted) return;
-    if (!widget.onboardingService.onboardingComplete) {
-      // Onboarding is already up on a cold start; over anything else it is
-      // pushed, as `_navigateToRoute` does for `/`.
-      final topRoute = widget.appRouter.stackData.lastOrNull?.name;
-      if (topRoute != OnboardingRoute.name) {
-        unawaited(widget.appRouter.push(const OnboardingRoute()));
-      }
+    if (showOnboardingForShortcutLikeLink(
+      widget.onboardingService,
+      widget.appRouter,
+    )) {
       return;
     }
     unawaited(_showShortcutHomeTabOrNavigate(routePath));
@@ -1033,6 +1109,51 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     if (await showHomeTabForShortcut(widget.appRouter, routePath)) return;
     if (!mounted) return;
     await _navigateToRoute(routePath);
+  }
+
+  /// A widget tile's tap (S08-16): `timercoffee://brew`, or a recipe link
+  /// marked `source=widget` (a widget's link cannot be told from any other
+  /// link with the same URL). The links follow the home-screen shortcuts'
+  /// rules. With onboarding incomplete, onboarding is pushed if it is not
+  /// on top, nothing is completed, and the link is not navigated — the same
+  /// gate [_handleShortcutLaunch] runs; links from other apps and from the
+  /// web keep their behaviour. With onboarding complete, the Brew tab link
+  /// returns to the topmost Home and switches the tab in place, exactly as
+  /// the "Start brewing" shortcut does; when that is not possible — a
+  /// pageless route on top, a navigation in flight — the path is navigated
+  /// to as any other route, which never dismisses a brew in progress.
+  ///
+  /// Returns the deep link to hand back to the router: [DeepLink.none] when
+  /// the link was handled here, null when the normal builder path must take
+  /// it. A cold start has no stack to return to or to switch, so the normal
+  /// path keeps the link: the router's first page is onboarding, or Home's
+  /// Brew tab as the transformed link already resolves it.
+  Future<DeepLink?> _handleWidgetAppDeepLink(PlatformDeepLink deepLink) async {
+    final uri = deepLink.uri;
+    final isBrewTabLink = isBrewTabAppDeepLink(uri);
+    if (!isBrewTabLink && !isWidgetSourceAppDeepLink(uri)) return null;
+
+    if (widget.appRouter.stackData.isEmpty) {
+      // Cold start: the router has no navigator yet, so pushing onboarding
+      // would lose it to the first page — it comes back as the initial
+      // stack instead.
+      if (widget.onboardingService.onboardingComplete) return null;
+      return DeepLink([const OnboardingRoute()]);
+    }
+
+    if (showOnboardingForShortcutLikeLink(
+      widget.onboardingService,
+      widget.appRouter,
+    )) {
+      return DeepLink.none;
+    }
+    if (!isBrewTabLink) return null;
+    if (await showHomeTabForShortcut(widget.appRouter, '/')) {
+      return DeepLink.none;
+    }
+    if (!mounted) return deepLink;
+    await widget.appRouter.pushPath('/');
+    return DeepLink.none;
   }
 
   /// Republishes the three shortcuts with the current titles and last-recipe
@@ -1630,6 +1751,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
               deepLinkTransformer: (uri) =>
                   SynchronousFuture(_resolveAppDeepLink(uri)),
               deepLinkBuilder: (deepLink) async {
+                final widgetLink = await _handleWidgetAppDeepLink(deepLink);
+                if (widgetLink != null) return widgetLink;
+
                 final decision = await _completeOnboardingForInternalRoute(
                   // The builder still sees the platform's original URI.
                   _resolveAppDeepLink(deepLink.uri),

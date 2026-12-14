@@ -1,6 +1,7 @@
 import UIKit
 import Flutter
 import Photos
+import WidgetKit
 import flutter_local_notifications
 
 @main
@@ -132,6 +133,39 @@ import flutter_local_notifications
     } else {
       print("❌ AppDelegate: Photo library registrar unavailable")
     }
+
+    // The Home Screen and Lock Screen widgets (S08-16). The Dart side hands
+    // the snapshot JSON over as a string; this stores it as Data under one
+    // key in the app group and reloads the widget timelines.
+    if let widgetsRegistrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "TimerCoffeeWidgets"
+    ) {
+      let widgetsChannel = FlutterMethodChannel(
+        name: "com.coffee.timer/widgets",
+        binaryMessenger: widgetsRegistrar.messenger()
+      )
+
+      widgetsChannel.setMethodCallHandler { [weak self] call, result in
+        guard let self = self else {
+          result(FlutterError(code: "UNAVAILABLE", message: "AppDelegate deallocated", details: nil))
+          return
+        }
+        switch call.method {
+        case "saveWidgetSnapshot":
+          guard let json = call.arguments as? String, !json.isEmpty else {
+            result(FlutterError(code: "BAD_ARGUMENT", message: "Expected the snapshot JSON as a string", details: nil))
+            return
+          }
+          self.saveWidgetSnapshot(json, result: result)
+        case "clearWidgetSnapshot":
+          self.clearWidgetSnapshot(result: result)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    } else {
+      print("❌ AppDelegate: Widgets registrar unavailable")
+    }
   }
 
   private func startBrewingBackgroundTask() {
@@ -178,6 +212,38 @@ import flutter_local_notifications
     guard analyticsFlushTaskId != .invalid else { return }
     UIApplication.shared.endBackgroundTask(analyticsFlushTaskId)
     analyticsFlushTaskId = .invalid
+  }
+
+  // MARK: - Home Screen and Lock Screen widgets (S08-16)
+
+  private static let widgetSnapshotKey = "widget.snapshot"
+  private static let widgetAppGroup = "group.timer.coffee"
+
+  /// Stores the snapshot whole, as Data, in the app group's defaults and
+  /// reloads the widget timelines. One key, one JSON value: the extension
+  /// never decodes a half-updated state.
+  private func saveWidgetSnapshot(_ json: String, result: @escaping FlutterResult) {
+    guard let data = json.data(using: .utf8) else {
+      result(FlutterError(code: "ENCODE_FAILED", message: "Snapshot is not UTF-8 encodable", details: nil))
+      return
+    }
+    let defaults = UserDefaults(suiteName: AppDelegate.widgetAppGroup)
+    defaults?.set(data, forKey: AppDelegate.widgetSnapshotKey)
+    reloadWidgetTimelines(result: result)
+  }
+
+  /// Removes the snapshot — a sign-out with no account left — and reloads
+  /// the timelines, so no tile keeps showing the account that just left.
+  private func clearWidgetSnapshot(result: @escaping FlutterResult) {
+    UserDefaults(suiteName: AppDelegate.widgetAppGroup)?.removeObject(
+      forKey: AppDelegate.widgetSnapshotKey
+    )
+    reloadWidgetTimelines(result: result)
+  }
+
+  private func reloadWidgetTimelines(result: @escaping FlutterResult) {
+    WidgetCenter.shared.reloadAllTimelines()
+    result(true)
   }
 
   // MARK: - Add-only photo library writes
