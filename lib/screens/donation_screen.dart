@@ -1,4 +1,4 @@
-import 'package:coffee_timer/widgets/support_payment_dialog.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:auto_route/auto_route.dart';
@@ -25,16 +25,18 @@ class DonationScreen extends StatefulWidget {
 class _DonationScreenState extends State<DonationScreen> {
   static const String _buyMeACoffeeUrl =
       'https://www.buymeacoffee.com/timercoffee';
-  static const Duration _analyticsFlushTimeout = Duration(seconds: 1);
+  static String _externalDonationUrl(bool monthly) =>
+      monthly ? '$_buyMeACoffeeUrl/membership' : _buyMeACoffeeUrl;
+
+  String? _openingExternalLink;
 
   bool get _usesStoreKit =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   Map<String, ProductDetails> _products = {};
   bool _monthly = true;
   bool _loading = true;
-  bool _busy = false;
+  bool get _busy => _purchaseManager.busy;
   final PurchaseManager _purchaseManager = PurchaseManager();
-  String? _lastPurchaseProductId;
   late final String _entryPoint;
 
   @override
@@ -54,10 +56,10 @@ class _DonationScreenState extends State<DonationScreen> {
     if (_usesStoreKit) {
       _loadProducts();
     }
-    _purchaseManager.setDeliverProductCallback(_deliverProduct);
-    _purchaseManager.setPurchaseErrorCallback(_handleError);
-    _purchaseManager.setPurchaseCancelledCallback(_handleCancellation);
+    _purchaseManager.addListener(_purchaseChanged);
   }
+
+  void _purchaseChanged() => setState(() {});
 
   Future<void> _loadProducts() async {
     setState(() => _loading = true);
@@ -81,124 +83,21 @@ class _DonationScreenState extends State<DonationScreen> {
     }
   }
 
-  Future<void> _makePurchase(ProductDetails productDetails) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    _lastPurchaseProductId = productDetails.id;
-    AnalyticsService.maybeInstance?.track(
-      'donation_button_tapped',
-      properties: {
-        'product_id': productDetails.id,
-        'entry_point': _entryPoint,
-        'source_screen': 'donation_screen',
-      },
-    );
-    try {
-      if (!await _purchaseManager.purchase(productDetails) && mounted) {
-        _showPurchaseError();
-      }
-    } catch (_) {
-      if (mounted) _showPurchaseError();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  void _showPurchaseError() =>
-      _handleError(IAPError(source: 'storekit', code: 'purchase', message: ''));
-
-  Future<void> _restore() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await InAppPurchase.instance.restorePurchases();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.purchasesRestored),
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.unexpectedErrorOccurred,
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  void _deliverProduct(PurchaseDetails purchaseDetails) {
-    AnalyticsService.maybeInstance?.track(
-      'donation_completed',
-      properties: {
-        'product_id': purchaseDetails.productID,
-        'entry_point': _lastPurchaseProductId == purchaseDetails.productID
-            ? _entryPoint
-            : 'unattributed',
-      },
-    );
-    _lastPurchaseProductId = null;
-    Future.microtask(() {
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => const SupportPaymentDialog(success: true),
-      );
-    });
-  }
-
-  void _handleError(IAPError error) {
-    AnalyticsService.maybeInstance?.track(
-      'donation_failed',
-      properties: {
-        'product_id': _lastPurchaseProductId ?? 'unknown',
-        'entry_point': _lastPurchaseProductId == null ? 'unattributed' : _entryPoint,
-      },
-    );
-    _lastPurchaseProductId = null;
-    Future.microtask(() {
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => const SupportPaymentDialog(success: false),
-      );
-    });
-  }
-
-  void _handleCancellation(PurchaseDetails purchaseDetails) {
-    AnalyticsService.maybeInstance?.track(
-      'donation_cancelled',
-      properties: {
-        'product_id': purchaseDetails.productID,
-        'entry_point': _lastPurchaseProductId == purchaseDetails.productID
-            ? _entryPoint
-            : 'unattributed',
-        'source_screen': 'donation_screen',
-      },
-    );
-    _lastPurchaseProductId = null;
-  }
-
   Map<String, String> getProductTitles(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return {
-      'tip_small_coffee': AppLocalizations.of(context)!.tipsmall,
-      'tip_medium_coffee': AppLocalizations.of(context)!.tipmedium,
-      'tip_large_coffee': AppLocalizations.of(context)!.tiplarge,
+      'support_aeropress_monthly': l10n.monthlySupportAeropress,
+      'support_pourover_monthly': l10n.monthlySupportPourOver,
+      'support_carafe_monthly': l10n.monthlySupportChemex,
+      'tip_small_coffee': l10n.tipsmall,
+      'tip_medium_coffee': l10n.tipmedium,
+      'tip_large_coffee': l10n.tiplarge,
     };
   }
 
   @override
   void dispose() {
-    PurchaseManager().setDeliverProductCallback(null);
-    PurchaseManager().setPurchaseErrorCallback(null);
-    PurchaseManager().setPurchaseCancelledCallback(null);
+    _purchaseManager.removeListener(_purchaseChanged);
     super.dispose();
   }
 
@@ -223,23 +122,30 @@ class _DonationScreenState extends State<DonationScreen> {
   }
 
   Future<void> _openExternalDonationLink({required bool monthly}) async {
-    final analytics = AnalyticsService.maybeInstance;
-    analytics?.track(
-      'donation_button_tapped',
-      properties: {
-        'product_id': monthly
-            ? 'buymeacoffee_membership'
-            : 'buymeacoffee_external',
-        'entry_point': _entryPoint,
-        'source_screen': 'donation_screen',
-      },
-    );
+    if (_openingExternalLink != null) return;
+    final url = _externalDonationUrl(monthly);
+    setState(() => _openingExternalLink = url);
     try {
-      await analytics?.flushNow().timeout(_analyticsFlushTimeout);
-    } catch (_) {}
-    await _launchURL(
-      monthly ? '$_buyMeACoffeeUrl/membership' : _buyMeACoffeeUrl,
-    );
+      // Keep the browser launch in the original click, before any async work.
+      final launch = _launchURL(url);
+      final analytics = AnalyticsService.maybeInstance;
+      analytics?.track(
+        'donation_button_tapped',
+        properties: {
+          'product_id': monthly
+              ? 'buymeacoffee_membership'
+              : 'buymeacoffee_external',
+          'entry_point': _entryPoint,
+          'source_screen': 'donation_screen',
+        },
+      );
+      unawaited(analytics?.flushNow());
+
+      // Web can report success before the second tap of a double tap.
+      await Future.wait([launch, Future<void>.delayed(kDoubleTapTimeout)]);
+    } finally {
+      if (mounted) setState(() => _openingExternalLink = null);
+    }
   }
 
   @override
@@ -264,7 +170,7 @@ class _DonationScreenState extends State<DonationScreen> {
                   case _SupportAction.manage:
                     _launchURL('https://apps.apple.com/account/subscriptions');
                   case _SupportAction.restore:
-                    _restore();
+                    unawaited(_purchaseManager.restore());
                 }
               },
               itemBuilder: (context) {
@@ -310,8 +216,12 @@ class _DonationScreenState extends State<DonationScreen> {
                             ? l10n.monthlySupport
                             : l10n.oneTimeCoffee,
                         icon: monthly ? Icons.repeat : Icons.local_cafe,
-                        onPressed: () =>
-                            _openExternalDonationLink(monthly: monthly),
+                        isLoading:
+                            _openingExternalLink ==
+                            _externalDonationUrl(monthly),
+                        onPressed: _openingExternalLink != null
+                            ? null
+                            : () => _openExternalDonationLink(monthly: monthly),
                         backgroundColor: Theme.of(context).colorScheme.surface,
                         foregroundColor: Theme.of(context).colorScheme.primary,
                       ),
@@ -331,6 +241,7 @@ class _DonationScreenState extends State<DonationScreen> {
     final ids = _monthly
         ? PurchaseManager.monthlyProducts
         : PurchaseManager.oneTimeProducts;
+    final products = [for (final id in ids) ?_products[id]];
     return Column(
       children: [
         SegmentedButton<bool>(
@@ -353,17 +264,31 @@ class _DonationScreenState extends State<DonationScreen> {
           onSelectionChanged: (v) => setState(() => _monthly = v.single),
         ),
         const SizedBox(height: AppSpacing.base),
+        if (_busy)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Text(l10n.waitingForStore, style: AppTextStyles.caption),
+          ),
         if (_loading)
           const CircularProgressIndicator()
         else ...[
-          for (final id in ids)
-            if (_products[id] case final product?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: _buildProductButton(product, productTitles),
+          for (final product in products)
+            Padding(
+              // iOS can retain a previous tier's accessibility identifier
+              // when the same semantics node is reused across tabs.
+              key: ValueKey(product.id),
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _buildProductButton(product, productTitles),
+            ),
+          if (products.length < ids.length) ...[
+            if (products.isEmpty)
+              Text(l10n.supportStoreUnavailable)
+            else
+              Text(
+                l10n.supportStorePartial,
+                style: AppTextStyles.caption,
+                textAlign: TextAlign.center,
               ),
-          if (!ids.every(_products.containsKey)) ...[
-            Text(l10n.supportStoreUnavailable),
             AppTextButton(label: l10n.retry, onPressed: _loadProducts),
           ],
         ],
@@ -412,7 +337,7 @@ class _DonationScreenState extends State<DonationScreen> {
     Widget button = Semantics(
       identifier: 'productButton_${product.id}',
       child: AppElevatedButton(
-        label: _monthly ? product.title : productTitles[product.id]!,
+        label: productTitles[product.id]!,
         detail: _monthly
             ? AppLocalizations.of(context)!.monthlySupportPrice(product.price)
             : product.price,
@@ -424,7 +349,9 @@ class _DonationScreenState extends State<DonationScreen> {
           'support_carafe_monthly' || 'tip_large_coffee' => Coffeico.chemex,
           _ => null,
         },
-        onPressed: _busy ? null : () => _makePurchase(product),
+        onPressed: _busy
+            ? null
+            : () => _purchaseManager.purchase(product, entryPoint: _entryPoint),
         height: AppButton.heightLarge,
         backgroundColor: Theme.of(context).colorScheme.surface,
         foregroundColor: Theme.of(context).colorScheme.primary,

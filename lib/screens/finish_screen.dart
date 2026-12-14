@@ -24,11 +24,13 @@ import '../theme/design_tokens.dart';
 import '../widgets/app_bar_title.dart';
 import '../utils/app_logger.dart';
 import '../utils/country_names.dart';
-import '../widgets/notification_permission_dialog.dart';
+import '../services/notification_ask_service.dart';
+import '../widgets/finish/first_brew_reminder.dart';
 import '../widgets/base_buttons.dart';
 import '../services/advanced_features_service.dart';
 import '../services/engagement_budget_service.dart';
 import '../services/finish_slot_resolver.dart';
+import '../services/finish_support_prompt.dart';
 import '../services/layout_choice_prompt_service.dart';
 import '../services/onboarding_service.dart';
 import '../services/analytics_service.dart';
@@ -45,6 +47,7 @@ import '../widgets/brew_diary/brew_detail_sheet.dart'
     show diaryEntrySourceLabel;
 import '../widgets/falling_beans_overlay.dart';
 import '../widgets/finish/brew_eval_sheet.dart';
+import '../widgets/finish/finish_support_card.dart';
 import '../widgets/finish/layout_try_card.dart';
 import '../widgets/finish/whats_new_card.dart';
 import '../widgets/first_brew_celebration.dart';
@@ -158,7 +161,7 @@ class _FinishScreenState extends State<FinishScreen> {
   final ReviewPromptService _reviewPromptService = ReviewPromptService();
   final Uuid _uuid = Uuid();
   late final String _statUuid;
-  bool _permissionRequestInProgress = false;
+  ({NotificationAskService permissions, int brewCount})? _firstBrewReminder;
   bool _showPromoCard = false;
 
   // Star row (plan 039, Item B — budget-exempt "capture" control, D2).
@@ -169,7 +172,8 @@ class _FinishScreenState extends State<FinishScreen> {
   // disabled until then since a rating write targets a row that doesn't
   // exist yet.
   bool _ratingRowReady = false;
-  Future<void> _ratingWrite = Future<void>.value();
+  final _evalWrites = BrewEvalWrites();
+  int _ratingTap = 0;
 
   // Approximate moment the brew finished — used as the anchor for the
   // in-sync window query.
@@ -203,10 +207,9 @@ class _FinishScreenState extends State<FinishScreen> {
   final Completer<void> _anniversaryCompleter = Completer<void>();
   final Completer<void> _inSyncCompleter = Completer<void>();
 
-  // Single-card finish slot: promo > anniversary > in-sync > review nudge >
-  // coffee fact. Created once here (not in build) so it isn't re-resolved on
-  // every rebuild.
+  // Resolve the shared slot and support-button visibility once per brew.
   late Future<FinishSlotContent> _slotContentFuture;
+  bool _milestoneSelected = false;
 
   bool get _inSyncWon =>
       _inSyncResolved &&
@@ -282,9 +285,10 @@ class _FinishScreenState extends State<FinishScreen> {
     // `insertBrewingDataToAppDatabase`, and the star row simply stays
     // disabled rather than writing to a row that doesn't exist.
     _insertBrewingDataFuture.then((_) {
-      if (mounted) setState(() => _ratingRowReady = true);
+      if (!mounted) return;
+      setState(() => _ratingRowReady = true);
+      if (_isFirstBrew && !kIsWeb) unawaited(_prepareFirstBrewReminder());
     }, onError: (Object _, StackTrace _) {});
-    _checkAndRequestNotificationPermission();
     // Both moment lookups track `moment_shown` when they resolve, not when
     // they render — so on the first brew, whose slot stays empty, skip them
     // rather than log an impression for a card nobody sees. Completing the
@@ -737,11 +741,8 @@ class _FinishScreenState extends State<FinishScreen> {
 
   /// Tapping a star (1) instantly writes `rating` to the `_statUuid` row and
   /// (2) opens [BrewEvalSheet] pre-seeded with that rating (plan 039, Item
-  /// B, D2 — budget-exempt, always visible). Mirrors the retired
-  /// `_selectTasteBalance`'s serialized-write pattern so rapid taps can't
-  /// interleave writes: `_ratingWrite = _ratingWrite.then(...)`. The sheet
-  /// only opens after the write settles (success or failure), so its own
-  /// field saves never race the initial rating write for the same row.
+  /// B, D2 — budget-exempt, always visible). Share the write queue across
+  /// presentations so the previous sheet's final save precedes a new rating.
   ///
   /// Plan 039 triage item 7: once the write succeeds, emits
   /// `diary_entry_edited {field: 'rating', entry_source, source:
@@ -754,45 +755,39 @@ class _FinishScreenState extends State<FinishScreen> {
   Future<void> _tapRatingStar(double value) async {
     if (!_ratingRowReady) return;
     setState(() => _rating = value);
-
-    _ratingWrite = _ratingWrite
-        .then((_) async {
-          await _insertBrewingDataFuture;
-          if (!mounted) return;
-          final userStatProvider = Provider.of<UserStatProvider>(
-            context,
-            listen: false,
-          );
-          await writeFinishScreenStarRating(
-            userStatProvider: userStatProvider,
-            statUuid: _statUuid,
-            rating: value,
-            entrySource: finishScreenEntrySourceLabel(),
-          );
-        })
-        .catchError((Object error) {
-          AppLogger.error(
-            'Error saving finish-screen rating',
-            errorObject: error,
-          );
-        });
-    await _ratingWrite;
-    if (!mounted) return;
-    unawaited(
-      showBrewEvalSheet(
+    final tap = ++_ratingTap;
+    final provider = context.read<UserStatProvider>();
+    final source = finishScreenEntrySourceLabel();
+    _evalWrites.enqueue(
+      () => writeFinishScreenStarRating(
+        userStatProvider: provider,
+        statUuid: _statUuid,
+        rating: value,
+        entrySource: source,
+      ),
+    );
+    try {
+      await showBrewEvalSheet(
         context,
         statUuid: _statUuid,
-        entrySource: finishScreenEntrySourceLabel(),
+        entrySource: source,
+        writes: _evalWrites,
         initialRating: value,
         // Keep the star row in sync with edits made inside the sheet —
         // without this it kept showing the originally tapped value after
         // the sheet closed.
         onRatingChanged: (updated) {
-          if (!mounted) return;
+          if (!mounted || tap != _ratingTap) return;
           setState(() => _rating = updated);
         },
-      ),
-    );
+      );
+    } catch (error, stack) {
+      AppLogger.error(
+        'Error opening brew evaluation',
+        errorObject: error,
+        stackTrace: stack,
+      );
+    }
   }
 
   Widget _buildRatingRow(BuildContext context) {
@@ -888,7 +883,11 @@ class _FinishScreenState extends State<FinishScreen> {
   /// Created exactly once, from initState.
   Future<FinishSlotContent> _resolveSlotContent() async {
     try {
-      return await _resolveSlotDecision().timeout(const Duration(seconds: 4));
+      final content = await _resolveSlotDecision().timeout(
+        const Duration(seconds: 4),
+      );
+      _milestoneSelected = content.kind == FinishSlotKind.support;
+      return content;
     } catch (e) {
       AppLogger.error(
         'Bean review slot resolution failed or timed out',
@@ -898,10 +897,8 @@ class _FinishScreenState extends State<FinishScreen> {
     }
   }
 
-  /// Delegates to [FinishSlotResolver.resolve] (plan 039 Phase A1 — wired
-  /// through [EngagementBudgetService] in shadow mode, so still no behavior
-  /// change). This method's own job is limited to
-  /// resolving the context-dependent inputs ([SharedPreferences], the
+  /// Delegates to [FinishSlotResolver.resolve] after resolving the
+  /// context-dependent inputs ([SharedPreferences], the
   /// [AppDatabase]/[BeanReviewProvider] providers) that the resolver itself
   /// must not reach for, and checking [mounted] before touching
   /// [context]-bound APIs.
@@ -968,6 +965,7 @@ class _FinishScreenState extends State<FinishScreen> {
       whatsNewPopupFuture: whatsNewPopupFuture,
       locale: locale,
       layoutTryEligible: layoutTryEligible,
+      completedStatUuid: _isFirstBrew ? null : _statUuid,
     );
     return resolution.content;
   }
@@ -985,151 +983,54 @@ class _FinishScreenState extends State<FinishScreen> {
     }
   }
 
-  void _checkAndRequestNotificationPermission() async {
-    if (kIsWeb) return;
-
-    const shownKey = 'notif_perm_ab_shown';
-    const legacyKey = 'firstfinishscreen';
-
-    final prefs = await SharedPreferences.getInstance();
-
-    if (prefs.getBool(shownKey) ?? false) return;
-
-    // Migration: users who saw the dialog under the pre-experiment code
-    // (legacy `firstfinishscreen == false`) should never be re-prompted.
-    if (prefs.containsKey(legacyKey) && !(prefs.getBool(legacyKey) ?? true)) {
-      await prefs.setBool(shownKey, true);
-      return;
-    }
-
-    // Skip if the user already has permission — no need to ask again.
-    final alreadyGranted = await NotificationService
-        .instance
-        .permissions
-        .hasNotificationPermission;
-    if (alreadyGranted) {
-      await prefs.setBool(shownKey, true);
-      return;
-    }
-
-    // Wait for the finish screen to fully render before interrupting with a dialog.
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (!mounted) return;
-
-    AnalyticsService.instance.track(
-      'notification_permission_shown',
-      properties: {
-        'brew_count': 1,
-        'source': 'finish_screen',
-        'copy': 'v2',
-        'ask_index': 1,
-      },
-    );
-    await prefs.setBool(shownKey, true);
-    if (!mounted) return;
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => NotificationPermissionDialog(
-        onEnable: () => Navigator.of(context).pop(true),
-        onSkip: () => Navigator.of(context).pop(false),
-      ),
-    );
-
-    if (result == true && !_permissionRequestInProgress) {
-      _permissionRequestInProgress = true;
-      // Small delay so the dialog is fully dismissed before the system prompt.
-      Future.delayed(const Duration(milliseconds: 300), () async {
-        if (mounted) {
-          final granted = await _requestSystemPermissionAndUpdateSettings();
-          AnalyticsService.instance.track(
-            'notification_permission_result',
-            properties: {
-              'result': granted ? 'granted' : 'denied',
-              'source': 'finish_screen',
-              'copy': 'v2',
-              'ask_index': 1,
-            },
-          );
-        }
-        _permissionRequestInProgress = false;
-      });
-    } else if (result == false) {
-      AnalyticsService.instance.track(
-        'notification_permission_result',
-        properties: {
-          'result': 'skipped',
-          'source': 'finish_screen',
-          'copy': 'v2',
-          'ask_index': 1,
-        },
+  Future<void> _prepareFirstBrewReminder() async {
+    if (!NotificationService.instance.isInitialized) return;
+    final database = context.read<AppDatabase>();
+    try {
+      // Onboarding is install-wide. Restored diaries and manual entries can
+      // make the first guided brew ineligible for the second-brew reminder.
+      final recent = await database.userStatsDao.fetchRecentStats(limit: 2);
+      if (!mounted ||
+          recent.length != 1 ||
+          recent.single.statUuid != _statUuid) {
+        return;
+      }
+      final permissions = NotificationAskService(
+        prefs: await SharedPreferences.getInstance(),
       );
+      final eligible = await permissions.canOfferFirstBrewReminder(
+        finishedBrewCount: recent.length,
+      );
+      if (!mounted || !eligible) return;
+      setState(() {
+        _firstBrewReminder = (permissions: permissions, brewCount: recent.length);
+      });
+    } catch (e) {
+      AppLogger.error('Unable to check first brew reminders', errorObject: e);
     }
   }
 
-  Future<bool> _requestSystemPermissionAndUpdateSettings() async {
-    // Context-bound values for the post-grant reschedule below, captured
-    // before the first await (this method is only invoked while mounted —
-    // its call site guards with `if (mounted)`) so nothing after the
-    // permission round trips touches context again.
-    final onboarding = Provider.of<OnboardingService>(context, listen: false);
-    final database = Provider.of<AppDatabase>(context, listen: false);
+  Widget? _buildFirstBrewReminder() {
+    final offer = _firstBrewReminder;
+    if (offer == null) return null;
+    // Capture dependencies before the system permission sheet. A grant
+    // should still arm the reminder if the user has left Finish by then.
+    final database = context.read<AppDatabase>();
+    final onboarding = context.read<OnboardingService>();
     final locale = Localizations.localeOf(context).languageCode;
-    try {
-      AppLogger.debug(
-        'Requesting system notification permissions from finish screen',
-      );
-
-      final granted = await NotificationService.instance.requestPermissions();
-
-      if (granted) {
-        final user = Supabase.instance.client.auth.currentUser;
-        await NotificationService.instance.updateMasterToggle(
-          enabled: true,
-          userId: user?.id,
+    return FirstBrewReminder(
+      permissions: offer.permissions,
+      brewCount: offer.brewCount,
+      schedule: () async {
+        final scheduler = LocalNotificationSchedulerService.instance;
+        final result = await scheduler.rescheduleAll(
+          database: database,
+          onboarding: onboarding,
+          locale: locale,
         );
-        AppLogger.debug(
-          'Notification permissions granted and master toggle updated',
-        );
-        // The master toggle was still off when _recordBrewForOnboarding ran,
-        // so its rescheduleAll early-returned and no reminders are armed.
-        // Re-run it now that the toggle is on — again after the local insert
-        // settles (see _recordBrewForOnboarding). Deliberately not gated on
-        // `mounted`: every value it needs was captured above, so arming
-        // reminders is still correct if the user has moved on from this
-        // screen. rescheduleAll try/catches its whole body and never
-        // throws, so it cannot flip the reported grant result below.
-        unawaited(
-          _insertBrewingDataFuture.then(
-            (_) {
-              LocalNotificationSchedulerService.instance.rescheduleAll(
-                database: database,
-                onboarding: onboarding,
-                locale: locale,
-              );
-            },
-            onError: (Object _, StackTrace _) {
-              LocalNotificationSchedulerService.instance.rescheduleAll(
-                database: database,
-                onboarding: onboarding,
-                locale: locale,
-              );
-            },
-          ),
-        );
-      } else {
-        AppLogger.debug('Notification permissions denied by user');
-      }
-
-      return granted;
-    } catch (e) {
-      AppLogger.error(
-        'Error requesting notification permissions from finish screen',
-        errorObject: e,
-      );
-      return false;
-    }
+        return result.secondBrewScheduled;
+      },
+    );
   }
 
   /// Gates and records our OS review request, not whether Apple or Play shows
@@ -1144,11 +1045,17 @@ class _FinishScreenState extends State<FinishScreen> {
     final budget = EngagementBudgetService(prefs: prefs);
     final outcome = await _reviewPromptService.onFinishScreenShown(
       stillOnFinishScreen: () =>
-          mounted && (ModalRoute.of(context)?.isCurrent ?? false),
-      allowRequest: () => budget.allowAsk(
-        surface: EngagementSurface.nativeReviewPrompt,
-        askId: kNativeReviewAskId,
-      ),
+          mounted &&
+          !_isFirstBrew &&
+          (ModalRoute.of(context)?.isCurrent ?? false),
+      // The delayed request must not stack on the milestone, even after
+      // dismissal. Returning false leaves the review cooldown untouched.
+      allowRequest: () async =>
+          !_milestoneSelected &&
+          await budget.allowAsk(
+            surface: EngagementSurface.nativeReviewPrompt,
+            askId: kNativeReviewAskId,
+          ),
     );
 
     if (outcome == ReviewPromptOutcome.requested ||
@@ -1318,6 +1225,7 @@ class _FinishScreenState extends State<FinishScreen> {
                     const SizedBox(height: 20),
                     _isFirstBrew
                         ? FirstBrewCelebration(
+                            reminder: _buildFirstBrewReminder(),
                             brewingMethodId: widget.recipe.brewingMethodId,
                           )
                         : const SizedBox.shrink(),
@@ -1368,6 +1276,11 @@ class _FinishScreenState extends State<FinishScreen> {
                                 ).languageCode,
                                 budgetService: _budgetForWhatsNew!,
                                 prefs: _prefsForWhatsNew!,
+                              );
+                            case FinishSlotKind.support:
+                              return FinishSupportCard(
+                                prompt: FinishSupportPrompt(_prefsForWhatsNew!),
+                                budget: _budgetForWhatsNew!,
                               );
                             case FinishSlotKind.factError:
                               return Semantics(
@@ -1426,20 +1339,35 @@ class _FinishScreenState extends State<FinishScreen> {
                         width: homeButtonWidth,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    Semantics(
-                      identifier: 'supportButton',
-                      child: AppElevatedButton(
-                        label: AppLocalizations.of(context)!.support,
-                        onPressed: () =>
-                            SupportEntryPoint.finish.open(context.router),
-                        icon: Icons.local_cafe,
-                        backgroundColor: Theme.of(context).colorScheme.surface,
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                        height: AppButton.heightLarge,
-                        width: supportButtonWidth,
+                    if (!_isFirstBrew && syncWinner == null)
+                      FutureBuilder<FinishSlotContent>(
+                        future: _slotContentFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.data?.showSupportButton != true) {
+                            return const SizedBox.shrink();
+                          }
+                          final colors = Theme.of(context).colorScheme;
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.base,
+                            ),
+                            child: Semantics(
+                              identifier: 'supportButton',
+                              child: AppElevatedButton(
+                                label: AppLocalizations.of(context)!.support,
+                                onPressed: () => SupportEntryPoint.finish.open(
+                                  context.router,
+                                ),
+                                icon: Icons.local_cafe,
+                                backgroundColor: colors.surface,
+                                foregroundColor: colors.primary,
+                                height: AppButton.heightLarge,
+                                width: supportButtonWidth,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
                   ],
                 ),
               ),

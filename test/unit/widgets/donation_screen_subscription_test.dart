@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
@@ -17,6 +19,8 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart';
 
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+import '../../helpers/fake_purchase_store.dart';
 
 class _TestLauncher extends UrlLauncherPlatform {
   @override
@@ -41,8 +45,12 @@ class _TestStore extends InAppPurchasePlatform {
   final subscriptions = <String>[];
   var restores = 0;
 
+  static final updates = StreamController<List<PurchaseDetails>>.broadcast(
+    sync: true,
+  );
+
   @override
-  Stream<List<PurchaseDetails>> get purchaseStream => const Stream.empty();
+  Stream<List<PurchaseDetails>> get purchaseStream => updates.stream;
 
   @override
   Future<ProductDetailsResponse> queryProductDetails(Set<String> ids) async =>
@@ -85,14 +93,27 @@ class _TestStore extends InAppPurchasePlatform {
 void main() {
   late _TestStore store;
 
+  setUpAll(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    InAppPurchase.instance;
+    InAppPurchasePlatform.instance = _TestStore();
+    PurchaseManager();
+    debugDefaultTargetPlatformOverride = null;
+  });
+  tearDownAll(() => _TestStore.updates.close());
+
   Future<void> openScreen(WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     // Let the facade register its native implementation before installing the fake.
     InAppPurchase.instance;
     store = _TestStore();
     InAppPurchasePlatform.instance = store;
+    final key = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
+        navigatorKey: key,
+        builder: (_, child) =>
+            SupportPaymentPresenter(navigatorKey: key, child: child!),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: DonationScreen(),
@@ -260,19 +281,27 @@ void main() {
     try {
       await openScreen(tester);
       final monthly = find.bySemanticsLabel(
-        'support_aeropress_monthly · €3.49/month',
+        'Aeropress Supporter · €3.49/month',
       );
       expect(monthly, findsOneWidget);
       await tester.tap(monthly);
       await tester.pumpAndSettle();
       expect(store.subscriptions, ['support_aeropress_monthly']);
       expect(store.consumables, isEmpty);
+      _TestStore.updates.add([
+        transaction('support_aeropress_monthly', PurchaseStatus.canceled),
+      ]);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('One-time coffee'));
       await tester.pumpAndSettle();
       final coffee = find.bySemanticsLabel('Buy a small coffee · €1.99');
       await tester.tap(coffee);
       await tester.pumpAndSettle();
       expect(store.consumables, ['tip_small_coffee']);
+      _TestStore.updates.add([
+        transaction('tip_small_coffee', PurchaseStatus.canceled),
+      ]);
+      await tester.pumpAndSettle();
       expect(monthly, findsNothing);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Restore purchases'), findsNothing);
@@ -285,6 +314,11 @@ void main() {
       await tester.tap(restore);
       await tester.pumpAndSettle();
       expect(store.restores, 1);
+      expect(find.text('Purchase history restored.'), findsNothing);
+      _TestStore.updates.add([
+        transaction('support_aeropress_monthly', PurchaseStatus.restored),
+      ]);
+      await tester.pumpAndSettle();
       expect(find.text('Purchase history restored.'), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -394,8 +428,11 @@ void main() {
 
         final buttons = find.byType(AppElevatedButton);
         final buttonCount = tester.widgetList(buttons).length;
-        expect(buttonCount, PurchaseManager.monthlyProducts.length,
-            reason: 'every monthly product button is loaded');
+        expect(
+          buttonCount,
+          PurchaseManager.monthlyProducts.length,
+          reason: 'every monthly product button is loaded',
+        );
         for (var i = 0; i < buttonCount; i++) {
           expect(
             disclosureTop,
@@ -423,13 +460,17 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.runAsync(() async {
-        await AnalyticsService.initialize(await SharedPreferences.getInstance());
+        await AnalyticsService.initialize(
+          await SharedPreferences.getInstance(),
+        );
       });
       try {
         await openScreen(tester);
-        expect(PurchaseManager().onProductDelivered, isNotNull);
-
-        PurchaseManager().processPurchaseUpdatesForTesting([
+        await tester.tap(find.text('One-time coffee'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Buy a small coffee · €1.99'));
+        await tester.pumpAndSettle();
+        _TestStore.updates.add([
           PurchaseDetails(
             productID: 'tip_small_coffee',
             verificationData: PurchaseVerificationData(
@@ -451,8 +492,13 @@ void main() {
           hasLength(1),
         );
 
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getBool(SupporterStatusService.hasSupportedKey), isTrue);
+        // The store stream is subscribed before the fake widget clock starts.
+        // Drain the real event queue for its fire-and-forget preferences write.
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+          final prefs = await SharedPreferences.getInstance();
+          expect(prefs.getBool(SupporterStatusService.hasSupportedKey), isTrue);
+        });
 
         await tester.tap(find.text('OK'));
         await tester.pumpAndSettle();
@@ -464,39 +510,146 @@ void main() {
     },
   );
 
-  test('only a requested monthly purchase triggers a thank-you', () async {
-    final store = _TestStore();
-    InAppPurchasePlatform.instance = store;
-    final manager = PurchaseManager();
-    final delivered = <PurchaseDetails>[];
-    manager.setDeliverProductCallback(delivered.add);
-    addTearDown(() => manager.setDeliverProductCallback(null));
-    void deliver(String id, PurchaseStatus status) {
-      manager.processPurchaseUpdatesForTesting([
-        PurchaseDetails(
-          productID: id,
-          verificationData: PurchaseVerificationData(
-            localVerificationData: '',
-            serverVerificationData: '',
-            source: 'test',
-          ),
-          transactionDate: null,
-          status: status,
-        ),
-      ]);
-    }
+  for (final status in [
+    PurchaseStatus.purchased,
+    PurchaseStatus.error,
+    PurchaseStatus.canceled,
+  ]) {
+    testWidgets(
+      'a late ${status.name} survives leaving Support with its original placement',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await tester.runAsync(() async {
+          await AnalyticsService.initialize(
+            await SharedPreferences.getInstance(),
+          );
+        });
+        addTearDown(AnalyticsService.resetForTesting);
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        InAppPurchasePlatform.instance = store = _TestStore();
+        final router = RootStackRouter.build(
+          routes: [
+            NamedRouteDef(
+              name: 'Start',
+              path: '/',
+              builder: (_, _) => const Scaffold(body: Text('Previous screen')),
+            ),
+            AutoRoute(page: DonationRoute.page, path: '/donate'),
+          ],
+        );
+        try {
+          await tester.pumpWidget(
+            MaterialApp.router(
+              routerConfig: router.config(),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (_, child) => SupportPaymentPresenter(
+                navigatorKey: router.navigatorKey,
+                child: child!,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          SupportEntryPoint.finish.open(router);
+          await tester.pumpAndSettle();
+          final monthly = find.bySemanticsIdentifier(
+            'productButton_support_aeropress_monthly',
+          );
+          await tester.tap(monthly);
+          await tester.tap(monthly);
+          await tester.pumpAndSettle();
+          expect(store.subscriptions, ['support_aeropress_monthly']);
+          expect(find.text('Waiting for the App Store…'), findsOneWidget);
+          _TestStore.updates.add([
+            transaction('support_aeropress_monthly', PurchaseStatus.pending),
+          ]);
+          await tester.pumpAndSettle();
+          router.pop();
+          await tester.pumpAndSettle();
+          expect(find.byType(DonationScreen), findsNothing);
+          SupportEntryPoint.hub.open(router);
+          await tester.pumpAndSettle();
+          expect(find.text('Waiting for the App Store…'), findsOneWidget);
+          router.pop();
+          await tester.pumpAndSettle();
+          expect(find.text('Previous screen'), findsOneWidget);
+          final event = transaction(
+            'support_aeropress_monthly',
+            status,
+            reference: 'late-${status.name}',
+          );
+          _TestStore.updates.add([event, event]);
+          await tester.pumpAndSettle();
+          expect(PurchaseManager().busy, isFalse);
+          final events = AnalyticsService.instance.bufferedEventsForTesting;
+          final name = switch (status) {
+            PurchaseStatus.purchased => 'donation_completed',
+            PurchaseStatus.canceled => 'donation_cancelled',
+            _ => 'donation_failed',
+          };
+          expect(
+            events
+                .where((e) => e['event_name'] == name)
+                .single['properties']['entry_point'],
+            'finish',
+          );
+          if (status == PurchaseStatus.canceled) {
+            expect(find.byType(SupportPaymentDialog), findsNothing);
+          } else {
+            expect(find.byType(SupportPaymentDialog), findsOneWidget);
+            expect(
+              find.text(
+                status == PurchaseStatus.purchased
+                    ? 'Thank you for your support!'
+                    : 'Couldn’t complete your payment',
+              ),
+              findsOneWidget,
+            );
+            await tester.tap(find.text('OK'));
+            await tester.pumpAndSettle();
+            expect(find.byType(SupportPaymentDialog), findsNothing);
+          }
+          expect(tester.takeException(), isNull);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          router.dispose();
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
+  }
 
-    const monthlyId = 'support_carafe_monthly';
-    deliver(monthlyId, PurchaseStatus.restored);
-    deliver(monthlyId, PurchaseStatus.purchased);
-    final catalog = await store.queryProductDetails({monthlyId});
-    await manager.purchase(catalog.productDetails.single);
-    deliver('tip_small_coffee', PurchaseStatus.purchased);
-    deliver(monthlyId, PurchaseStatus.purchased);
-    deliver(monthlyId, PurchaseStatus.purchased);
-    expect(delivered.map((purchase) => purchase.productID), [
-      'tip_small_coffee',
-      monthlyId,
-    ]);
-  });
+  testWidgets(
+    'restoring no purchases or a stream error never reports success',
+    (tester) async {
+      try {
+        await openScreen(tester);
+        Future<void> restore() async {
+          await tester.tap(find.byTooltip('Show menu'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Restore purchases'));
+          await tester.pumpAndSettle();
+        }
+
+        await restore();
+        expect(find.text('Purchase history restored.'), findsNothing);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(find.text('No active subscription found.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await restore();
+        _TestStore.updates.addError(StateError('restore failed'));
+        await tester.pumpAndSettle();
+        expect(find.text('Purchase history restored.'), findsNothing);
+        final loc = AppLocalizations.of(
+          tester.element(find.byType(DonationScreen)),
+        )!;
+        expect(find.text(loc.unexpectedErrorOccurred), findsOneWidget);
+        expect(find.byType(SupportPaymentDialog), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
 }

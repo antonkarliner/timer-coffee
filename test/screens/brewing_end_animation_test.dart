@@ -28,8 +28,7 @@
 //    notification platform calls the finish screen's post-frame reschedule
 //    reaches on the test (macOS) host.
 //  * `notif_perm_ab_shown` is pre-seeded in SharedPreferences so the finish
-//    screen's permission dialog flow returns before touching
-//    `NotificationService`.
+//    screen does not show the optional first-brew reminder.
 //  * The wakelock Pigeon channels (`toggle` and the `enabled` getter, which
 //    `FinishScreen.initState` awaits) are stubbed at the raw-bytes level:
 //    Pigeon encodes requests with a private codec but accepts a plain-encoded
@@ -74,6 +73,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+// The Pigeon codec decodes wake lock toggles captured on the plugin channel.
+// ignore: depend_on_referenced_packages
+import 'package:wakelock_plus_platform_interface/messages.g.dart'
+    show ToggleMessage, WakelockPlusApi;
 
 import '../helpers/test_database.dart';
 
@@ -226,6 +230,7 @@ Future<void> _pumpScreen(
   TextScaler? textScaler,
   AdvancedFeaturesService? advancedFeatures,
   _RouteRecorder? routeRecorder,
+  List<bool>? wakeLockCalls,
 }) async {
   final db = openTestDatabase();
   addTearDown(db.close);
@@ -284,7 +289,14 @@ Future<void> _pumpScreen(
 
   tester.binding.defaultBinaryMessenger.setMockMessageHandler(
     _kWakelockToggleChannelName,
-    (ByteData? message) async => _wakelockReply(null),
+    (ByteData? message) async {
+      if (wakeLockCalls != null) {
+        final args = WakelockPlusApi.pigeonChannelCodec.decodeMessage(message)
+            as List<Object?>;
+        wakeLockCalls.add((args.single as ToggleMessage).enable!);
+      }
+      return _wakelockReply(null);
+    },
   );
   // FinishScreen.initState awaits WakelockPlus.enabled; reply "not enabled".
   tester.binding.defaultBinaryMessenger.setMockMessageHandler(
@@ -292,8 +304,7 @@ Future<void> _pumpScreen(
     (ByteData? message) async => _wakelockReply(false),
   );
 
-  // Pre-seed the notification-permission A/B flag so the finish screen's
-  // permission flow returns before touching NotificationService.
+  // Suppress the optional first-brew invitation during navigation tests.
   SharedPreferences.setMockInitialValues({'notif_perm_ab_shown': true});
 
   await tester.pumpWidget(
@@ -383,6 +394,64 @@ void main() {
       url: 'http://localhost:54321',
       anonKey: 'test-anon-key',
     );
+  });
+
+  group('paused brew wake lock', () {
+    Future<void> toggle(WidgetTester tester) async {
+      await tester.tap(_semanticsWithId('togglePauseButton'));
+      await tester.pump();
+    }
+
+    for (final pour in [false, true]) {
+      testWidgets('releases after a minute and restores on resume (pour: $pour)',
+          (tester) async {
+        final calls = <bool>[];
+        await _pumpScreen(tester, stepCount: 3, pourLayout: pour, wakeLockCalls: calls);
+        await toggle(tester);
+        await tester.pump(const Duration(seconds: 59));
+        expect(calls, [true]);
+        await tester.pump(const Duration(seconds: 1));
+        expect(calls, [true, false]);
+        await tester.pump(const Duration(minutes: 2));
+        expect(calls, [true, false]);
+        expect(find.byType(FinishScreen), findsNothing);
+        await toggle(tester);
+        expect(calls, [true, false, true]);
+        await _teardownTree(tester);
+        expect(calls.last, isFalse);
+      });
+    }
+
+    testWidgets('resuming cancels the old deadline and disposal cancels the new one',
+        (tester) async {
+      final calls = <bool>[];
+      await _pumpScreen(tester, stepCount: 3, wakeLockCalls: calls);
+      await toggle(tester);
+      await tester.pump(const Duration(seconds: 55));
+      await toggle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await toggle(tester);
+      await tester.pump(const Duration(seconds: 5));
+      expect(calls, isNot(contains(false)));
+      await _teardownTree(tester);
+      await tester.pump(const Duration(minutes: 2));
+      expect(calls.where((enabled) => !enabled), hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('manual previous step also starts the pause timeout', (tester) async {
+      final calls = <bool>[];
+      final advanced = AdvancedFeaturesService();
+      await advanced.setManualStepControlEnabled(true);
+      await _pumpScreen(tester, stepCount: 3, advancedFeatures: advanced, wakeLockCalls: calls);
+      await tester.pump(const Duration(seconds: 60));
+      await tester.tap(_semanticsWithId('previousStepButton'));
+      await tester.pump();
+      expect(_semanticsWithId('brewPausedIndicator'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 60));
+      expect(calls, [true, false]);
+      await _teardownTree(tester);
+    });
   });
 
   for (final pourLayout in [false, true]) {

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
+import 'package:coffee_timer/screens/finish_screen.dart';
 import 'package:coffee_timer/utils/version_vector.dart';
 import 'package:coffee_timer/widgets/finish/brew_eval_sheet.dart';
 import 'package:flutter/material.dart';
@@ -100,7 +103,185 @@ void main() {
   UserStatProvider buildProvider(AppDatabase db) =>
       UserStatProvider(db, CoffeeBeansProvider(db, DatabaseProvider(db)));
 
-  tearDown(() {});
+  Future<({AppDatabase db, BrewEvalWrites writes, void Function(double) open})>
+  pumpModal(WidgetTester tester) async {
+    final db = await seedDatabase();
+    final stats = buildProvider(db);
+    addTearDown(() async {
+      stats.dispose();
+      await db.close();
+    });
+    final writes = BrewEvalWrites();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<UserStatProvider>.value(
+        value: stats,
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(),
+        ),
+      ),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    void open(double rating) {
+      writes.enqueue(
+        () => writeFinishScreenStarRating(
+          userStatProvider: stats,
+          statUuid: statUuid,
+          rating: rating,
+          entrySource: 'timer',
+        ),
+      );
+      unawaited(
+        showBrewEvalSheet(
+          context,
+          statUuid: statUuid,
+          entrySource: 'timer',
+          writes: writes,
+          initialRating: rating,
+        ),
+      );
+    }
+
+    open(3.5);
+    await tester.pumpAndSettle();
+    return (db: db, writes: writes, open: open);
+  }
+
+  final notes = find.byKey(const Key('evalSheetNotesInput'));
+
+  testWidgets('closing immediately persists all edits and a new star tap '
+      'reopens the same evaluation, including clears', (tester) async {
+    final modal = await pumpModal(tester);
+    await tester.tap(find.text('Sour'));
+    await tester.enterText(
+      find.byKey(const Key('focusedTagsInput')),
+      'citrus,',
+    );
+    await tester.enterText(notes, 'Bright');
+    await tester.enterText(notes, 'Bright and sweet');
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(BrewEvalSheet), findsNothing);
+    final saved = await readStat(modal.db);
+    expect(saved.notes, 'Bright and sweet');
+    expect(saved.tasteBalance, -1);
+    expect(saved.tags, 'citrus');
+
+    modal.open(4.5);
+    await tester.pumpAndSettle();
+    expect(tester.widget<RatingBar>(find.byType(RatingBar)).initialRating, 4.5);
+    expect(find.text('Bright and sweet'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Sour'))
+          .selected,
+      isTrue,
+    );
+    final tag = tester.widget<Chip>(find.widgetWithText(Chip, 'citrus'));
+    tag.onDeleted!();
+    await tester.enterText(notes, '');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    final cleared = await readStat(modal.db);
+    expect(cleared.rating, 4.5);
+    expect(cleared.tasteBalance, -1);
+    expect(cleared.notes, '');
+    expect(cleared.tags, isNull);
+    modal.open(5);
+    await tester.pumpAndSettle();
+    expect(find.text('Bright and sweet'), findsNothing);
+    expect(find.byType(Chip), findsNothing);
+  });
+
+  testWidgets('swiping down before debounce expires saves notes', (
+    tester,
+  ) async {
+    final modal = await pumpModal(tester);
+    await tester.enterText(notes, 'Quick swipe');
+    final handle =
+        tester.getRect(find.byType(BottomSheet)).topCenter +
+        const Offset(0, 20);
+    await tester.flingFrom(handle, const Offset(0, 420), 2600);
+    await tester.pumpAndSettle();
+    expect(find.byType(BrewEvalSheet), findsNothing);
+    expect((await readStat(modal.db)).notes, 'Quick swipe');
+  });
+
+  testWidgets('closing under slow writes then immediately rating again waits '
+      'for every field and opens only the last requested sheet', (
+    tester,
+  ) async {
+    final modal = await pumpModal(tester);
+    final blocked = Completer<void>();
+    modal.writes.enqueue(() => blocked.future);
+    tester.widget<RatingBar>(find.byType(RatingBar)).onRatingUpdate(2);
+    await tester.tap(find.text('Bitter'));
+    await tester.enterText(notes, 'Before');
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.enterText(notes, 'After');
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.byType(BrewEvalSheet), findsNothing);
+    modal.open(4);
+    modal.open(5);
+    await tester.pumpAndSettle();
+    expect(find.byType(BrewEvalSheet), findsNothing);
+    expect((await readStat(modal.db)).notes, isNull);
+    blocked.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('After'), findsOneWidget);
+    final saved = await readStat(modal.db);
+    expect(saved.notes, 'After');
+    expect(saved.tasteBalance, 1);
+    expect(saved.rating, 5);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(BrewEvalSheet), findsNothing);
+  });
+
+  testWidgets('removing the sheet flushes exactly one pending notes event '
+      'even after disposal', (tester) async {
+    final db = await seedDatabase();
+    final stats = buildProvider(db);
+    addTearDown(() async {
+      stats.dispose();
+      await db.close();
+    });
+    final tracked = <Map<String, Object?>>[];
+    await pumpSheet(
+      tester,
+      db: db,
+      userStatProvider: stats,
+      trackedEvents: tracked,
+    );
+    await tester.enterText(notes, 'Partial');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(notes, 'Final');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+    expect((await readStat(db)).notes, 'Final');
+    expect(tracked.single['field'], 'notes');
+    expect(tracked.single['source'], 'finish_eval_sheet');
+  });
+
+  testWidgets('a failed write does not block the next edit or reopen', (
+    tester,
+  ) async {
+    final modal = await pumpModal(tester);
+    modal.writes.enqueue(() async => throw StateError('failed write'));
+    await tester.enterText(notes, 'Next note');
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    modal.open(4);
+    await tester.pumpAndSettle();
+    expect(find.text('Next note'), findsOneWidget);
+    final row = await readStat(modal.db);
+    expect(row.notes, 'Next note');
+    expect(row.rating, 4);
+  });
 
   testWidgets('renders pre-seeded rating', (tester) async {
     final db = await seedDatabase();
@@ -266,6 +447,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
 
+      // Dismissing after a normal debounce must not write or track twice.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
       expect((await readStat(db)).notes, 'Bright and juicy');
       expect(
         tracked.where((e) => e['field'] == 'notes').single,

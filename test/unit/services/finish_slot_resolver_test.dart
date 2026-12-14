@@ -6,8 +6,11 @@ import 'package:coffee_timer/models/coffee_beans_model.dart';
 import 'package:coffee_timer/models/launch_popup_model.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
 import 'package:coffee_timer/providers/bean_review_provider.dart';
+import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/engagement_budget_service.dart';
 import 'package:coffee_timer/services/finish_slot_resolver.dart';
+import 'package:coffee_timer/services/finish_support_prompt.dart';
+import 'package:coffee_timer/services/supporter_status_service.dart';
 import 'package:coffee_timer/utils/seen_popup_ids.dart';
 import 'package:coffee_timer/utils/version_vector.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,6 +118,7 @@ void main() {
     String? locale,
     bool Function(String?)? platformMatches,
     bool? layoutTryEligible,
+    String? completedStatUuid,
   }) {
     return resolver.resolve(
       updateBeanWeightFuture: updateBeanWeightFuture ?? Future.value(false),
@@ -130,6 +134,7 @@ void main() {
       locale: locale ?? 'en',
       platformMatches: platformMatches ?? ((_) => true),
       layoutTryEligible: layoutTryEligible ?? false,
+      completedStatUuid: completedStatUuid,
     );
   }
 
@@ -156,6 +161,170 @@ void main() {
 
   tearDown(() async {
     await db.close();
+  });
+
+  group('tenth-brew support', () {
+    Future<FinishSlotContent> finish(String? uuid) async =>
+        (await resolveWith(buildResolver(), completedStatUuid: uuid)).content;
+
+    test(
+      'only the tenth saved brew wins, after the insert, without consuming it',
+      () async {
+        await seedBrews(beansUuid: 'a', count: 9);
+        expect((await finish('stat-a-8')).showSupportButton, isTrue);
+        await db.userStatsDao.insertUserStat(
+          _makeStat(uuid: 'deleted').copyWith(isDeleted: true),
+        );
+        final insert = Completer<void>();
+        final result = resolveWith(
+          buildResolver(),
+          completedStatUuid: 'ten',
+          insertBrewingDataFuture: insert.future,
+        );
+        await Future<void>.delayed(Duration.zero);
+        await db.userStatsDao.insertUserStat(_makeStat(uuid: 'ten'));
+        insert.complete();
+        final content = (await result).content;
+        expect(content.kind, FinishSlotKind.support);
+        expect(content.showSupportButton, isFalse);
+        expect(FinishSupportPrompt(prefs).alreadyShown, isFalse);
+        expect(prefs.containsKey('engagement_budget_log'), isFalse);
+        for (final uuid in [null, 'missing', 'deleted']) {
+          final skipped = await finish(uuid);
+          expect(skipped.kind, FinishSlotKind.fact);
+          expect(skipped.showSupportButton, isFalse);
+        }
+        await db.userStatsDao.insertUserStat(_makeStat(uuid: 'eleven'));
+        final next = await finish('eleven');
+        expect(next.kind, FinishSlotKind.fact);
+        expect(next.showSupportButton, isTrue);
+      },
+    );
+
+    test(
+      'respects slot priority and never adds a second support button',
+      () async {
+        const uuid = 'stat-a-9';
+        await seedBrews(beansUuid: 'a', count: 10);
+        await prefs.setBool('launch_popup_first_session_done', true);
+        final resolver = buildResolver();
+        final popup = await resolveWith(
+          resolver,
+          completedStatUuid: uuid,
+          whatsNewPopupFuture: Future.value(makePopup()),
+        );
+        final layout = await resolveWith(
+          resolver,
+          completedStatUuid: uuid,
+          layoutTryEligible: true,
+        );
+        final anniversary = await resolveWith(
+          resolver,
+          completedStatUuid: uuid,
+          showAnniversary: () => true,
+        );
+        await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'a'));
+        await prefs.setString('selectedBeanUuid', 'a');
+        final review = await resolveWith(resolver, completedStatUuid: uuid);
+        expect(popup.content.kind, FinishSlotKind.whatsNew);
+        expect(layout.content.kind, FinishSlotKind.layoutTry);
+        expect(anniversary.content.kind, FinishSlotKind.fact);
+        expect(review.content.kind, FinishSlotKind.reviewNudge);
+        for (final result in [popup, layout, anniversary, review]) {
+          expect(result.content.showSupportButton, isFalse);
+        }
+        expect(FinishSupportPrompt(prefs).alreadyShown, isFalse);
+        final ids = kFinishSlotCandidates.map((c) => c.id).toList();
+        final index = ids.indexOf(FinishSlotCandidateId.support);
+        expect(kFinishSlotCandidates[index].isAsk, isTrue);
+        expect(ids[index - 1], FinishSlotCandidateId.whatsNew);
+        expect(ids[index + 1], FinishSlotCandidateId.fact);
+      },
+    );
+
+    test(
+      'purchase or self-declaration silences both Finish support surfaces',
+      () async {
+        await seedBrews(beansUuid: 'a', count: 10);
+        await SupporterStatusService(prefs: prefs).recordSupported();
+        expect((await finish('stat-a-9')).kind, FinishSlotKind.fact);
+        await prefs.remove(SupporterStatusService.hasSupportedKey);
+        await FinishSupportPrompt(prefs).dismiss(alreadySupports: true);
+        expect((await finish('stat-a-9')).kind, FinishSlotKind.fact);
+        expect(SupporterStatusService(prefs: prefs).hasSupported, isFalse);
+        await db.userStatsDao.insertUserStat(_makeStat(uuid: 'eleven'));
+        expect((await finish('eleven')).showSupportButton, isFalse);
+      },
+    );
+
+    test(
+      'cooldown and snooze expire but the milestone never repeats',
+      () async {
+        var now = DateTime.now().subtract(const Duration(days: 120));
+        final prompt = FinishSupportPrompt(prefs, now: () => now);
+        await prompt.markShown();
+        now = now
+            .add(const Duration(days: 21))
+            .subtract(const Duration(milliseconds: 1));
+        expect(prompt.suppressed, isTrue);
+        now = now.add(const Duration(milliseconds: 1));
+        expect(prompt.suppressed, isFalse);
+        await prompt.dismiss(alreadySupports: false);
+        now = now
+            .add(const Duration(days: 90))
+            .subtract(const Duration(milliseconds: 1));
+        expect(prompt.suppressed, isTrue);
+        now = now.add(const Duration(milliseconds: 1));
+        expect(prompt.suppressed, isFalse);
+        expect(prompt.alreadyShown, isTrue);
+        await seedBrews(beansUuid: 'a', count: 10);
+        expect((await finish('stat-a-9')).kind, FinishSlotKind.fact);
+      },
+    );
+
+    for (final cap in [false, true]) {
+      test(
+        'enforces ${cap ? 'cap' : 'spacing'} in shadow mode and records the real verdict',
+        () async {
+          await seedBrews(beansUuid: 'a', count: 10);
+          var now = DateTime.utc(2026, 1, 1);
+          budget = EngagementBudgetService(prefs: prefs, now: () => now);
+          await budget.recordAsk(
+            surface: EngagementSurface.homePopup,
+            askId: '1',
+          );
+          if (cap) {
+            now = now.add(const Duration(days: 2));
+            await budget.recordAsk(
+              surface: EngagementSurface.finishSlot,
+              askId: '2',
+            );
+            now = now.add(const Duration(days: 2));
+          }
+          final analytics = await AnalyticsService.initialize(prefs);
+          addTearDown(AnalyticsService.resetForTesting);
+          final content = await finish('stat-a-9');
+          expect(content.kind, FinishSlotKind.fact);
+          expect(content.showSupportButton, isFalse);
+          expect(FinishSupportPrompt(prefs).alreadyShown, isFalse);
+          final event = analytics.bufferedEventsForTesting.single;
+          expect(event['event_name'], 'engagement_ask_suppressed');
+          expect(event['properties'], {
+            'surface': 'finish_slot',
+            'ask_id': 'milestone_10',
+            'reason': cap ? 'budget_cap' : 'min_spacing',
+            'enforced': true,
+          });
+          expect(
+            await budget.allowAsk(
+              surface: EngagementSurface.finishSlot,
+              askId: kLayoutTryAskId,
+            ),
+            isTrue,
+          );
+        },
+      );
+    }
   });
 
   // ─────────────────────────────────────────────────────────────────────────

@@ -44,6 +44,7 @@ final class SupportPurchaseTests: XCTestCase {
         store.locale = Locale(identifier: "en_US")
         store.storefront = "USA"
         store.disableDialogs = true
+        XCTAssertTrue(store.disableDialogs, "Local StoreKit session was not configured")
         store.clearTransactions()
         defer { store.resetToDefaultState(); store.clearTransactions() }
 
@@ -74,6 +75,22 @@ final class SupportPurchaseTests: XCTestCase {
         review.name = "Monthly support"
         review.lifetime = .keepAlways
         add(review)
+        func checkRestore(_ message: String, _ screenshot: String) {
+            let menu = app.buttons["Show menu"].firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 5), app.debugDescription)
+            menu.tap()
+            let restore = app.descendants(matching: .any)["Restore purchases"].firstMatch
+            XCTAssertTrue(restore.waitForExistence(timeout: 5), app.debugDescription)
+            restore.tap()
+            let result = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 12), app.debugDescription)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = screenshot
+            shot.lifetime = .keepAlways
+            add(shot)
+            _ = result.waitForNonExistence(timeout: 6)
+        }
+        checkRestore("No active subscription found.", "Empty restore")
         monthly.tap()
         XCTAssertTrue(app.buttons["OK"].waitForExistence(timeout: 20))
         XCTAssertTrue(store.allTransactions().contains { $0.productIdentifier == "support_aeropress_monthly" })
@@ -82,12 +99,16 @@ final class SupportPurchaseTests: XCTestCase {
         success.lifetime = .keepAlways
         add(success)
         app.buttons["OK"].tap()
+        checkRestore("Purchase history restored.", "Active restore")
 
         app.buttons["One-time coffee"].tap()
-        let coffee = app.otherElements["productButton_tip_small_coffee"]
-        let medium = app.otherElements["productButton_tip_medium_coffee"]
-        let large = app.otherElements["productButton_tip_large_coffee"]
-        XCTAssertTrue(coffee.exists && medium.exists && large.exists)
+        let products = app.descendants(matching: .any)
+        let coffee = products["productButton_tip_small_coffee"].firstMatch
+        let medium = products["productButton_tip_medium_coffee"].firstMatch
+        let large = products["productButton_tip_large_coffee"].firstMatch
+        for tier in [coffee, medium, large] {
+            XCTAssertTrue(tier.waitForExistence(timeout: 12), app.debugDescription)
+        }
         XCTAssertLessThan(coffee.frame.midY, medium.frame.midY)
         XCTAssertLessThan(medium.frame.midY, large.frame.midY)
         let oneTime = XCTAttachment(screenshot: app.screenshot())

@@ -6,6 +6,7 @@ import 'analytics_service.dart';
 enum SupportEntryPoint {
   hub('hub'),
   finish('finish'),
+  finishMilestone10('finish_milestone_10'),
   about('about'),
   recap2024('yearly_recap_2024'),
   recap2025('yearly_recap_2025'),
