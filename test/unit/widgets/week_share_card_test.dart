@@ -165,6 +165,55 @@ void main() {
     },
   );
 
+  testWidgets('a divided day paints stripes as tall as the cell', (
+    tester,
+  ) async {
+    await tester.pumpWidget(cardApp(fullDigest()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // Sunday, the divided day (2 Switch + 1 V60), is the last 41 x 40 cell in
+    // tree order. Its stripes fill the cell edge to edge: 40 pt tall each,
+    // their widths summing to the cell's 41.
+    final stripes = find.descendant(
+      of: dayCells().last,
+      matching: find.byType(ColoredBox),
+    );
+    expect(stripes, findsExactly(2));
+    var totalWidth = 0.0;
+    for (final element in stripes.evaluate()) {
+      final box = element.renderObject! as RenderBox;
+      expect(box.size.height, 40.0);
+      totalWidth += box.size.width;
+    }
+    expect(totalWidth, 41.0);
+  });
+
+  testWidgets('the spacing and the numeral follow the mock', (tester) async {
+    await tester.pumpWidget(cardApp(fullDigest()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // The title's top: the card's 24 pt padding, then the top block's own
+    // 8 pt (`.blk{padding:8px 0}`) — 8 pt below the padding.
+    final card = tester.getRect(find.byType(WeekShareCard));
+    final title = tester.getRect(find.textContaining('Week of Jul 13, 2026'));
+    expect(title.top - card.top, 32.0);
+    // The legend's first row is 12 pt below the strip
+    // (`.legend{margin-top:12px}`); the strip's row shares the first cell's
+    // extent, and the legend's swatch shares the legend row's.
+    final stripBottom = tester.getRect(dayCells().first).bottom;
+    final legendSwatch = find
+        .byWidgetPredicate(
+          (w) => w is SizedBox && w.width == 20.0 && w.height == 20.0,
+        )
+        .first;
+    expect(tester.getRect(legendSwatch).top - stripBottom, 12.0);
+    // The divided day's numeral is the badge style: weight 500, no override.
+    final numeral = tester.widget<Text>(find.text('3'));
+    expect(numeral.style?.fontWeight, FontWeight.w500);
+  });
+
   testWidgets('the handle reads left to right under an Arabic locale', (
     tester,
   ) async {

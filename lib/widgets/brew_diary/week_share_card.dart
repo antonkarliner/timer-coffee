@@ -41,6 +41,22 @@ class WeekShareCard extends StatelessWidget {
   static const double _legendGlyphSize = 13;
   static const double _legendGap = 6;
 
+  /// Gaps the mock draws that no token meets (12 pt is between `sm` and
+  /// `base`): 12 under the count before the weekday labels
+  /// (`.strip{margin-top:12px}`), 12 under the strip before the legend and
+  /// 12 between two legend entries on a line (`.legend{margin-top:12px;
+  /// gap:4px 12px}`).
+  static const double _stripTopGap = 12;
+  static const double _legendTopGap = 12;
+  static const double _legendColumnGap = 12;
+
+  /// The mock's two blocks carry their own padding (`.blk{padding:8px 0}`)
+  /// and each fact row its own (`.kv{padding:4px 0}`): the first block
+  /// starts and ends with [AppSpacing.sm], a fact row is
+  /// [AppSpacing.xs] away from whatever is above and below it.
+  static const double _blockPadding = AppSpacing.sm;
+  static const double _factRowPadding = AppSpacing.xs;
+
   /// Ink at 12 %: the hairline above the fact rows, the same ink the empty
   /// day's outline uses (A.9; the first pass's "Hairline" rule).
   static const Color _hairline = weekEmptyDayOutline;
@@ -52,8 +68,9 @@ class WeekShareCard extends StatelessWidget {
   /// The card's ink. `#000`, what the design pass calls ink (A.1).
   static const Color _ink = Colors.black;
 
-  TextStyle get _numeralStyle =>
-      AppTextStyles.caption.copyWith(fontWeight: FontWeight.w600, color: _ink);
+  /// A day cell's numeral: the badge style as it is (12 pt, weight 500, as
+  /// the mock's `.cell`), in ink.
+  TextStyle get _numeralStyle => AppTextStyles.badge.copyWith(color: _ink);
 
   @override
   Widget build(BuildContext context) {
@@ -77,50 +94,57 @@ class WeekShareCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // The mock spreads its three blocks over the height
+            // (`justify-content: space-between`), each block carrying its
+            // own padding: two spacers give the same two equal gaps.
+            const SizedBox(height: _blockPadding),
             Text(
               loc.diaryWeekOf(dateFormat.format(digest.weekStart)),
               style: AppTextStyles.itemTitle.copyWith(color: _ink),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               loc.diaryMonthBrews(digest.brewCount),
               style: AppTextStyles.display.copyWith(color: _ink),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: _stripTopGap),
             _weekdayLabels(weekdayFormat),
             const SizedBox(height: AppSpacing.xs),
             _strip(),
             if (legend.methodIds.isNotEmpty) ...[
-              // The legend sits 12 pt under the strip, in the band the first
-              // pass left empty, so no other row moves (A.8).
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: _legendTopGap),
               _legend(loc, legend),
             ],
+            const SizedBox(height: _blockPadding),
             const Spacer(),
+            const SizedBox(height: _blockPadding),
             Container(height: AppStroke.border, color: _hairline),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.base),
             if (digest.bestCup case final bestCup?) ...[
               _factRow(
                 loc.journeyBestCup,
                 '${bestCup.label} ★ ${bestCup.rating.toStringAsFixed(1)}',
                 maxLines: 3,
               ),
-              const SizedBox(height: AppSpacing.xs),
             ],
             if (digest.topMethodName case final topMethodName?) ...[
               _factRow(loc.diaryWeekTopMethod, topMethodName),
-              const SizedBox(height: AppSpacing.xs),
             ],
             if (digest.dialIn case final dialIn?) ...[
-              Text(
-                loc.diaryDialedIn(dialIn.beanName, dialIn.methodName),
-                style: AppTextStyles.body.copyWith(color: _ink),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              // 8 pt above the "Dialed in …" line (`.c-dial{margin-top:8px}`).
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Text(
+                  loc.diaryDialedIn(dialIn.beanName, dialIn.methodName),
+                  style: AppTextStyles.body.copyWith(color: _ink),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
+            const SizedBox(height: _blockPadding),
             const Spacer(),
             // The brand line is the handle alone, forced left to right so
             // bidi cannot render it as "timercoffeeapp@" under an RTL locale.
@@ -190,7 +214,10 @@ class WeekShareCard extends StatelessWidget {
       return DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.small),
-          border: Border.all(color: weekEmptyDayOutline, width: AppStroke.border),
+          border: Border.all(
+            color: weekEmptyDayOutline,
+            width: AppStroke.border,
+          ),
         ),
       );
     }
@@ -211,6 +238,10 @@ class WeekShareCard extends StatelessWidget {
             // 11) — the fills sit edge to edge and greyscale takes the split.
             child: layout.dividedCell
                 ? Row(
+                    // Stretch: a Row gives its children a loose height, and a
+                    // `ColoredBox` without a child would take none — every
+                    // stripe must be as tall as the cell.
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final stripe in layout.stripes)
                         SizedBox(
@@ -232,7 +263,10 @@ class WeekShareCard extends StatelessWidget {
                     ),
                   ),
           ),
-          Text('$total', style: _numeralStyle.copyWith(color: layout.numeralColor)),
+          Text(
+            '$total',
+            style: _numeralStyle.copyWith(color: layout.numeralColor),
+          ),
         ],
       ),
     );
@@ -242,14 +276,11 @@ class WeekShareCard extends StatelessWidget {
   /// method joins with the neutral cell and the generic glyph (A.8).
   Widget _legend(AppLocalizations loc, WeekLegend legend) {
     return Wrap(
-      spacing: AppSpacing.base,
+      spacing: _legendColumnGap,
       runSpacing: AppSpacing.xs,
       children: [
         for (final methodId in legend.methodIds)
-          _legendEntry(
-            methodId,
-            digest.methodNamesById[methodId] ?? methodId,
-          ),
+          _legendEntry(methodId, digest.methodNamesById[methodId] ?? methodId),
         if (legend.overflowCount > 0)
           SizedBox(
             height: _legendCellSize,
@@ -303,23 +334,30 @@ class WeekShareCard extends StatelessWidget {
   }
 
   /// A label on the left, the value right-aligned — "Best cup" and "Most
-  /// used method".
+  /// used method" — on one baseline, each row 4 pt away from what is above
+  /// and below it (`.kv{padding:4px 0; gap:16px; align-items:baseline}`).
   Widget _factRow(String label, String value, {int maxLines = 1}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTextStyles.caption.copyWith(color: _muted)),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: AppTextStyles.itemTitle.copyWith(color: _ink),
-            maxLines: maxLines,
-            overflow: TextOverflow.ellipsis,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: _factRowPadding),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(label, style: AppTextStyles.caption.copyWith(color: _muted)),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.base),
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: AppTextStyles.itemTitle.copyWith(color: _ink),
+                maxLines: maxLines,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
