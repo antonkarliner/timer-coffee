@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
+import 'package:coffee_timer/services/onboarding_service.dart';
 import 'package:flutter/widgets.dart';
 
 /// The Home tab that a home-screen shortcut's route path stands for.
@@ -32,6 +35,29 @@ void whenRouterHasNavigator(
     (_) => whenRouterHasNavigator(router, action, framesLeft: framesLeft - 1),
   );
   WidgetsBinding.instance.ensureVisualUpdate();
+}
+
+/// The onboarding gate every home-screen launch goes through: a launcher
+/// shortcut, and — from the widgets (S08-16) — a widget tile's link. While
+/// onboarding is incomplete, onboarding is pushed unless it is already on
+/// top, nothing is completed, and the caller must not navigate. Returns
+/// whether the gate handled the launch.
+///
+/// A shortcut is hidden until onboarding is complete; a widget tile cannot
+/// be hidden, so its tap is gated here instead. Should an entry on the
+/// launcher left by an older build still be tapped, it ends the same way:
+/// completing onboarding is the user's step, not a side effect of a launch
+/// from outside.
+bool showOnboardingForShortcutLikeLink(
+  OnboardingService onboarding,
+  StackRouter router,
+) {
+  if (onboarding.onboardingComplete) return false;
+  final topRoute = router.stackData.lastOrNull?.name;
+  if (topRoute != OnboardingRoute.name) {
+    unawaited(router.push(const OnboardingRoute()));
+  }
+  return true;
 }
 
 /// Reports whether the launch is handled, so that the caller must not
