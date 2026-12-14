@@ -43,10 +43,30 @@ void main() {
 
   List<String> labelsFor(Locale locale) {
     final l10n = lookupAppLocalizations(locale);
-    return [l10n.homescreenbrewcoffee, l10n.myBeans, l10n.homescreenmore];
+    return [
+      l10n.homescreenbrewcoffee,
+      l10n.homescreenbeans,
+      l10n.homescreenmore,
+    ];
   }
 
   group('HomeTabBar', () {
+    testWidgets('each tab displays and announces its localized label once', (
+      tester,
+    ) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await pumpBar(tester, locale: locale, textScale: 1.35, width: 320);
+
+        final labels = labelsFor(locale);
+        if (locale.languageCode == 'en') expect(labels[1], 'Beans');
+        for (final (index, label) in labels.indexed) {
+          expect(find.text(label), findsOneWidget, reason: '$locale');
+          final tab = find.bySemanticsIdentifier('tabItem_$index');
+          expect(tester.getSemantics(tab).label, label, reason: '$locale');
+        }
+      }
+    });
+
     testWidgets('de at text scale 1.35 fits every tab without overflow', (
       tester,
     ) async {

@@ -21,7 +21,7 @@ class HomeTabBar extends StatelessWidget {
       backgroundColor: Theme.of(context).colorScheme.onSurface,
       itemBuilder: _HomeTabBuilder([
         TabItem(icon: Coffeico.coffee_maker, title: l10n.homescreenbrewcoffee),
-        TabItem(icon: Coffeico.bag_with_bean, title: l10n.myBeans),
+        TabItem(icon: Coffeico.bag_with_bean, title: l10n.homescreenbeans),
         TabItem(icon: Icons.dashboard, title: l10n.homescreenmore),
       ]),
       onTap: onTap, // taps still change page
@@ -48,6 +48,7 @@ class _HomeTabBuilder extends DelegateBuilder {
     return Semantics(
       identifier: 'tabItem_$index',
       label: item.title ?? "",
+      excludeSemantics: true,
       // Center loosens the slot's constraints so the ConstrainedBox can apply:
       // the raised active slot is taller than the bar, and capping both slots
       // at the bar's own height keeps a label the same size wherever it sits.
