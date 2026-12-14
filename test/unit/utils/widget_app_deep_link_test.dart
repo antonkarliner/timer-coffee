@@ -60,6 +60,9 @@ void main() {
         '/',
       );
       expect(hostFormAppDeepLinkPath(Uri.parse('app://brew')), '/');
+      // The host comparison is case-insensitive on both sides.
+      expect(hostFormAppDeepLinkPath(Uri.parse('timercoffee://BREW')), '/');
+      expect(isBrewTabAppDeepLink(Uri.parse('timercoffee://BREW')), isTrue);
     });
 
     test('the root form and other schemes are untouched', () {

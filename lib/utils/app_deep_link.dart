@@ -13,9 +13,11 @@ const brewTabDeepLinkHost = 'brew';
 /// and friends), the link every widget tile falls back to when what it
 /// shows no longer exists. Only the host form counts: the root form
 /// `timercoffee:///` is a different link that must keep today's behaviour.
+/// The host is compared lower-cased, as `hostFormAppDeepLinkPath` compares
+/// it, so `timercoffee://BREW` is the same link.
 bool isBrewTabAppDeepLink(Uri uri) {
   if (!appDeepLinkSchemes.contains(uri.scheme.toLowerCase())) return false;
-  return uri.host == brewTabDeepLinkHost;
+  return uri.host.toLowerCase() == brewTabDeepLinkHost;
 }
 
 /// Whether [uri] is an app-scheme link a widget tile opened: the widgets'
