@@ -2953,6 +2953,17 @@
       "method": {"type": "String", "example": "V60"}
     }
   },
+  "diaryWeekTopMethod": "Most used method",
+  "@diaryWeekTopMethod": {"description": "Label for the most used method row on the week share card."},
+  "shareCardWeekTitle": "Share week",
+  "@shareCardWeekTitle": {"description": "Title of the week share sheet; also the tooltip of the week digest card share button."},
+  "shareCardImageAction": "Share image",
+  "@shareCardImageAction": {"description": "The week share sheet button that shares the card as an image."},
+  "shareCardLegendMore": "{count, plural, =1{1 more method} other{{count} more methods}}",
+  "@shareCardLegendMore": {
+    "description": "Legend count for the methods past the first three on a week share card.",
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "2"}}
+  },
   "brewAgain": "Brew again",
   "@brewAgain": {
     "description": "Action that starts a new brew using the values from a logged brew."
