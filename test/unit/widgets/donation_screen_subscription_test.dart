@@ -552,8 +552,8 @@ void main() {
           await tester.pumpAndSettle();
           SupportEntryPoint.finish.open(router);
           await tester.pumpAndSettle();
-          final monthly = find.bySemanticsLabel(
-            'support_aeropress_monthly · €3.49/month',
+          final monthly = find.bySemanticsIdentifier(
+            'productButton_support_aeropress_monthly',
           );
           await tester.tap(monthly);
           await tester.tap(monthly);
