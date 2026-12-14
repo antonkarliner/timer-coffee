@@ -19,10 +19,11 @@ import 'home_tab_shortcuts.dart';
 ///   shortcut: back to the topmost Home with its Brew tab switched in
 ///   place, pages above Home closed the way Back closes them. When that is
 ///   not possible — a pageless route on top (a dialog, the preparation or
-///   brewing screen), a page that refuses to close, a navigation in
-///   flight — the path is navigated to as any other route, which opens a
-///   second Home above what is there, so a brew in progress is never
-///   dismissed.
+///   brewing screen), a navigation in flight — the path is navigated to as
+///   any other route, which opens a second Home above what is there, so a
+///   brew in progress is never dismissed. A page above Home that refuses
+///   to close (`PopScope(canPop: false)`) ends the launch as Back would:
+///   nothing is opened over the dialog the refusal raised.
 /// - A recipe link marked `source=widget` is pushed on top of whatever is
 ///   there, through [navigateToRoute]; a push never unwinds the stack, so
 ///   a brew under it keeps running. A marked link with no host is consumed

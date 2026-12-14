@@ -161,10 +161,10 @@ class WidgetSnapshotService {
           in await _database.select(_database.brewingMethods).get())
         row.brewingMethodId: row.brewingMethod,
     };
-    // `writtenAt` is taken once the diary read has landed, before the
-    // recipe lookups below, so the snapshot's clock is when the read
-    // finished, not dragged along by however long resolving the recipes
-    // takes.
+    // `writtenAt` is taken once the diary read and the method names have
+    // landed, before the recipe lookups below, so the snapshot's clock is
+    // when those reads finished, not dragged along by however long
+    // resolving the recipes takes.
     final snapshot = await buildWidgetSnapshot(
       entries: entries,
       localeLanguageCode: locale,

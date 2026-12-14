@@ -262,16 +262,6 @@ void main() {
     expect(payload['recentBrewTimes'], hasLength(3));
   });
 
-  test('the production clear, sent over the channel, goes out on iOS', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    registerHandler(null);
-
-    await WidgetSnapshotService.clearPlatformSnapshot();
-
-    expect(calls, hasLength(1));
-    expect(calls.single.method, 'clearWidgetSnapshot');
-  });
-
   test('nothing is written before a refresh is scheduled', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     service();

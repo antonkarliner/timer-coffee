@@ -238,9 +238,10 @@ import flutter_local_notifications
     reloadWidgetTimelines(result: result)
   }
 
-  /// Removes the snapshot — a sign-out with no account left — and asks
-  /// WidgetKit to reload the timelines, so no tile keeps showing the
-  /// account that just left.
+  /// Removes the snapshot — the app sends this on every owner change,
+  /// before the next account's library is prepared — and asks WidgetKit to
+  /// reload the timelines. The reload is a request: WidgetKit decides when
+  /// a tile redraws, so no tile is guaranteed to be blank when this returns.
   private func clearWidgetSnapshot(result: @escaping FlutterResult) {
     guard let defaults = UserDefaults(suiteName: AppDelegate.widgetAppGroup) else {
       result(FlutterError(code: "APP_GROUP_UNAVAILABLE", message: "Could not open the widget app group \(AppDelegate.widgetAppGroup)", details: nil))
