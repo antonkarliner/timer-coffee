@@ -1,6 +1,9 @@
 {
   "monthlySupport": "按月支持",
   "oneTimeCoffee": "请喝一次咖啡",
+  "monthlySupportAeropress": "爱乐压支持者",
+  "monthlySupportPourOver": "手冲支持者",
+  "monthlySupportChemex": "Chemex 支持者",
   "monthlySupportPrice": "{price}/月",
   "monthlySupportDisclosure": "每月支持将自动续订，直至取消。所有食谱和功能均向所有人免费开放。",
   "manageSubscriptions": "管理订阅",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "未找到有效订阅。",
   "waitingForStore": "正在等待 App Store 响应…",
   "termsOfUse": "使用条款",
+  "supportStorePartial": "部分选项未能加载。",
   "supportStoreUnavailable": "这些商品暂时无法购买。",
   "scanReviewTitle": "检查扫描结果",
   "scanUseAsCover": "用作封面",

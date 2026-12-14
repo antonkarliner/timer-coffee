@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Apoio mensal",
   "oneTimeCoffee": "Café avulso",
+  "monthlySupportAeropress": "Apoio AeroPress",
+  "monthlySupportPourOver": "Apoio Café Coado",
+  "monthlySupportChemex": "Apoio Chemex",
   "monthlySupportPrice": "{price}/mês",
   "monthlySupportDisclosure": "O apoio mensal é renovado automaticamente até o cancelamento. Todas as receitas e funcionalidades são gratuitas para todos.",
   "manageSubscriptions": "Gerenciar assinatura",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Nenhuma assinatura ativa encontrada.",
   "waitingForStore": "Aguardando a App Store…",
   "termsOfUse": "Termos de uso",
+  "supportStorePartial": "Não foi possível carregar algumas opções.",
   "supportStoreUnavailable": "Estas compras estão indisponíveis no momento.",
   "scanReviewTitle": "Rever digitalização",
   "scanUseAsCover": "Usar como capa",

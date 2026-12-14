@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Щомісячна підтримка",
   "oneTimeCoffee": "Разово пригостити кавою",
+  "monthlySupportAeropress": "Підтримка «Аеропрес»",
+  "monthlySupportPourOver": "Підтримка «Пуровер»",
+  "monthlySupportChemex": "Підтримка «Кемекс»",
   "monthlySupportPrice": "{price}/міс.",
   "monthlySupportDisclosure": "Підписка поновлюється автоматично до скасування. Усі рецепти й функції безкоштовні для всіх.",
   "manageSubscriptions": "Керувати підпискою",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Активної підписки не знайдено.",
   "waitingForStore": "Чекаємо на відповідь від App Store…",
   "termsOfUse": "Умови використання",
+  "supportStorePartial": "Не вдалося завантажити деякі варіанти.",
   "supportStoreUnavailable": "Ці покупки зараз недоступні.",
   "scanReviewTitle": "Перевірити сканування",
   "scanUseAsCover": "Зробити обкладинкою",

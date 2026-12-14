@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Kuukausituki",
   "oneTimeCoffee": "Kertakahvi",
+  "monthlySupportAeropress": "AeroPress-tukija",
+  "monthlySupportPourOver": "Pour-over-tukija",
+  "monthlySupportChemex": "Chemex-tukija",
   "monthlySupportPrice": "{price}/kk",
   "monthlySupportDisclosure": "Kuukausituki uusiutuu automaattisesti, kunnes perut sen. Kaikki reseptit ja ominaisuudet ovat maksuttomia kaikille.",
   "manageSubscriptions": "Hallitse tilausta",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Aktiivista tilausta ei löytynyt.",
   "waitingForStore": "Odotetaan App Storea…",
   "termsOfUse": "Käyttöehdot",
+  "supportStorePartial": "Kaikkia vaihtoehtoja ei voitu ladata.",
   "supportStoreUnavailable": "Nämä ostokset eivät ole tällä hetkellä saatavilla.",
   "scanReviewTitle": "Tarkista skannaus",
   "scanUseAsCover": "Käytä kansikuvana",

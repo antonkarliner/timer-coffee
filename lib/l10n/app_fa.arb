@@ -1,6 +1,9 @@
 {
   "monthlySupport": "حمایت ماهانه",
   "oneTimeCoffee": "قهوه برای یک بار",
+  "monthlySupportAeropress": "حامی ایروپرس",
+  "monthlySupportPourOver": "حامی قهوه دمی",
+  "monthlySupportChemex": "حامی کمکس",
   "monthlySupportPrice": "ماهی {price}",
   "monthlySupportDisclosure": "حمایت ماهانه تا زمانی که آن را لغو کنید، خودکار تمدید می‌شود. همهٔ دستورها و امکانات برای همه رایگان‌اند.",
   "manageSubscriptions": "مدیریت اشتراک",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "اشتراک فعالی پیدا نشد.",
   "waitingForStore": "در انتظار App Store…",
   "termsOfUse": "شرایط استفاده",
+  "supportStorePartial": "بعضی از گزینه‌ها بارگیری نشدند.",
   "supportStoreUnavailable": "این خریدها فعلاً در دسترس نیستند.",
   "scanReviewTitle": "بررسی اسکن",
   "scanUseAsCover": "استفاده به‌عنوان تصویر جلد",

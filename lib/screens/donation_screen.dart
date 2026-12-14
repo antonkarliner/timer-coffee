@@ -80,10 +80,14 @@ class _DonationScreenState extends State<DonationScreen> {
   }
 
   Map<String, String> getProductTitles(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return {
-      'tip_small_coffee': AppLocalizations.of(context)!.tipsmall,
-      'tip_medium_coffee': AppLocalizations.of(context)!.tipmedium,
-      'tip_large_coffee': AppLocalizations.of(context)!.tiplarge,
+      'support_aeropress_monthly': l10n.monthlySupportAeropress,
+      'support_pourover_monthly': l10n.monthlySupportPourOver,
+      'support_carafe_monthly': l10n.monthlySupportChemex,
+      'tip_small_coffee': l10n.tipsmall,
+      'tip_medium_coffee': l10n.tipmedium,
+      'tip_large_coffee': l10n.tiplarge,
     };
   }
 
@@ -222,6 +226,7 @@ class _DonationScreenState extends State<DonationScreen> {
     final ids = _monthly
         ? PurchaseManager.monthlyProducts
         : PurchaseManager.oneTimeProducts;
+    final products = [for (final id in ids) ?_products[id]];
     return Column(
       children: [
         SegmentedButton<bool>(
@@ -252,14 +257,20 @@ class _DonationScreenState extends State<DonationScreen> {
         if (_loading)
           const CircularProgressIndicator()
         else ...[
-          for (final id in ids)
-            if (_products[id] case final product?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: _buildProductButton(product, productTitles),
+          for (final product in products)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _buildProductButton(product, productTitles),
+            ),
+          if (products.length < ids.length) ...[
+            if (products.isEmpty)
+              Text(l10n.supportStoreUnavailable)
+            else
+              Text(
+                l10n.supportStorePartial,
+                style: AppTextStyles.caption,
+                textAlign: TextAlign.center,
               ),
-          if (!ids.every(_products.containsKey)) ...[
-            Text(l10n.supportStoreUnavailable),
             AppTextButton(label: l10n.retry, onPressed: _loadProducts),
           ],
         ],
@@ -308,7 +319,7 @@ class _DonationScreenState extends State<DonationScreen> {
     Widget button = Semantics(
       identifier: 'productButton_${product.id}',
       child: AppElevatedButton(
-        label: _monthly ? product.title : productTitles[product.id]!,
+        label: productTitles[product.id]!,
         detail: _monthly
             ? AppLocalizations.of(context)!.monthlySupportPrice(product.price)
             : product.price,

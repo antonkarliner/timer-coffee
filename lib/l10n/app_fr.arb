@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Soutien mensuel",
   "oneTimeCoffee": "Café ponctuel",
+  "monthlySupportAeropress": "Soutien AeroPress",
+  "monthlySupportPourOver": "Soutien café filtre",
+  "monthlySupportChemex": "Soutien Chemex",
   "monthlySupportPrice": "{price}/mois",
   "monthlySupportDisclosure": "Le soutien mensuel se renouvelle automatiquement jusqu’à sa résiliation. Toutes les recettes et fonctionnalités sont gratuites pour tout le monde.",
   "manageSubscriptions": "Gérer mon abonnement",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Aucun abonnement actif trouvé.",
   "waitingForStore": "En attente de l’App Store…",
   "termsOfUse": "Conditions d’utilisation",
+  "supportStorePartial": "Certaines options n’ont pas pu être chargées.",
   "supportStoreUnavailable": "Ces achats sont momentanément indisponibles.",
   "scanReviewTitle": "Vérifier le scan",
   "scanUseAsCover": "Utiliser comme couverture",

@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Maandelijks steunen",
   "oneTimeCoffee": "Eenmalig koffie geven",
+  "monthlySupportAeropress": "Steunniveau AeroPress",
+  "monthlySupportPourOver": "Steunniveau pour-over",
+  "monthlySupportChemex": "Steunniveau Chemex",
   "monthlySupportPrice": "{price}/maand",
   "monthlySupportDisclosure": "Je maandelijkse steun wordt automatisch verlengd totdat je opzegt. Alle recepten en functies zijn gratis voor iedereen.",
   "manageSubscriptions": "Abonnement beheren",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Geen actief abonnement gevonden.",
   "waitingForStore": "Wachten op de App Store…",
   "termsOfUse": "Gebruiksvoorwaarden",
+  "supportStorePartial": "Sommige opties konden niet worden geladen.",
   "supportStoreUnavailable": "Deze aankopen zijn momenteel niet beschikbaar.",
   "scanReviewTitle": "Scan controleren",
   "scanUseAsCover": "Als omslag gebruiken",

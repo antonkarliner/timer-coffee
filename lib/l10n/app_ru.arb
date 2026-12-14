@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Ежемесячная поддержка",
   "oneTimeCoffee": "Разово угостить кофе",
+  "monthlySupportAeropress": "Поддержка «Аэропресс»",
+  "monthlySupportPourOver": "Поддержка «Пуровер»",
+  "monthlySupportChemex": "Поддержка «Кемекс»",
   "monthlySupportPrice": "{price}/мес.",
   "monthlySupportDisclosure": "Подписка продлевается автоматически до отмены. Все рецепты и функции бесплатны для всех.",
   "manageSubscriptions": "Управление подпиской",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Активная подписка не найдена.",
   "waitingForStore": "Ждём ответа от App Store…",
   "termsOfUse": "Условия использования",
+  "supportStorePartial": "Не удалось загрузить некоторые варианты.",
   "supportStoreUnavailable": "Эти покупки сейчас недоступны.",
   "scanReviewTitle": "Проверить сканирование",
   "scanUseAsCover": "Сделать обложкой",

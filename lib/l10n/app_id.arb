@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Dukungan bulanan",
   "oneTimeCoffee": "Kopi sekali saja",
+  "monthlySupportAeropress": "Pendukung AeroPress",
+  "monthlySupportPourOver": "Pendukung Pour-over",
+  "monthlySupportChemex": "Pendukung Chemex",
   "monthlySupportPrice": "{price}/bulan",
   "monthlySupportDisclosure": "Dukungan bulanan diperpanjang secara otomatis sampai Anda membatalkannya. Semua resep dan fitur gratis untuk semua orang.",
   "manageSubscriptions": "Kelola langganan",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Tidak ditemukan langganan aktif.",
   "waitingForStore": "Menunggu App Store…",
   "termsOfUse": "Ketentuan penggunaan",
+  "supportStorePartial": "Beberapa opsi gagal dimuat.",
   "supportStoreUnavailable": "Pembelian ini sedang tidak tersedia.",
   "scanReviewTitle": "Tinjau hasil pemindaian",
   "scanUseAsCover": "Gunakan sebagai sampul",

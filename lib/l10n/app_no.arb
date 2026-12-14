@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Månedlig støtte",
   "oneTimeCoffee": "Én kaffe",
+  "monthlySupportAeropress": "AeroPress-støttespiller",
+  "monthlySupportPourOver": "Håndbrygg-støttespiller",
+  "monthlySupportChemex": "Chemex-støttespiller",
   "monthlySupportPrice": "{price}/måned",
   "monthlySupportDisclosure": "Månedlig støtte fornyes automatisk til du sier opp. Alle oppskrifter og funksjoner er gratis for alle.",
   "manageSubscriptions": "Administrer abonnement",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Fant ingen aktive abonnementer.",
   "waitingForStore": "Venter på App Store…",
   "termsOfUse": "Bruksvilkår",
+  "supportStorePartial": "Noen alternativer kunne ikke lastes inn.",
   "supportStoreUnavailable": "Disse kjøpene er ikke tilgjengelige akkurat nå.",
   "scanReviewTitle": "Se gjennom skanning",
   "scanUseAsCover": "Bruk som forsidebilde",

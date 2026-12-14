@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Sprijin lunar",
   "oneTimeCoffee": "O cafea o singură dată",
+  "monthlySupportAeropress": "Susținător AeroPress",
+  "monthlySupportPourOver": "Susținător Pour-over",
+  "monthlySupportChemex": "Susținător Chemex",
   "monthlySupportPrice": "{price}/lună",
   "monthlySupportDisclosure": "Sprijinul lunar se reînnoiește automat până când îl anulezi. Toate rețetele și funcțiile sunt gratuite pentru toată lumea.",
   "manageSubscriptions": "Gestionează abonamentul",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Nu s-a găsit niciun abonament activ.",
   "waitingForStore": "Se așteaptă răspunsul de la App Store…",
   "termsOfUse": "Condiții de utilizare",
+  "supportStorePartial": "Unele opțiuni nu au putut fi încărcate.",
   "supportStoreUnavailable": "Aceste achiziții sunt momentan indisponibile.",
   "scanReviewTitle": "Verifică scanarea",
   "scanUseAsCover": "Folosește drept copertă",

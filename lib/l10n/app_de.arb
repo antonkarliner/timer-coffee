@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Monatlich unterstützen",
   "oneTimeCoffee": "Einmaliger Kaffee",
+  "monthlySupportAeropress": "AeroPress-Unterstützer",
+  "monthlySupportPourOver": "Handfilter-Unterstützer",
+  "monthlySupportChemex": "Chemex-Unterstützer",
   "monthlySupportPrice": "{price}/Monat",
   "monthlySupportDisclosure": "Die monatliche Unterstützung verlängert sich automatisch, bis du kündigst. Alle Rezepte und Funktionen sind für alle kostenlos.",
   "manageSubscriptions": "Abo verwalten",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Kein aktives Abonnement gefunden.",
   "waitingForStore": "Warten auf den App Store…",
   "termsOfUse": "Nutzungsbedingungen",
+  "supportStorePartial": "Einige Optionen konnten nicht geladen werden.",
   "supportStoreUnavailable": "Diese Käufe sind derzeit nicht verfügbar.",
   "scanReviewTitle": "Scan prüfen",
   "scanUseAsCover": "Als Titelbild verwenden",

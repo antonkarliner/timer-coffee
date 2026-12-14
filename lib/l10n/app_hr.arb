@@ -1,6 +1,9 @@
 {
   "monthlySupport": "Mjesečna podrška",
   "oneTimeCoffee": "Jednokratna kava",
+  "monthlySupportAeropress": "Podrška AeroPress",
+  "monthlySupportPourOver": "Podrška Pour-over",
+  "monthlySupportChemex": "Podrška Chemex",
   "monthlySupportPrice": "{price}/mj.",
   "monthlySupportDisclosure": "Mjesečna podrška automatski se obnavlja dok je ne otkažeš. Svi recepti i funkcije besplatni su za sve.",
   "manageSubscriptions": "Upravljaj pretplatom",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "Nije pronađena aktivna pretplata.",
   "waitingForStore": "Čeka se App Store…",
   "termsOfUse": "Uvjeti korištenja",
+  "supportStorePartial": "Neke se opcije nisu mogle učitati.",
   "supportStoreUnavailable": "Ove kupnje trenutačno nisu dostupne.",
   "scanReviewTitle": "Pregledaj skeniranje",
   "scanUseAsCover": "Postavi kao naslovnu sliku",

@@ -1,6 +1,9 @@
 {
   "monthlySupport": "دعم شهري",
   "oneTimeCoffee": "قهوة لمرة واحدة",
+  "monthlySupportAeropress": "داعم إيروبرس",
+  "monthlySupportPourOver": "داعم القهوة المقطّرة",
+  "monthlySupportChemex": "داعم كيمكس",
   "monthlySupportPrice": "{price} شهريًا",
   "monthlySupportDisclosure": "يتجدد الدعم الشهري تلقائيًا حتى تلغيه. جميع الوصفات والميزات مجانية للجميع.",
   "manageSubscriptions": "إدارة الاشتراك",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "لم يتم العثور على اشتراك نشط.",
   "waitingForStore": "في انتظار App Store…",
   "termsOfUse": "شروط الاستخدام",
+  "supportStorePartial": "تعذّر تحميل بعض الخيارات.",
   "supportStoreUnavailable": "هذه المشتريات غير متاحة حاليًا.",
   "scanReviewTitle": "مراجعة المسح",
   "scanUseAsCover": "استخدام كصورة غلاف",

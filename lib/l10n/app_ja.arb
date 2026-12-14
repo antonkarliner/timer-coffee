@@ -1,6 +1,9 @@
 {
   "monthlySupport": "毎月の応援",
   "oneTimeCoffee": "今回だけコーヒーを贈る",
+  "monthlySupportAeropress": "エアロプレス応援コース",
+  "monthlySupportPourOver": "ハンドドリップ応援コース",
+  "monthlySupportChemex": "ケメックス応援コース",
   "monthlySupportPrice": "月額{price}",
   "monthlySupportDisclosure": "毎月の応援は解約するまで自動更新されます。レシピと機能はすべて、どなたでも無料で利用できます。",
   "manageSubscriptions": "サブスクリプションを管理",
@@ -9,6 +12,7 @@
   "noSubscriptionFound": "有効なサブスクリプションが見つかりませんでした。",
   "waitingForStore": "App Storeの応答を待っています…",
   "termsOfUse": "利用規約",
+  "supportStorePartial": "一部の選択肢を読み込めませんでした。",
   "supportStoreUnavailable": "現在、これらの商品は購入できません。",
   "scanReviewTitle": "スキャン結果を確認",
   "scanUseAsCover": "カバーに設定",

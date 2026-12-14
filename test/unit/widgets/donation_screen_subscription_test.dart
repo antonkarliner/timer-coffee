@@ -281,7 +281,7 @@ void main() {
     try {
       await openScreen(tester);
       final monthly = find.bySemanticsLabel(
-        'support_aeropress_monthly · €3.49/month',
+        'Aeropress Supporter · €3.49/month',
       );
       expect(monthly, findsOneWidget);
       await tester.tap(monthly);
