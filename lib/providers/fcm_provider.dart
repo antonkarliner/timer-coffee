@@ -128,13 +128,20 @@ class FcmProvider {
   }
 
   /// Enable notifications for a specific user
-  Future<void> enableNotifications(String? userId) async {
+  Future<void> enableNotifications(
+    String? userId, {
+    bool permissionAlreadyGranted = false,
+  }) async {
     if (!_isInitializedController.value) {
       throw StateError('FcmProvider not initialized');
     }
 
     try {
       AppLogger.debug('Enabling notifications for user: $userId');
+
+      // A reminder may just have received a grant through NotificationService.
+      // Refresh the startup value before enabling so we never ask twice.
+      if (permissionAlreadyGranted) _hasPermissionController.add(true);
 
       // Apply 5-second timeout to enable notifications process
       await _enableNotificationsInternal(userId).timeout(

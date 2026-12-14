@@ -145,14 +145,18 @@ class LocalNotificationSchedulerService {
   }
 
   /// Idempotent reschedule: cancels all engagement notifications, then
-  /// re-schedules based on current state.
-  Future<void> rescheduleAll({
+  /// re-schedules based on current state. The first-brew action needs the
+  /// platform result for its reminder, independent of other reminder failures.
+  Future<({bool secondBrewScheduled})> rescheduleAll({
     required AppDatabase database,
     required OnboardingService onboarding,
     required String locale,
   }) async {
+    var secondBrewScheduled = false;
     try {
-      if (!testMode && !await _canSchedule()) return;
+      if (!testMode && !await _canSchedule()) {
+        return (secondBrewScheduled: false);
+      }
 
       await _cancelAll();
 
@@ -196,7 +200,9 @@ class LocalNotificationSchedulerService {
           l10n,
           prefs,
           locale,
-        ),
+        ).then((accepted) {
+          secondBrewScheduled = accepted;
+        }),
       ]);
 
       AppLogger.debug('Engagement notifications rescheduled');
@@ -204,6 +210,7 @@ class LocalNotificationSchedulerService {
       AppLogger.error('Failed to reschedule engagement notifications',
           errorObject: e);
     }
+    return (secondBrewScheduled: secondBrewScheduled);
   }
 
   // ---------------------------------------------------------------------------
@@ -244,7 +251,7 @@ class LocalNotificationSchedulerService {
     return queued;
   }
 
-  Future<void> _schedule({
+  Future<bool> _schedule({
     required int id,
     required String title,
     required String body,
@@ -252,13 +259,13 @@ class LocalNotificationSchedulerService {
     String? payload,
     String? imagePath,
   }) async {
-    if (at.isBefore(DateTime.now())) return;
+    if (at.isBefore(DateTime.now())) return false;
     if (testMode) {
       testScheduled.removeWhere((call) => call.id == id);
       testScheduled.add((id: id, payload: payload));
-      return;
+      return true;
     }
-    await NotificationService.instance.scheduleLocalNotification(
+    return NotificationService.instance.scheduleLocalNotification(
       id: id,
       title: title,
       body: body,
@@ -2042,7 +2049,7 @@ class LocalNotificationSchedulerService {
   /// untouched. Because [rescheduleAll] cancels every id in [_allIds] first
   /// and this gate fails on two or more rows, the pending reminder
   /// disappears once the second brew is logged.
-  Future<void> _scheduleSecondBrewReminder(
+  Future<bool> _scheduleSecondBrewReminder(
     UserStatsDao userStatsDao,
     RecipesDao recipesDao,
     BrewingMethodsDao brewingMethodsDao,
@@ -2051,14 +2058,14 @@ class LocalNotificationSchedulerService {
     SharedPreferences prefs,
     String locale,
   ) async {
-    final allStats = await userStatsDao.fetchAllStats();
-    if (allStats.length != 1) return;
+    final allStats = await userStatsDao.fetchRecentStats(limit: 2);
+    if (allStats.length != 1) return false;
     final firstBrew = allStats.single;
 
-    if (await settings.isMorningReminderEnabled()) return;
+    if (await settings.isMorningReminderEnabled()) return false;
 
     final target = secondBrewReminderTarget(firstBrew.createdAt);
-    if (!target.isAfter(DateTime.now())) return;
+    if (!target.isAfter(DateTime.now())) return false;
 
     // Resolve the recipe name locally, falling back to the brewing method's
     // name; without either there is no sensible text and we skip scheduling.
@@ -2074,21 +2081,23 @@ class LocalNotificationSchedulerService {
     methodId ??= firstBrew.brewingMethodId;
     recipeName ??=
         await brewingMethodsDao.getBrewingMethodNameById(methodId);
-    if (recipeName == null || recipeName.trim().isEmpty) return;
+    if (recipeName == null || recipeName.trim().isEmpty) return false;
 
-    await _schedule(
+    final accepted = await _schedule(
       id: _idSecondBrew,
       title: l10n.notifSecondBrewTitle,
       body: l10n.notifSecondBrewBody(recipeName),
       at: target,
       payload: '/recipes/$methodId/${firstBrew.recipeId}?t=second_brew',
     );
+    if (!accepted) return false;
     await _trackScheduledOnce(
       prefs: prefs,
       key: _keySecondBrewLastTrackedMs,
       notificationType: 'second_brew',
       fireAt: target,
     );
+    return true;
   }
 
   // ---------------------------------------------------------------------------

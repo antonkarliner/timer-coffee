@@ -278,8 +278,8 @@ class NotificationService {
   /// - [scheduledDate]: When the notification should be delivered
   /// - [payload]: Optional payload data for handling notification taps
   ///
-  /// Returns: Future that completes when notification is scheduled
-  Future<void> scheduleLocalNotification({
+  /// True only when the platform accepted the request and it remains enabled.
+  Future<bool> scheduleLocalNotification({
     required int id,
     required String title,
     required String body,
@@ -291,7 +291,7 @@ class NotificationService {
     if (!await _settingsService.isMasterEnabled()) {
       AppLogger.debug(
           'Scheduled notification suppressed: master toggle disabled');
-      return;
+      return false;
     }
 
     // Enhanced permission check with detailed state
@@ -300,7 +300,7 @@ class NotificationService {
     if (!permissionState.granted || !permissionState.canShowNotifications) {
       AppLogger.debug(
           'Scheduled notification suppressed: permission not granted - $permissionState');
-      return;
+      return false;
     }
 
     // Exact alarms are used only when already allowed; otherwise the reminder
@@ -308,8 +308,8 @@ class NotificationService {
     // sends the user to the "Alarms & reminders" settings page (plan 081).
     final canExact = await ExactAlarmService.canScheduleExactAlarms();
 
-    if (!await _settingsService.isMasterEnabled()) return;
-    await _localManager.scheduleNotification(
+    if (!await _settingsService.isMasterEnabled()) return false;
+    final accepted = await _localManager.scheduleNotification(
       id: id,
       title: title,
       body: body,
@@ -320,7 +320,9 @@ class NotificationService {
     );
     if (!await _settingsService.isMasterEnabled()) {
       await _localManager.cancelNotification(id);
+      return false;
     }
+    return accepted;
   }
 
   /// Request permissions using Firebase-first approach through enhanced PermissionService
@@ -375,12 +377,16 @@ class NotificationService {
   Future<void> updateMasterToggle({
     required bool enabled,
     required String? userId,
+    bool permissionAlreadyGranted = false,
   }) async {
     AppLogger.debug('Updating master toggle to: $enabled for user: $userId');
 
     final fcmProvider = fcm;
     if (enabled) {
-      await fcmProvider.enableNotifications(userId);
+      await fcmProvider.enableNotifications(
+        userId,
+        permissionAlreadyGranted: permissionAlreadyGranted,
+      );
     } else {
       await Future.wait([
         LocalNotificationSchedulerService.instance.cancelEngagementReminders(),

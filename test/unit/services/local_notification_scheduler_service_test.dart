@@ -66,7 +66,7 @@ void main() {
   late SharedPreferences prefs;
 
   // Runs the scheduler with real DB / onboarding, but platform calls intercepted.
-  Future<void> runScheduler({String locale = 'en'}) =>
+  Future<({bool secondBrewScheduled})> runScheduler({String locale = 'en'}) =>
       LocalNotificationSchedulerService.instance.rescheduleAll(
         database: db,
         onboarding: onboarding,
@@ -2511,8 +2511,7 @@ void main() {
     test('one brew schedules id 1003 with the second_brew recipe payload',
         () async {
       await seedSingleBrew();
-      await runScheduler();
-
+      expect((await runScheduler()).secondBrewScheduled, isTrue);
       expect(scheduled(1003), isTrue);
       expect(payloadOf(1003),
           equals('/recipes/method-1/recipe-1?t=second_brew'));
@@ -2531,9 +2530,15 @@ void main() {
     });
 
     test('zero brews → not scheduled', () async {
-      await runScheduler();
-
+      expect((await runScheduler()).secondBrewScheduled, isFalse);
       expect(scheduled(1003), isFalse);
+    });
+
+    test('missing recipe and method cannot be reported as scheduled', () async {
+      await db.userStatsDao.insertUserStat(_makeStat());
+      expect((await runScheduler()).secondBrewScheduled, isFalse);
+      expect(scheduled(1003), isFalse);
+      expect(scheduledCountFor('second_brew'), 0);
     });
 
     test('two brews → not scheduled', () async {
@@ -2541,8 +2546,7 @@ void main() {
       await db.userStatsDao.insertUserStat(
         _makeStat(uuid: 'stat-2', recipeId: 'recipe-1'),
       );
-      await runScheduler();
-
+      expect((await runScheduler()).secondBrewScheduled, isFalse);
       expect(scheduled(1003), isFalse);
     });
 
@@ -2552,16 +2556,14 @@ void main() {
       });
       await NotificationSettingsService.instance.init();
       await seedSingleBrew();
-      await runScheduler();
-
+      expect((await runScheduler()).secondBrewScheduled, isFalse);
       expect(scheduled(1003), isFalse);
     });
 
     test('target already in the past → not scheduled', () async {
       await seedSingleBrew(
           createdAt: DateTime.now().subtract(const Duration(days: 2)));
-      await runScheduler();
-
+      expect((await runScheduler()).secondBrewScheduled, isFalse);
       expect(scheduled(1003), isFalse);
     });
 

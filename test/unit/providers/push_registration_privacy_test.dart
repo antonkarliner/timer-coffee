@@ -73,10 +73,10 @@ void main() {
   late _Messaging messaging;
   late FcmProvider provider;
   String? owner;
-  Future<void> start({required bool enabled}) async {
+  Future<void> start({required bool enabled, bool permission = true}) async {
     SharedPreferences.setMockInitialValues({KEY_MASTER_ENABLED: enabled});
     owner = 'account-a';
-    messaging = _Messaging();
+    messaging = _Messaging()..permission = permission;
     provider = FcmProvider.forTesting(messaging, () => owner);
     await provider.initialize();
     addTearDown(() async {
@@ -85,6 +85,18 @@ void main() {
       await messaging.onNotificationTapped.close();
     });
   }
+
+  test('a fresh grant enables notifications without another OS request', () async {
+    await start(enabled: false, permission: false);
+    expect(provider.hasPermission, isFalse);
+    // The FCM fake has no requestPermissions implementation. Any redundant
+    // request would fail even if the cached permission is stale.
+    messaging.permission = true;
+    await provider.enableNotifications(owner, permissionAlreadyGranted: true);
+    expect(provider.isEnabled, isTrue);
+    expect(provider.hasPermission, isTrue);
+    expect(messaging.operations, ['register account-a this-device']);
+  });
 
   test('18: visiting the hub or refreshing a token respects opt-out', () async {
     await start(enabled: false);

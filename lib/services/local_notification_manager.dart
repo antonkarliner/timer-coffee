@@ -176,7 +176,7 @@ class LocalNotificationManager {
     }
   }
 
-  Future<void> scheduleNotification({
+  Future<bool> scheduleNotification({
     required int id,
     required String title,
     required String body,
@@ -201,6 +201,7 @@ class LocalNotificationManager {
 
       AppLogger.debug(
           'Local notification scheduled for: $scheduledDate (exact: $exact)');
+      return true;
     } catch (e) {
       AppLogger.error('Failed to schedule local notification', errorObject: e);
       AnalyticsService.maybeInstance?.track(
@@ -210,6 +211,7 @@ class LocalNotificationManager {
           'error_code': e is PlatformException ? e.code : 'unknown',
         },
       );
+      return false;
     }
   }
 
