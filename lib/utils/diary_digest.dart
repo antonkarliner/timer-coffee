@@ -1,5 +1,10 @@
 import 'package:coffee_timer/models/diary_entry.dart';
 
+/// One day of the week digest's strip: the day's total and, per method brewed
+/// that day, its brew count keyed by brewing method id (trimmed; an empty id
+/// is a method the colour table does not know).
+typedef DiaryDayMethods = List<(String methodId, int brews)>;
+
 class DiaryWeekDigest {
   const DiaryWeekDigest({
     required this.weekStart,
@@ -7,13 +12,40 @@ class DiaryWeekDigest {
     required this.topMethodName,
     required this.bestCup,
     required this.dialIn,
+    this.topMethodId,
+    this.brewsPerDay = const [0, 0, 0, 0, 0, 0, 0],
+    this.methodsPerDay = const [],
+    this.brewsPerMethod = const {},
+    this.methodNamesById = const {},
   });
 
   final DateTime weekStart;
   final int brewCount;
   final String? topMethodName;
+
+  /// The top method's id, next to [topMethodName]. Keyed by trimmed
+  /// `brewingMethodId` like the dial-in facts, so the share card can pick the
+  /// method's glyph and colour. Null when no brew names a method.
+  final String? topMethodId;
+
   final ({String label, double rating})? bestCup;
   final DiaryDialInFact? dialIn;
+
+  /// Brews per weekday, Monday to Sunday of [weekStart], on local dates.
+  /// Length 7; an empty day is 0.
+  final List<int> brewsPerDay;
+
+  /// Per weekday (index 0 = Monday), the day's `(methodId, brews)` pairs in
+  /// first-seen order. Length 7; an empty day is an empty list.
+  final List<DiaryDayMethods> methodsPerDay;
+
+  /// Brews per method id across the whole week, for the day-cell tie rule and
+  /// the legend's order.
+  final Map<String, int> brewsPerMethod;
+
+  /// Display name per method id (the diary's query resolves it in the current
+  /// language); the newest brew's label wins. Keyed like [brewsPerMethod].
+  final Map<String, String> methodNamesById;
 }
 
 class DiaryDialInFact {
@@ -58,6 +90,44 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
     }
   }
 
+  // Per-method counts by id (trimmed, like _findDialInFact — never by name),
+  // per-day totals and per-day per-method brews, all on local dates. These
+  // feed the week share card's coloured strip: day cells, tie rules, legend.
+  final brewsPerDay = List<int>.filled(7, 0);
+  final methodsPerDay = List<DiaryDayMethods>.generate(7, (_) => []);
+  final brewsPerMethod = <String, int>{};
+  final methodNamesById = <String, String>{};
+  for (final entry in newestFirst.reversed) {
+    final local = entry.createdAt.toLocal();
+    final dayIndex = local.weekday - DateTime.monday;
+    if (dayIndex < 0 || dayIndex > 6) continue;
+    brewsPerDay[dayIndex] += 1;
+    final methodId = entry.brewingMethodId.trim();
+    brewsPerMethod.update(methodId, (count) => count + 1, ifAbsent: () => 1);
+    // The newest brew's label wins: the list is oldest first here.
+    methodNamesById[methodId] = entry.methodName;
+    final dayMethods = methodsPerDay[dayIndex];
+    final existing = dayMethods.indexWhere((pair) => pair.$1 == methodId);
+    if (existing >= 0) {
+      final (id, brews) = dayMethods[existing];
+      dayMethods[existing] = (id, brews + 1);
+    } else {
+      dayMethods.add((methodId, 1));
+    }
+  }
+
+  String? topMethodId;
+  var topMethodIdCount = 0;
+  for (final entry in newestFirst) {
+    final methodId = entry.brewingMethodId.trim();
+    final count = brewsPerMethod[methodId] ?? 0;
+    if (count > topMethodIdCount) {
+      topMethodId = methodId;
+      topMethodIdCount = count;
+    }
+  }
+  if (topMethodId?.isEmpty ?? true) topMethodId = null;
+
   DiaryEntry? bestEntry;
   for (final entry in newestFirst) {
     if (entry.rating == null) continue;
@@ -70,6 +140,11 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
     weekStart: diaryWeekStart(newestFirst.last.createdAt),
     brewCount: weekEntries.length,
     topMethodName: topMethodName,
+    topMethodId: topMethodId,
+    brewsPerDay: brewsPerDay,
+    methodsPerDay: methodsPerDay,
+    brewsPerMethod: brewsPerMethod,
+    methodNamesById: methodNamesById,
     bestCup: bestEntry == null
         ? null
         : (
