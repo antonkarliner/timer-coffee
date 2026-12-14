@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
 import 'app_logger.dart';
 
 /// Holds the widget links that arrive before anybody can act on them, and
@@ -18,11 +20,12 @@ class WidgetLinkInbox {
   bool _handling = false;
   Uri? _held;
 
-  /// Puts [uri] in the inbox. A link that arrives while another is still
-  /// being handled is dropped, so two quick taps never push two pages.
-  /// Anything earlier — no handler attached yet, or the router not ready —
-  /// is held until it can be handled; the newest tap replaces an older held
-  /// one.
+  /// Puts [uri] in the inbox. A link that arrives while another tap's
+  /// navigation is still starting is dropped, so two deliveries of one tap
+  /// never push two pages; the window ends with the frame in which the
+  /// handler returned. Anything earlier — no handler attached yet, or the
+  /// router not ready — is held until it can be handled; the newest tap
+  /// replaces an older held one.
   void deliver(Uri uri) {
     if (_handling) return;
     if (!_routerReady || _handler == null) {
@@ -75,7 +78,16 @@ class WidgetLinkInbox {
         stackTrace: stackTrace,
       );
     } finally {
-      _handling = false;
+      // The handler ends with its own work — the gate, the shortcut's pops,
+      // the push being issued — and does not wait for the pushed page's
+      // life. The drop survives only until this frame has ended, so two
+      // deliveries in one turn still give one push. `ensureVisualUpdate`
+      // makes sure there is one: nothing here may depend on a page staying
+      // open.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _handling = false;
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
     }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
 
@@ -25,8 +27,11 @@ import 'home_tab_shortcuts.dart';
 ///   there, through [navigateToRoute]; a push never unwinds the stack, so
 ///   a brew under it keeps running.
 ///
-/// [navigateToRoute] is the app state's `_navigateToRoute`, which awaits
-/// the deep-link onboarding gate before it pushes.
+/// [navigateToRoute] is started, not awaited: its future completes only
+/// when the pushed page is popped, and the handler must not stay busy for
+/// a page's whole life — a widget tap has to work while the pushed page is
+/// still open. Implementations handle and log their own failures, as the
+/// app state's `_navigateToRoute` does.
 Future<void> handleWidgetAppDeepLink(
   Uri uri, {
   required OnboardingService onboarding,
@@ -36,10 +41,10 @@ Future<void> handleWidgetAppDeepLink(
   if (showOnboardingForShortcutLikeLink(onboarding, router)) return;
   if (isBrewTabAppDeepLink(uri)) {
     if (await showHomeTabForShortcut(router, brewTabRoutePath)) return;
-    await navigateToRoute(brewTabRoutePath);
+    unawaited(navigateToRoute(brewTabRoutePath));
     return;
   }
   final path = hostFormAppDeepLinkPath(uri);
   if (path == null) return;
-  await navigateToRoute(path);
+  unawaited(navigateToRoute(path));
 }

@@ -460,6 +460,54 @@ void main() {
     ], reason: 'the second tap pushed nothing');
   });
 
+  testWidgets('5b. a tap works while the recipe page a previous tap pushed '
+      'is still open', (tester) async {
+    await start(tester, onboardingComplete: true);
+    await deliver(tester, _recipeLink('recipe-1'));
+    await tester.pumpAndSettle();
+    expect(router.stackData.map((e) => e.name), [
+      HomeRoute.name,
+      RecipeDetailRoute.name,
+    ], reason: 'the recipe page is open');
+
+    // The handler does not stay busy for the pushed page's life: a Brew
+    // tap now must be handled, not dropped.
+    await deliver(tester, Uri.parse('timercoffee://brew'));
+    await tester.pumpAndSettle();
+
+    expect(router.stackData.map((e) => e.name), [HomeRoute.name],
+        reason: 'the recipe page was closed the way Back closes it');
+    expect(
+      router.innerRouterOf<TabsRouter>(HomeRoute.name)!.activeIndex,
+      0,
+      reason: 'and the Brew tab was switched in place: the link was handled',
+    );
+  });
+
+  testWidgets('5c. after the Brew fallback pushed a Home over a pageless '
+      'screen, a further link is handled', (tester) async {
+    await start(tester, onboardingComplete: true);
+    await openRecipe(tester);
+    await openPagelessScreen(tester, 'brewing screen');
+
+    await deliver(tester, Uri.parse('timercoffee://brew'));
+    await tester.pumpAndSettle();
+    expect(router.stackData.map((e) => e.name), [
+      HomeRoute.name,
+      RecipeDetailRoute.name,
+      HomeRoute.name,
+    ], reason: 'the fallback Home, over the pageless screen');
+
+    await deliver(tester, _recipeLink('recipe-2'));
+    await tester.pumpAndSettle();
+    expect(router.stackData.map((e) => e.name), [
+      HomeRoute.name,
+      RecipeDetailRoute.name,
+      HomeRoute.name,
+      RecipeDetailRoute.name,
+    ], reason: 'the further tap pushed the recipe on top: not dropped');
+  });
+
   testWidgets('6. a link that is not a widget link still reaches the router',
       (tester) async {
     final received = <Uri>[];
