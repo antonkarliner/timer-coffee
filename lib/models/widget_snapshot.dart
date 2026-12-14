@@ -103,7 +103,6 @@ class WidgetSnapshot {
     if (lastBrew != null) 'lastBrew': lastBrew!.toJson(),
     if (lastRecipe != null) 'lastRecipe': lastRecipe!.toJson(),
   };
-
 }
 
 /// Builds the snapshot from the diary's own query. Pure: the clock, the
@@ -112,13 +111,17 @@ class WidgetSnapshot {
 ///
 /// [entries] is `UserStatsDao.fetchDiaryEntries`'s result — the non-deleted
 /// brews, newest first, with names resolved from the library in the passed
-/// locale at query time. [writtenAtEpochSeconds] is the write moment.
-/// [resolveRecipe] says whether a brew's recipe still resolves to a live
-/// recipe row (and carries the recipe's own method id); lookups are
-/// memoised, so the walk touches each recipe once. [methodNameFor] names a
-/// method id from the brewing-methods catalog, so
-/// [WidgetSnapshotLastRecipe.methodName] follows the recipe's own method
-/// even when the brew was logged under a different one.
+/// locale at query time. The service fetches no more than
+/// [widgetSnapshotMaxRecentBrewTimes] rows, and `lastRecipe` is searched
+/// among exactly those rows: when all of the newest 64 brews point at
+/// deleted or missing recipes, the tile is empty — the same trade the
+/// home-screen shortcut makes for its single newest brew.
+/// [writtenAtEpochSeconds] is the write moment. [resolveRecipe] says whether
+/// a brew's recipe still resolves to a live recipe row (and carries the
+/// recipe's own method id); lookups are memoised, so the walk touches each
+/// recipe once. [methodNameFor] names a method id from the brewing-methods
+/// catalog, so [WidgetSnapshotLastRecipe.methodName] follows the recipe's
+/// own method even when the brew was logged under a different one.
 Future<WidgetSnapshot> buildWidgetSnapshot({
   required List<DiaryEntry> entries,
   required String localeLanguageCode,

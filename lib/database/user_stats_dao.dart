@@ -260,15 +260,18 @@ class UserStatsDao extends DatabaseAccessor<AppDatabase>
     return userStatsList.map(_userStatFromRow).toList();
   }
 
-  /// Loads every non-deleted diary row and its display metadata in one query.
-  /// Recipe names prefer [locale] and fall back to English. Brewing method
-  /// names are stored directly on `brewing_methods` and are not localized in
-  /// the current schema. Soft-deleted beans are treated as unlinked, matching
-  /// [CoffeeBeansDao.fetchCoffeeBeansByUuid]. When an entry has no stored
-  /// `water_temp`, it falls back to the linked recipe's default temperature
-  /// and is flagged via `water_temp_is_derived` so callers can mark it as an
-  /// assumption rather than a recorded value.
-  Future<List<DiaryEntry>> fetchDiaryEntries(String locale) async {
+  /// Loads the non-deleted diary rows and their display metadata in one
+  /// query, newest first. Recipe names prefer [locale] and fall back to
+  /// English. Brewing method names are stored directly on `brewing_methods`
+  /// and are not localized in the current schema. Soft-deleted beans are
+  /// treated as unlinked, matching [CoffeeBeansDao.fetchCoffeeBeansByUuid].
+  /// When an entry has no stored `water_temp`, it falls back to the linked
+  /// recipe's default temperature and is flagged via `water_temp_is_derived`
+  /// so callers can mark it as an assumption rather than a recorded value.
+  ///
+  /// [limit] bounds the query to the newest rows (`LIMIT ?` is added to the
+  /// SQL only when it is given); callers without it keep the whole diary.
+  Future<List<DiaryEntry>> fetchDiaryEntries(String locale, {int? limit}) async {
     final query = customSelect(
       '''
         SELECT
@@ -316,8 +319,12 @@ class UserStatsDao extends DatabaseAccessor<AppDatabase>
           ON cb.beans_uuid = us.coffee_beans_uuid AND cb.is_deleted = false
         WHERE us.is_deleted = false
         ORDER BY us.created_at DESC
+        ${limit == null ? '' : 'LIMIT ?'}
       ''',
-      variables: [Variable.withString(locale)],
+      variables: [
+        Variable.withString(locale),
+        if (limit != null) Variable.withInt(limit),
+      ],
       readsFrom: {
         userStats,
         db.brewingMethods,

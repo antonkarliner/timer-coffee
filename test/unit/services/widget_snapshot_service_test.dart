@@ -3,15 +3,40 @@ import 'dart:convert';
 
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/models/brewing_method_model.dart';
+import 'package:coffee_timer/models/diary_entry.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
 import 'package:coffee_timer/services/widget_snapshot_service.dart';
 import 'package:coffee_timer/utils/version_vector.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/test_database.dart';
+
+/// Counts the diary reads, so the platform no-op can be tested in cost and
+/// not only in effect.
+class _CountingUserStatsDao extends UserStatsDao {
+  int diaryQueries = 0;
+
+  _CountingUserStatsDao(super.db);
+
+  @override
+  Future<List<DiaryEntry>> fetchDiaryEntries(String locale, {int? limit}) {
+    diaryQueries++;
+    return super.fetchDiaryEntries(locale, limit: limit);
+  }
+}
+
+class _CountingDatabase extends AppDatabase {
+  _CountingDatabase() : super(NativeDatabase.memory(), enableForeignKeyConstraints: false);
+
+  late final _CountingUserStatsDao _dao = _CountingUserStatsDao(this);
+
+  @override
+  _CountingUserStatsDao get userStatsDao => _dao;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -156,6 +181,17 @@ void main() {
     });
   });
 
+  test('fetchDiaryEntries(limit:) bounds the query to the newest rows',
+      () async {
+    final entries = await db.userStatsDao.fetchDiaryEntries('de', limit: 2);
+    expect(entries.map((entry) => entry.statUuid), ['stat-c', 'stat-a']);
+    expect(
+      (await db.userStatsDao.fetchDiaryEntries('de')).length,
+      3,
+      reason: 'the unbounded query keeps reading the whole diary',
+    );
+  });
+
   test('the newest brew keeps its recipeId only while the recipe is live',
       () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -204,14 +240,29 @@ void main() {
     expect(calls, isEmpty, reason: 'constructing the service writes nothing');
   });
 
-  test('a no-op off iOS, and silent without the native side', () async {
-    // The channel's native side is iOS-only: off it the service must not
-    // touch the channel at all.
+  test('a no-op off iOS: no query runs and no channel method is called',
+      () async {
+    // The channel's native side is iOS-only: off it a refresh must not even
+    // read the database, let alone touch the channel.
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    final snapshots = service();
+    final countingDb = _CountingDatabase();
+    registerHandler(null);
+    final snapshots = WidgetSnapshotService(
+      database: countingDb,
+      localeLanguageCode: () => 'de',
+      brewingMethods: [
+        BrewingMethodModel(brewingMethodId: 'method-1', brewingMethod: 'V60'),
+      ],
+      clock: () => writtenAt,
+    );
+
     await snapshots.refresh();
     await snapshots.clearSnapshot();
-    expect(calls, isEmpty);
+
+    expect(countingDb.userStatsDao.diaryQueries, 0,
+        reason: 'the diary is not read');
+    expect(calls, isEmpty, reason: 'the channel is not called');
+    await countingDb.close();
 
     // On iOS without a native handler the MissingPluginException is caught:
     // never throws.

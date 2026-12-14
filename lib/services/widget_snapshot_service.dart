@@ -95,6 +95,9 @@ class WidgetSnapshotService {
   }
 
   Future<void> _drainQueue() async {
+    // The no-op is in cost as well as in effect: off iOS nothing here
+    // touches the database.
+    if (!isPlatformSupported) return;
     if (_draining) return;
     _draining = true;
     try {
@@ -119,8 +122,12 @@ class WidgetSnapshotService {
     final locale = _localeLanguageCode();
     // The diary's own query: non-deleted brews, newest first, names
     // resolved from the library in the app's current language. One pass
-    // gives every field of the snapshot.
-    final entries = await _database.userStatsDao.fetchDiaryEntries(locale);
+    // gives every field of the snapshot; nothing in it looks past the
+    // newest 64 brews, so the query fetches no more than those.
+    final entries = await _database.userStatsDao.fetchDiaryEntries(
+      locale,
+      limit: widgetSnapshotMaxRecentBrewTimes,
+    );
     if (_disposed) return;
     final snapshot = await buildWidgetSnapshot(
       entries: entries,
