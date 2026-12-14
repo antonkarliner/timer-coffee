@@ -222,6 +222,91 @@ void main() {
     });
   });
 
+  group('buildWeekDigest per-day and per-method counts', () {
+    // Local dates, so the Monday-to-Sunday indexing is timezone-independent.
+    final monday = DateTime(2026, 7, 13, 8);
+    final sunday = DateTime(2026, 7, 19, 9);
+
+    test('counts a week into Monday-to-Sunday day cells', () {
+      final digest = buildWeekDigest([
+        entry(id: 'mon', createdAt: monday, methodName: 'V60'),
+        entry(id: 'sun-1', createdAt: sunday, methodName: 'Hario Switch'),
+        entry(id: 'sun-2', createdAt: sunday.add(const Duration(hours: 5)),
+            methodName: 'Hario Switch'),
+      ]);
+
+      expect(digest?.brewCount, 3);
+      expect(digest?.brewsPerDay, [1, 0, 0, 0, 0, 0, 2]);
+      // The Sunday brew and the next Monday's are in different cells: the
+      // week breaks after Sunday.
+      expect(
+        diaryWeekStart(monday),
+        diaryWeekStart(sunday),
+        reason: 'both fixtures belong to the same week',
+      );
+      expect(diaryWeekStart(sunday.add(const Duration(days: 1))),
+          isNot(diaryWeekStart(sunday)));
+    });
+
+    test('lists per-day brews per method id in first-seen order', () {
+      final digest = buildWeekDigest([
+        entry(
+          id: 'wed',
+          createdAt: DateTime(2026, 7, 15, 8),
+          methodName: 'V60',
+          brewingMethodId: ' v60 ',
+        ),
+        entry(
+          id: 'thu',
+          createdAt: DateTime(2026, 7, 16, 8),
+          methodName: 'Hario Switch',
+          brewingMethodId: 'switch',
+        ),
+        entry(
+          id: 'fri',
+          createdAt: DateTime(2026, 7, 17, 8),
+          methodName: 'V60',
+          brewingMethodId: ' v60 ',
+        ),
+      ]);
+
+      expect(digest?.methodsPerDay[0], isEmpty);
+      expect(digest?.methodsPerDay[2], hasLength(1));
+      expect(digest?.methodsPerDay[2].first, ('v60', 1));
+      expect(digest?.methodsPerDay[3].first, ('switch', 1));
+      expect(digest?.methodsPerDay[4].first, ('v60', 1));
+      expect(digest?.brewsPerMethod, {'v60': 2, 'switch': 1});
+      // Keyed by the trimmed brewing method id, never by name.
+      expect(digest?.topMethodId, 'v60');
+      expect(digest?.topMethodName, 'V60');
+      expect(digest?.methodNamesById, {'v60': 'V60', 'switch': 'Hario Switch'});
+    });
+
+    test('a brew with an empty method id is a method the table does not know', () {
+      final digest = buildWeekDigest([
+        entry(
+          id: 'named',
+          createdAt: monday,
+          methodName: 'V60',
+          brewingMethodId: 'v60',
+        ),
+        entry(
+          id: 'unnamed',
+          createdAt: sunday,
+          methodName: 'Cold Brew',
+          brewingMethodId: '  ',
+        ),
+      ]);
+
+      expect(digest?.brewsPerMethod, {'v60': 1, '': 1});
+      expect(digest?.methodNamesById[''], 'Cold Brew');
+      // No brew names a method id that could top the week, so no id.
+      expect(digest?.topMethodId, isNull);
+      // The weekday cells still count the brew.
+      expect(digest?.brewsPerDay, [1, 0, 0, 0, 0, 0, 1]);
+    });
+  });
+
   test('normalizes linked bag identity without a name fallback', () {
     final linked = entry(
       id: 'linked',
