@@ -12,7 +12,6 @@ class DiaryWeekDigest {
     required this.topMethodName,
     required this.bestCup,
     required this.dialIn,
-    this.topMethodId,
     this.brewsPerDay = const [0, 0, 0, 0, 0, 0, 0],
     this.methodsPerDay = const [],
     this.brewsPerMethod = const {},
@@ -21,12 +20,11 @@ class DiaryWeekDigest {
 
   final DateTime weekStart;
   final int brewCount;
-  final String? topMethodName;
 
-  /// The id of the method [topMethodName] names: the brew that wins the name
-  /// count gives both, so the two never disagree. Trimmed like the dial-in
-  /// facts. Null when no brew names a method, or the winner names none by id.
-  final String? topMethodId;
+  /// The name that heads the week's name count. The card's tie rule reads it
+  /// by name through [methodNamesById], as this count does, because two
+  /// methods can share a name. Null when no brew names a method.
+  final String? topMethodName;
 
   final ({String label, double rating})? bestCup;
   final DiaryDialInFact? dialIn;
@@ -72,6 +70,7 @@ DateTime diaryWeekStart(DateTime date) {
 ///
 /// The entries summarized are those of one week — the oldest entry's; an
 /// entry of another week is left out, so a list of two weeks gives the first.
+/// A week with a single brew gives no digest: the `length < 2` return.
 ///
 /// This deliberately follows the same in-memory approach as diary grouping and
 /// the month strip. If the timeline is ever paginated, callers must move this
@@ -104,7 +103,6 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
       topMethodCount = count;
     }
   }
-  final topMethodId = topMethodEntry?.brewingMethodId.trim();
 
   // Per-method counts by id (trimmed, like _findDialInFact — never by name),
   // per-day totals and per-day per-method brews, all on local dates. These
@@ -144,9 +142,6 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
     weekStart: weekStart,
     brewCount: newestFirst.length,
     topMethodName: topMethodEntry?.methodName.trim(),
-    topMethodId: topMethodId == null || topMethodId.isEmpty
-        ? null
-        : topMethodId,
     brewsPerDay: brewsPerDay,
     methodsPerDay: methodsPerDay,
     brewsPerMethod: brewsPerMethod,

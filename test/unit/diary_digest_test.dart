@@ -307,32 +307,79 @@ void main() {
       );
     });
 
-    test('the top method id is the one its name comes from', () {
-      // Two ids share the label "V60": by name V60 wins the week, by id the
-      // three are level. One winner — the brew that wins the name count.
+    test('the name count spans the ids that share a name', () {
+      // Three brews of v60 and three of a custom id, all named "V60", beat
+      // the four named "Switch": the week's top method is counted by name,
+      // across the two ids that carry it, and the names keep every id.
       final digest = buildWeekDigest([
         entry(
-          id: 'wilfa',
+          id: 'v60-a',
           createdAt: DateTime(2026, 7, 13, 8),
           methodName: 'V60',
-          brewingMethodId: 'wilfa',
+          brewingMethodId: 'v60',
         ),
         entry(
-          id: 'v60',
+          id: 'v60-b',
           createdAt: DateTime(2026, 7, 14, 8),
           methodName: 'V60',
           brewingMethodId: 'v60',
         ),
         entry(
-          id: 'switch',
+          id: 'v60-c',
           createdAt: DateTime(2026, 7, 15, 8),
-          methodName: 'Hario Switch',
+          methodName: 'V60',
+          brewingMethodId: 'v60',
+        ),
+        entry(
+          id: 'custom-a',
+          createdAt: DateTime(2026, 7, 13, 9),
+          methodName: 'V60',
+          brewingMethodId: 'my-v60',
+        ),
+        entry(
+          id: 'custom-b',
+          createdAt: DateTime(2026, 7, 14, 9),
+          methodName: 'V60',
+          brewingMethodId: 'my-v60',
+        ),
+        entry(
+          id: 'custom-c',
+          createdAt: DateTime(2026, 7, 15, 9),
+          methodName: 'V60',
+          brewingMethodId: 'my-v60',
+        ),
+        entry(
+          id: 'switch-a',
+          createdAt: DateTime(2026, 7, 16, 8),
+          methodName: 'Switch',
+          brewingMethodId: 'switch',
+        ),
+        entry(
+          id: 'switch-b',
+          createdAt: DateTime(2026, 7, 17, 8),
+          methodName: 'Switch',
+          brewingMethodId: 'switch',
+        ),
+        entry(
+          id: 'switch-c',
+          createdAt: DateTime(2026, 7, 18, 8),
+          methodName: 'Switch',
+          brewingMethodId: 'switch',
+        ),
+        entry(
+          id: 'switch-d',
+          createdAt: DateTime(2026, 7, 19, 8),
+          methodName: 'Switch',
           brewingMethodId: 'switch',
         ),
       ]);
 
       expect(digest?.topMethodName, 'V60');
-      expect(digest?.topMethodId, 'v60');
+      expect(digest?.methodNamesById, {
+        'v60': 'V60',
+        'my-v60': 'V60',
+        'switch': 'Switch',
+      });
     });
 
     test('lists per-day brews per method id in first-seen order', () {
@@ -364,7 +411,6 @@ void main() {
       expect(digest?.methodsPerDay[4].first, ('v60', 1));
       expect(digest?.brewsPerMethod, {'v60': 2, 'switch': 1});
       // Keyed by the trimmed brewing method id, never by name.
-      expect(digest?.topMethodId, 'v60');
       expect(digest?.topMethodName, 'V60');
       expect(digest?.methodNamesById, {'v60': 'V60', 'switch': 'Hario Switch'});
     });
@@ -387,10 +433,9 @@ void main() {
 
       expect(digest?.brewsPerMethod, {'v60': 1, '': 1});
       expect(digest?.methodNamesById[''], 'Cold Brew');
-      // The tie goes to the most recent brew, the one that names no method
-      // id: the week's top method has a name and no id.
+      // The tie goes to the most recent brew: the week's top name is the
+      // newest brew's.
       expect(digest?.topMethodName, 'Cold Brew');
-      expect(digest?.topMethodId, isNull);
       // The weekday cells still count the brew.
       expect(digest?.brewsPerDay, [1, 0, 0, 0, 0, 0, 1]);
     });

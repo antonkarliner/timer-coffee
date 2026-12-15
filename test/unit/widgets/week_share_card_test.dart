@@ -1,5 +1,6 @@
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
+import 'package:coffee_timer/utils/brew_method_palette.dart';
 import 'package:coffee_timer/utils/diary_digest.dart';
 import 'package:coffee_timer/widgets/brew_diary/week_share_card.dart';
 import 'package:flutter/material.dart';
@@ -38,7 +39,6 @@ void main() {
     weekStart: DateTime(2026, 7, 13),
     brewCount: 9,
     topMethodName: 'Hario Switch',
-    topMethodId: 'switch',
     brewsPerDay: brewsPerDay,
     methodsPerDay: methodsPerDay,
     brewsPerMethod: weekBrewsPerMethod,
@@ -189,6 +189,40 @@ void main() {
       expect(find.text('2 more methods'), findsOneWidget);
     },
   );
+
+  testWidgets('the day tie reads the week’s top method by name', (tester) async {
+    // One day of 2 V60 + 2 Switch; the week's top name is Switch (both ids
+    // here carry one name each). V60 outranks Switch in the colour table, so
+    // a card that forgot the name rule, or passed a constant, paints V60 on
+    // the left stripe and fails this test.
+    const tieBrewsPerDay = [4, 0, 0, 0, 0, 0, 0];
+    final tieMethodsPerDay = List<List<(String, int)>>.generate(
+      7,
+      (index) => index == 0 ? const [('v60', 2), ('switch', 2)] : const [],
+    );
+    final digest = DiaryWeekDigest(
+      weekStart: DateTime(2026, 7, 13),
+      brewCount: 4,
+      topMethodName: 'Switch',
+      brewsPerDay: tieBrewsPerDay,
+      methodsPerDay: tieMethodsPerDay,
+      brewsPerMethod: const {'v60': 2, 'switch': 2},
+      methodNamesById: const {'v60': 'V60', 'switch': 'Switch'},
+    );
+    await tester.pumpWidget(cardApp(digest));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final stripes = find.descendant(
+      of: dayCells().first,
+      matching: find.byType(ColoredBox),
+    );
+    expect(stripes, findsExactly(2));
+    expect(
+      tester.widget<ColoredBox>(stripes.first).color,
+      weekCellTint('switch', 4, dividedCell: true),
+    );
+  });
 
   testWidgets('a divided day paints stripes as tall as the cell', (
     tester,

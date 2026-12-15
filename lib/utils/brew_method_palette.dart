@@ -196,19 +196,22 @@ class WeekDayCellLayout {
 /// keep the minimum in a 41 pt cell. It is drawn as an undivided cell in the
 /// lead's colour, which [WeekDayCellLayout.leadMethodId] names.
 ///
-/// [weekTopMethodId] is the week's most used method
-/// (`DiaryWeekDigest.topMethodId`), read for one rule only: which of a day's
-/// tied leaders holds the left stripe.
+/// [isWeekTop] says of a method id that it is the week's most used method of
+/// A.0 point 7 — the one the card's "Most used method" row names; it is read
+/// for one rule only, which of a day's tied leaders holds the left stripe;
+/// the row counts by name and two methods can share a name, so more than one
+/// id may be the week's top, and the first of them among the tied leaders
+/// wins.
 WeekDayCellLayout layoutWeekDayCell({
   required int dayTotal,
   required List<(String methodId, int brews)> dayMethods,
-  required String? weekTopMethodId,
+  required bool Function(String methodId) isWeekTop,
   required double cellWidth,
   double minStripeWidth = AppSpacing.xs,
 }) {
   assert(dayTotal > 0, 'an empty day is drawn as an outline, not laid out');
   final divided = dayMethods.length == 2 || dayMethods.length == 3;
-  final leadIndex = _dayLead(dayMethods, weekTopMethodId);
+  final leadIndex = _dayLead(dayMethods, isWeekTop);
   final lead = dayMethods.isEmpty ? null : dayMethods[leadIndex];
   final numeral = weekCellNumeral(
     lead?.$1 ?? '',
@@ -244,12 +247,13 @@ WeekDayCellLayout layoutWeekDayCell({
 }
 
 /// The index in [dayMethods] of the day's lead (A.11, point 3): the method
-/// with the most brews that day. A tie goes to the week's most used method
-/// when it is one of the tied leaders (A.0, point 7); if it is not, or they
-/// are still level, to the one higher in the table, then to the day's first.
+/// with the most brews that day. A tie goes to the first tied leader whose id
+/// [isWeekTop] answers true for — the week's most used method, by name
+/// (A.0, point 7); if none, to the one higher in the table, then to the
+/// day's first.
 int _dayLead(
   List<(String methodId, int brews)> dayMethods,
-  String? weekTopMethodId,
+  bool Function(String methodId) isWeekTop,
 ) {
   if (dayMethods.isEmpty) return 0;
   var maxDayBrews = 0;
@@ -261,10 +265,8 @@ int _dayLead(
     for (var i = 0; i < dayMethods.length; i++)
       if (dayMethods[i].$2 == maxDayBrews) i,
   ];
-  if (weekTopMethodId != null) {
-    for (final i in leaders) {
-      if (dayMethods[i].$1 == weekTopMethodId) return i;
-    }
+  for (final i in leaders) {
+    if (isWeekTop(dayMethods[i].$1)) return i;
   }
   // Dart's List.sort is not stable, so the original index is the final
   // tie-break: the same week always gives the same card.

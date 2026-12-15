@@ -142,7 +142,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 3,
         dayMethods: const [('v60', 3)],
-        weekTopMethodId: 'v60',
+        isWeekTop: (id) => id == 'v60',
         cellWidth: 41,
       );
       expect(layout.dividedCell, isFalse);
@@ -155,7 +155,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('v60', 2), ('switch', 2)],
-        weekTopMethodId: 'switch',
+        isWeekTop: (id) => id == 'switch',
         cellWidth: 41,
       );
       expect(layout.stripes.map((s) => s.methodId), ['switch', 'v60']);
@@ -165,7 +165,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('kalita', 2), ('v60', 2)],
-        weekTopMethodId: 'aeropress',
+        isWeekTop: (id) => id == 'aeropress',
         cellWidth: 41,
       );
       expect(layout.stripes.map((s) => s.methodId), ['v60', 'kalita']);
@@ -175,7 +175,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 5,
         dayMethods: const [('kalita', 1), ('origami', 3), ('chemex', 1)],
-        weekTopMethodId: 'origami',
+        isWeekTop: (id) => id == 'origami',
         cellWidth: 60,
       );
       expect(
@@ -188,7 +188,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 3,
         dayMethods: const [('v60', 2), ('switch', 1)],
-        weekTopMethodId: 'v60',
+        isWeekTop: (id) => id == 'v60',
         cellWidth: 41,
       );
       expect(layout.stripes[0].width, closeTo(41 * 2 / 3, 1e-9));
@@ -200,7 +200,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 3,
         dayMethods: const [('v60', 1), ('switch', 1), ('aeropress', 1)],
-        weekTopMethodId: 'v60',
+        isWeekTop: (id) => id == 'v60',
         cellWidth: 41,
       );
       for (final stripe in layout.stripes) {
@@ -216,7 +216,7 @@ void main() {
         final layout = layoutWeekDayCell(
           dayTotal: 16,
           dayMethods: const [('v60', 15), ('switch', 1)],
-          weekTopMethodId: 'v60',
+          isWeekTop: (id) => id == 'v60',
           cellWidth: 41,
         );
         expect(layout.stripes[0].width, closeTo(37, 1e-9));
@@ -231,7 +231,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('v60', 2), ('switch', 2)],
-        weekTopMethodId: 'v60',
+        isWeekTop: (id) => id == 'v60',
         cellWidth: 41,
       );
       expect(layout.numeralColor, Colors.black);
@@ -241,7 +241,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('custom-press', 4)],
-        weekTopMethodId: 'custom-press',
+        isWeekTop: (id) => id == 'custom-press',
         cellWidth: 41,
       );
       expect(layout.dividedCell, isFalse);
@@ -252,7 +252,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 2,
         dayMethods: const [('v60', 1), ('mystery-method', 1)],
-        weekTopMethodId: 'v60',
+        isWeekTop: (id) => id == 'v60',
         cellWidth: 41,
       );
       // v60 leads the day tie: it is the week's most used method.
@@ -270,7 +270,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 3,
         dayMethods: const [('switch', 1), ('aeropress', 1), ('v60', 1)],
-        weekTopMethodId: 'aeropress',
+        isWeekTop: (id) => id == 'aeropress',
         cellWidth: 41,
       );
       expect(
@@ -284,13 +284,38 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 2,
         dayMethods: const [('mystery-b', 1), ('mystery-a', 1)],
-        weekTopMethodId: null,
+        isWeekTop: (_) => false,
         cellWidth: 41,
       );
       expect(
         layout.stripes.map((s) => s.methodId),
         ['mystery-b', 'mystery-a'],
       );
+    });
+
+    test('two ids of one name: the tie goes to the one the caller names', () {
+      // The table ranks v60 first and a custom id last; the caller names only
+      // the custom id the week's top. The rule reads the name, so the caller's
+      // answer wins over the table's order.
+      final layout = layoutWeekDayCell(
+        dayTotal: 4,
+        dayMethods: const [('v60', 2), ('custom-v60', 2)],
+        isWeekTop: (id) => id == 'custom-v60',
+        cellWidth: 41,
+      );
+      expect(layout.stripes.map((s) => s.methodId), ['custom-v60', 'v60']);
+    });
+
+    test('two top ids of one name: the first among the tied leaders wins', () {
+      // Both ids are the week's top — the row counts by name, and both carry
+      // it — so the day's first takes the left stripe, not the table's order.
+      final layout = layoutWeekDayCell(
+        dayTotal: 4,
+        dayMethods: const [('custom-v60', 2), ('v60', 2)],
+        isWeekTop: (id) => id == 'custom-v60' || id == 'v60',
+        cellWidth: 41,
+      );
+      expect(layout.stripes.map((s) => s.methodId), ['custom-v60', 'v60']);
     });
 
     test('a day of four methods or more is not divided: the lead colour', () {
@@ -303,7 +328,7 @@ void main() {
           ('aeropress', 1),
           ('chemex', 1),
         ],
-        weekTopMethodId: 'switch',
+        isWeekTop: (id) => id == 'switch',
         cellWidth: 41,
       );
       expect(layout.dividedCell, isFalse);
@@ -317,7 +342,7 @@ void main() {
         layoutWeekDayCell(
           dayTotal: 2,
           dayMethods: const [('chemex', 2)],
-          weekTopMethodId: null,
+          isWeekTop: (_) => false,
           cellWidth: 41,
         ).leadMethodId,
         'chemex',
@@ -332,7 +357,7 @@ void main() {
           ('switch', 1),
           ('aeropress', 1),
         ],
-        weekTopMethodId: 'v60',
+        isWeekTop: (id) => id == 'v60',
         cellWidth: 41,
       );
       expect(neutralLed.dividedCell, isFalse);

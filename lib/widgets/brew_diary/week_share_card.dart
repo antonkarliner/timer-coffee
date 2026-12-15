@@ -301,7 +301,10 @@ class WeekShareCard extends StatelessWidget {
     final layout = layoutWeekDayCell(
       dayTotal: total,
       dayMethods: dayMethods,
-      weekTopMethodId: digest.topMethodId,
+      // The tie rule reads the week's top by name, as the row counts.
+      isWeekTop: (methodId) =>
+          digest.topMethodName != null &&
+          digest.methodNamesById[methodId]?.trim() == digest.topMethodName,
       cellWidth: _dayCellWidth,
     );
     return ClipRRect(
