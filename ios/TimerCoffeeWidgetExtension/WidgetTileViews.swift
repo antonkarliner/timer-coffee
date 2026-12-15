@@ -362,24 +362,33 @@ struct BrewsTodayInlineView: View {
 
 // MARK: - Brew (Lock Screen, circular only)
 
-/// The app's mark alone, at 0.775 of the accessory's shorter side, centred.
-/// No text, no branch on the rendering mode: the template image takes the
-/// colour the system gives it. The accessory declares an empty container
-/// background and no accessory background — the disc is the system's.
-/// The snapshot is read for its locale alone, so the spoken label speaks
-/// the app's language like every other tile.
+/// The app's mark alone, centred in the system's translucent disc:
+/// `AccessoryWidgetBackground()`, drawn as the Brews today circle draws
+/// it. No text, no branch on the rendering mode: the template image takes
+/// the colour the system gives it. The accessory declares an empty
+/// container background. The mark is measured on the whole accessory —
+/// the widget's configuration declares `contentMarginsDisabled()`, and
+/// the mark is 0.775 of the shorter side of the frame the family gives
+/// (the notes' share was measured on the accessory's side, not inside
+/// the system's margins). One simulator run must confirm the disc and
+/// the size: the notes left the disc open ("not found in the
+/// documentation"). The snapshot is read for its locale alone, so the
+/// spoken label speaks the app's language like every other tile.
 struct BrewWidgetView: View {
     let snapshot: WidgetSnapshot?
 
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height) * 0.775
-            Image("AppMark")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: side, height: side)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack {
+                AccessoryWidgetBackground()
+                Image("AppMark")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: side, height: side)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .containerBackground(for: .widget) { Color.clear }
         .widgetURL(WidgetTileLink.brewTab)

@@ -35,12 +35,14 @@ struct BrewsTodayWidget: Widget {
 }
 
 /// The app's mark alone in the Lock Screen's circular accessory; a tap
-/// opens the Brew tab. No sample data needed: the view has no state.
+/// opens the Brew tab. The margins are off, so the view measures the mark
+/// on the whole accessory. No sample data needed: the view has no state.
 struct BrewWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "brew", provider: BrewWidgetProvider()) { entry in
             BrewWidgetView(snapshot: entry.snapshot)
         }
+        .contentMarginsDisabled()
         .configurationDisplayName(Text("widgetBrew"))
         .description(Text("widgetGalleryBrew"))
         .supportedFamilies([.accessoryCircular])
