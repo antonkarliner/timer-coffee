@@ -248,6 +248,93 @@ void main() {
           isNot(diaryWeekStart(sunday)));
     });
 
+    test('a week starts on Monday at local midnight, by calendar date', () {
+      // Counted in days of the calendar, not in 24-hour stretches. Where the
+      // clocks change in the night, 24 hours back from a midnight after the
+      // change is 23:00 the day before, and the week splits in two: Jerusalem
+      // on Saturday 28 March 2026, whose week then starts on the Sunday
+      // before. Reproducible only in such a zone; elsewhere this pins the
+      // arithmetic across a month and a year.
+      final cases = [
+        (DateTime(2026, 3, 28, 12), DateTime(2026, 3, 23)),
+        (DateTime(2026, 3, 29, 12), DateTime(2026, 3, 23)),
+        (DateTime(2026, 3, 30, 23), DateTime(2026, 3, 30)),
+        (DateTime(2026, 3, 9, 9), DateTime(2026, 3, 9)),
+        // Back into another month, and into another year.
+        (DateTime(2026, 7, 1, 8), DateTime(2026, 6, 29)),
+        (DateTime(2026, 1, 1, 8), DateTime(2025, 12, 29)),
+      ];
+      for (final (date, monday) in cases) {
+        final start = diaryWeekStart(date);
+        expect(start, monday, reason: '$date');
+        expect(start.weekday, DateTime.monday);
+        expect((start.hour, start.minute), (0, 0), reason: '$date');
+      }
+    });
+
+    test('summarizes one week: the oldest brew’s', () {
+      final digest = buildWeekDigest([
+        entry(
+          id: 'jul-6',
+          createdAt: DateTime(2026, 7, 6, 8),
+          methodName: 'V60',
+        ),
+        entry(
+          id: 'jul-7',
+          createdAt: DateTime(2026, 7, 7, 8),
+          methodName: 'V60',
+        ),
+        entry(
+          id: 'jul-13',
+          createdAt: DateTime(2026, 7, 13, 8),
+          methodName: 'AeroPress',
+        ),
+      ]);
+
+      expect(digest?.weekStart, DateTime(2026, 7, 6));
+      expect(digest?.brewCount, 2);
+      expect(digest?.brewsPerDay, [1, 1, 0, 0, 0, 0, 0]);
+      expect(digest?.topMethodName, 'V60');
+    });
+
+    test('returns null when the oldest week holds a single brew', () {
+      expect(
+        buildWeekDigest([
+          entry(id: 'jul-6', createdAt: DateTime(2026, 7, 6, 8)),
+          entry(id: 'jul-13', createdAt: DateTime(2026, 7, 13, 8)),
+        ]),
+        isNull,
+      );
+    });
+
+    test('the top method id is the one its name comes from', () {
+      // Two ids share the label "V60": by name V60 wins the week, by id the
+      // three are level. One winner — the brew that wins the name count.
+      final digest = buildWeekDigest([
+        entry(
+          id: 'wilfa',
+          createdAt: DateTime(2026, 7, 13, 8),
+          methodName: 'V60',
+          brewingMethodId: 'wilfa',
+        ),
+        entry(
+          id: 'v60',
+          createdAt: DateTime(2026, 7, 14, 8),
+          methodName: 'V60',
+          brewingMethodId: 'v60',
+        ),
+        entry(
+          id: 'switch',
+          createdAt: DateTime(2026, 7, 15, 8),
+          methodName: 'Hario Switch',
+          brewingMethodId: 'switch',
+        ),
+      ]);
+
+      expect(digest?.topMethodName, 'V60');
+      expect(digest?.topMethodId, 'v60');
+    });
+
     test('lists per-day brews per method id in first-seen order', () {
       final digest = buildWeekDigest([
         entry(
@@ -300,7 +387,9 @@ void main() {
 
       expect(digest?.brewsPerMethod, {'v60': 1, '': 1});
       expect(digest?.methodNamesById[''], 'Cold Brew');
-      // No brew names a method id that could top the week, so no id.
+      // The tie goes to the most recent brew, the one that names no method
+      // id: the week's top method has a name and no id.
+      expect(digest?.topMethodName, 'Cold Brew');
       expect(digest?.topMethodId, isNull);
       // The weekday cells still count the brew.
       expect(digest?.brewsPerDay, [1, 0, 0, 0, 0, 0, 1]);

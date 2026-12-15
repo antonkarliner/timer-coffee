@@ -23,9 +23,9 @@ class DiaryWeekDigest {
   final int brewCount;
   final String? topMethodName;
 
-  /// The top method's id, next to [topMethodName]. Keyed by trimmed
-  /// `brewingMethodId` like the dial-in facts, so the share card can pick the
-  /// method's glyph and colour. Null when no brew names a method.
+  /// The id of the method [topMethodName] names: the brew that wins the name
+  /// count gives both, so the two never disagree. Trimmed like the dial-in
+  /// facts. Null when no brew names a method, or the winner names none by id.
   final String? topMethodId;
 
   final ({String label, double rating})? bestCup;
@@ -39,12 +39,12 @@ class DiaryWeekDigest {
   /// first-seen order. Length 7; an empty day is an empty list.
   final List<DiaryDayMethods> methodsPerDay;
 
-  /// Brews per method id across the whole week, for the day-cell tie rule and
-  /// the legend's order.
+  /// Brews per method id across the whole week, for the legend's order.
   final Map<String, int> brewsPerMethod;
 
-  /// Display name per method id (the diary's query resolves it in the current
-  /// language); the newest brew's label wins. Keyed like [brewsPerMethod].
+  /// Display name per method id, the newest brew's label wins. Keyed like
+  /// [brewsPerMethod]. The diary's query reads it off `brewing_methods`,
+  /// which the schema does not localize, so it is the same in every language.
   final Map<String, String> methodNamesById;
 }
 
@@ -55,22 +55,37 @@ class DiaryDialInFact {
   final String methodName;
 }
 
+/// Monday of the week [date] falls on, at local midnight, counted in calendar
+/// days: built from the date itself, so a week is not split where the clocks
+/// change in the night (24-hour days back from a midnight that moved land on
+/// the Sunday before, at 23:00).
 DateTime diaryWeekStart(DateTime date) {
   final local = date.toLocal();
-  final day = DateTime(local.year, local.month, local.day);
-  return day.subtract(Duration(days: day.weekday - DateTime.monday));
+  return DateTime(
+    local.year,
+    local.month,
+    local.day - (local.weekday - DateTime.monday),
+  );
 }
 
 /// Builds a weekly recap from the diary's already-loaded full history.
+///
+/// The entries summarized are those of one week — the oldest entry's; an
+/// entry of another week is left out, so a list of two weeks gives the first.
 ///
 /// This deliberately follows the same in-memory approach as diary grouping and
 /// the month strip. If the timeline is ever paginated, callers must move this
 /// aggregation to the DAO so a week is never summarized from a partial window.
 DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
-  if (weekEntries.length < 2) return null;
-
   final newestFirst = [...weekEntries]
     ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  if (newestFirst.isEmpty) return null;
+  final weekStart = diaryWeekStart(newestFirst.last.createdAt);
+  newestFirst.removeWhere(
+    (entry) => diaryWeekStart(entry.createdAt) != weekStart,
+  );
+  if (newestFirst.length < 2) return null;
+
   final methodCounts = <String, int>{};
   for (final entry in newestFirst) {
     final method = entry.methodName.trim();
@@ -79,16 +94,17 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
     }
   }
 
-  String? topMethodName;
+  DiaryEntry? topMethodEntry;
   var topMethodCount = 0;
   for (final entry in newestFirst) {
     final method = entry.methodName.trim();
     final count = methodCounts[method] ?? 0;
     if (count > topMethodCount) {
-      topMethodName = method;
+      topMethodEntry = entry;
       topMethodCount = count;
     }
   }
+  final topMethodId = topMethodEntry?.brewingMethodId.trim();
 
   // Per-method counts by id (trimmed, like _findDialInFact — never by name),
   // per-day totals and per-day per-method brews, all on local dates. These
@@ -116,18 +132,6 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
     }
   }
 
-  String? topMethodId;
-  var topMethodIdCount = 0;
-  for (final entry in newestFirst) {
-    final methodId = entry.brewingMethodId.trim();
-    final count = brewsPerMethod[methodId] ?? 0;
-    if (count > topMethodIdCount) {
-      topMethodId = methodId;
-      topMethodIdCount = count;
-    }
-  }
-  if (topMethodId?.isEmpty ?? true) topMethodId = null;
-
   DiaryEntry? bestEntry;
   for (final entry in newestFirst) {
     if (entry.rating == null) continue;
@@ -137,10 +141,12 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
   }
 
   return DiaryWeekDigest(
-    weekStart: diaryWeekStart(newestFirst.last.createdAt),
-    brewCount: weekEntries.length,
-    topMethodName: topMethodName,
-    topMethodId: topMethodId,
+    weekStart: weekStart,
+    brewCount: newestFirst.length,
+    topMethodName: topMethodEntry?.methodName.trim(),
+    topMethodId: topMethodId == null || topMethodId.isEmpty
+        ? null
+        : topMethodId,
     brewsPerDay: brewsPerDay,
     methodsPerDay: methodsPerDay,
     brewsPerMethod: brewsPerMethod,
