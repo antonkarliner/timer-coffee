@@ -17,23 +17,27 @@ private extension View {
 }
 
 /// One Coffeico glyph, drawn like the app's `Icon(Coffeico.…)`:
-/// `Font.custom("Coffeico", size:)` over the package's code points.
+/// `Font.custom("Coffeico", fixedSize:)` over the package's code points —
+/// a glyph keeps its size and does not scale with Dynamic Type.
 struct CoffeicoGlyph: View {
     let codePoint: UInt32
     let size: CGFloat
 
     var body: some View {
         Text(Coffeico.string(forGlyph: codePoint))
-            .font(Font.custom("Coffeico", size: size))
+            .font(Font.custom("Coffeico", fixedSize: size))
     }
 }
 
 // MARK: - Last recipe (Home Screen, small)
 
 /// The method glyph of the brew shown, the label, the recipe name in three
-/// lines (never scaled, cut with a tail ellipsis on the third line); with no
-/// such brew, the bean, "No brews yet" and "Brew Coffee", as on "Brews
-/// today". A tap opens the recipe, or the Brew tab when there is none.
+/// lines (scaled with the capped Dynamic Type, cut with a tail ellipsis on
+/// the third line); with no such brew, the bean, "No brews yet" and "Brew
+/// Coffee", as on "Brews today". A tap opens the recipe, or the Brew tab
+/// when there is none. Dynamic Type is capped where the widget creates
+/// this view (`TimerCoffeeWidgets.swift`), so these `@ScaledMetric` fonts
+/// read the capped environment.
 struct LastRecipeWidgetView: View {
     let entry: WidgetSnapshotEntry
 
@@ -45,7 +49,7 @@ struct LastRecipeWidgetView: View {
 
     var body: some View {
         content
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .containerBackground(for: .widget) { Color("WidgetSurface") }
             .widgetURL(recipe.map { WidgetTileLink.recipe(methodId: $0.methodId, recipeId: $0.recipeId) } ?? WidgetTileLink.brewTab)
             .widgetLocale(from: entry.snapshot)
     }
@@ -156,9 +160,10 @@ struct BrewsTodayState {
 }
 
 /// The Home Screen tile: label, count (or "Brew Coffee"), and the two
-/// last-brew lines pinned to the bottom. Dynamic Type is capped at
-/// xxxLarge; under large text the last-brew lines are dropped and what
-/// remains is centered.
+/// last-brew lines pinned to the bottom. Dynamic Type is capped where the
+/// widget creates this view (`TimerCoffeeWidgets.swift`), so these
+/// `@ScaledMetric` fonts read the capped environment; under large text the
+/// last-brew lines are dropped and what remains is centered.
 struct BrewsTodayTileView: View {
     let entry: WidgetSnapshotEntry
 
@@ -174,7 +179,6 @@ struct BrewsTodayTileView: View {
 
     var body: some View {
         content
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
             .widgetLocale(from: entry.snapshot)
     }

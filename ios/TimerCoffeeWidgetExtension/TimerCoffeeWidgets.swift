@@ -12,6 +12,7 @@ struct LastRecipeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "last-recipe", provider: WidgetSnapshotProvider()) { entry in
             LastRecipeWidgetView(entry: entry)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .configurationDisplayName(Text("widgetLastRecipe"))
         .description(Text("widgetGalleryLastRecipe"))
@@ -25,6 +26,7 @@ struct BrewsTodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "brews-today", provider: WidgetSnapshotProvider()) { entry in
             BrewsTodayWidgetView(entry: entry)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .configurationDisplayName(Text("widgetBrewsToday"))
         .description(Text("widgetGalleryBrewsToday"))
