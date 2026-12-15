@@ -224,6 +224,57 @@ void main() {
     );
   });
 
+  testWidgets('the legend lists only the methods the strip paints', (
+    tester,
+  ) async {
+    // Monday: 2 V60, one colour. Saturday: four methods, one each — too many
+    // to divide, drawn in the lead's colour alone. The three followers of
+    // that day have no colour anywhere on the strip, so no legend entry
+    // (A.11, rule 4); only V60 and the lead (Switch, the table's first) are
+    // painted and listed.
+    const brewsPerDay = [2, 0, 0, 0, 0, 4, 0];
+    final methodsPerDay = List<List<(String, int)>>.generate(
+      7,
+      (index) => switch (index) {
+        0 => const [('v60', 2)],
+        5 => const [('switch', 1), ('aeropress', 1), ('origami', 1), ('chemex', 1)],
+        _ => const [],
+      },
+    );
+    final digest = DiaryWeekDigest(
+      weekStart: DateTime(2026, 7, 13),
+      brewCount: 6,
+      topMethodName: null,
+      brewsPerDay: brewsPerDay,
+      methodsPerDay: methodsPerDay,
+      brewsPerMethod: const {
+        'v60': 2,
+        'switch': 1,
+        'aeropress': 1,
+        'origami': 1,
+        'chemex': 1,
+      },
+      methodNamesById: const {
+        'v60': 'V60',
+        'switch': 'Switch',
+        'aeropress': 'AeroPress',
+        'origami': 'Origami Dripper',
+        'chemex': 'Chemex',
+      },
+    );
+    await tester.pumpWidget(cardApp(digest));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('V60'), findsOneWidget);
+    expect(find.text('Switch'), findsOneWidget);
+    expect(find.text('AeroPress'), findsNothing);
+    expect(find.text('Origami Dripper'), findsNothing);
+    expect(find.text('Chemex'), findsNothing);
+    // No overflow count either: the painted set is two methods.
+    expect(find.textContaining('more method'), findsNothing);
+  });
+
   testWidgets('a divided day paints stripes as tall as the cell', (
     tester,
   ) async {

@@ -332,6 +332,8 @@ List<double> _stripeWidths({
 
 /// The week legend's entries (A.8, A.11 point 10): every method that has a
 /// colour on the strip, the most brewed first, ties in the table's order.
+/// The caller passes the counts of the painted methods only: a method brewed
+/// only inside a day of four or more has no colour on the strip and no entry.
 class WeekLegend {
   const WeekLegend({required this.methodIds, required this.overflowCount});
 

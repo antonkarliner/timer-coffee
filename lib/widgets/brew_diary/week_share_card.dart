@@ -129,7 +129,39 @@ class WeekShareCard extends StatelessWidget {
     // month strip writes its rating.
     final countFormat = NumberFormat.decimalPattern(localeName);
     final ratingFormat = NumberFormat('0.0', localeName);
-    final legend = weekLegend(digest.brewsPerMethod);
+    // The seven day cells' rule-b layouts, computed once: the strip draws
+    // them, and the legend's set reads the same layouts.
+    final dayLayouts = List<WeekDayCellLayout?>.generate(
+      digest.brewsPerDay.length,
+      (index) => digest.brewsPerDay[index] == 0
+          ? null
+          : layoutWeekDayCell(
+              dayTotal: digest.brewsPerDay[index],
+              dayMethods: digest.methodsPerDay[index],
+              // The tie rule reads the week's top by name, as the row counts.
+              isWeekTop: (methodId) =>
+                  digest.topMethodName != null &&
+                  digest.methodNamesById[methodId]?.trim() ==
+                      digest.topMethodName,
+              cellWidth: _dayCellWidth,
+            ),
+    );
+    // The legend lists what the strip paints (A.11, rule 4): a day of four
+    // methods or more is not divided, so a method brewed only inside it has
+    // no colour anywhere and no entry. The digest's insertion order is kept —
+    // the legend's last tie-break.
+    final paintedIds = <String>{
+      for (final layout in dayLayouts) ...[
+        if (layout != null) ...[
+          if (layout.leadMethodId case final lead?) lead,
+          for (final stripe in layout.stripes) stripe.methodId,
+        ],
+      ],
+    };
+    final legend = weekLegend({
+      for (final entry in digest.brewsPerMethod.entries)
+        if (paintedIds.contains(entry.key)) entry.key: entry.value,
+    });
 
     // The mock's two blocks (`.blk{padding:8px 0}`), each with its own
     // padding, and its footer: the brand line.
@@ -152,7 +184,7 @@ class WeekShareCard extends StatelessWidget {
         const SizedBox(height: _stripTopGap),
         _weekdayLabels(weekdayFormat),
         const SizedBox(height: AppSpacing.xs),
-        _strip(countFormat),
+        _strip(countFormat, dayLayouts),
         if (legend.methodIds.isNotEmpty) ...[
           const SizedBox(height: _legendTopGap),
           _legend(loc, legend),
@@ -265,17 +297,17 @@ class WeekShareCard extends StatelessWidget {
     );
   }
 
-  /// Seven day cells, Monday to Sunday of the digest's week. Rule b divides a
-  /// multi-method day into stripes laid out by `layoutWeekDayCell`; an empty
+  /// Seven day cells, Monday to Sunday of the digest's week, laid out by
+  /// [build] once. Rule b divides a multi-method day into stripes; an empty
   /// day is an outline (A.9).
-  Widget _strip(NumberFormat countFormat) {
+  Widget _strip(NumberFormat countFormat, List<WeekDayCellLayout?> dayLayouts) {
     return Row(
       children: [
         for (var i = 0; i < digest.brewsPerDay.length; i++) ...[
           SizedBox(
             width: _dayCellWidth,
             height: _dayCellHeight,
-            child: _dayCell(i, countFormat),
+            child: _dayCell(i, countFormat, dayLayouts[i]),
           ),
           if (i < digest.brewsPerDay.length - 1)
             const SizedBox(width: AppSpacing.xs),
@@ -284,9 +316,13 @@ class WeekShareCard extends StatelessWidget {
     );
   }
 
-  Widget _dayCell(int dayIndex, NumberFormat countFormat) {
+  Widget _dayCell(
+    int dayIndex,
+    NumberFormat countFormat,
+    WeekDayCellLayout? layout,
+  ) {
     final total = digest.brewsPerDay[dayIndex];
-    if (total == 0) {
+    if (total == 0 || layout == null) {
       return DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.small),
@@ -297,16 +333,6 @@ class WeekShareCard extends StatelessWidget {
         ),
       );
     }
-    final dayMethods = digest.methodsPerDay[dayIndex];
-    final layout = layoutWeekDayCell(
-      dayTotal: total,
-      dayMethods: dayMethods,
-      // The tie rule reads the week's top by name, as the row counts.
-      isWeekTop: (methodId) =>
-          digest.topMethodName != null &&
-          digest.methodNamesById[methodId]?.trim() == digest.topMethodName,
-      cellWidth: _dayCellWidth,
-    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.small),
       child: Stack(
