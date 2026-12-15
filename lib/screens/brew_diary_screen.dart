@@ -759,7 +759,14 @@ class _BrewDiaryScreenState extends State<BrewDiaryScreen> {
       );
     }
     final dialIn = digest.dialIn;
-    final weekEnd = digest.weekStart.add(const Duration(days: 6));
+    // Six calendar days on, not six 24-hour days: where the clocks change in
+    // the night, 24-hour days from the Monday midnight end at 23:00 on the
+    // Saturday, and Stats would be sent the wrong week's end.
+    final weekEnd = DateTime(
+      digest.weekStart.year,
+      digest.weekStart.month,
+      digest.weekStart.day + 6,
+    );
     void openStats() {
       context.router.push(
         StatsRoute(

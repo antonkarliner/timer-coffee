@@ -395,9 +395,17 @@ void main() {
       expect(router.pushedRoute, isA<StatsRoute>());
       final args = router.pushedRoute!.args as StatsRouteArgs;
       expect(args.initialStartDate, _civilDate(historicalWeekStart));
+      // Expected of its own, not the screen's arithmetic: built in UTC, which
+      // has no clock changes, so six calendar days on is always the Sunday.
       expect(
         args.initialEndDate,
-        _civilDate(historicalWeekStart.add(const Duration(days: 6))),
+        _civilDate(
+          DateTime.utc(
+            historicalWeekStart.year,
+            historicalWeekStart.month,
+            historicalWeekStart.day + 6,
+          ),
+        ),
       );
     },
   );
