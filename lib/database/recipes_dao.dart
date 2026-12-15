@@ -189,11 +189,28 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
     );
   }
 
+  /// Applies confirmed catalog membership without changing recipe content or
+  /// its sync timestamp. A returning recipe can still have its old timestamp.
+  Future<void> reconcileCatalogMembership(Set<String> catalogIds) async {
+    final catalogRows = await (select(
+      recipes,
+    )..where((row) => row.id.like('usr-%').not())).get();
+    for (final recipe in catalogRows) {
+      final isInCatalog = catalogIds.contains(recipe.id);
+      if (isInCatalog && recipe.isDeleted) {
+        await restoreRecipe(recipe.id);
+      } else if (!isInCatalog && !recipe.isDeleted) {
+        await softDeleteRecipe(recipe.id);
+      }
+    }
+  }
+
   /// Sync watermark for the catalog fetch. INTENDED: tombstoned recipes are
   /// NOT filtered here — filtering could move the watermark and break
   /// incremental catalog sync.
   Future<DateTime?> fetchLastModified() async {
     final query = select(recipes)
+      ..where((row) => row.id.like('usr-%').not())
       ..orderBy([
         (t) =>
             OrderingTerm(expression: t.lastModified, mode: OrderingMode.desc),
