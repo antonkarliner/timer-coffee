@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "タグを追加",
   "failedToLoadData": "データを読み込めませんでした。",
   "tagAlreadyAdded": "「{tag}」はすでに追加されています。",
+  "favoriteRecipeRemoved": "レシピをお気に入りから削除しました。",
   "favoriteRecipesLoadFailed": "お気に入りのレシピを読み込めませんでした。",
   "invalidEmailFormat": "有効なメールアドレスを入力してください。",
   "iconChangeFailed": "アプリアイコンを{iconName}に変更できませんでした。",

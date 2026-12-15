@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "添加标签",
   "failedToLoadData": "无法加载数据。",
   "tagAlreadyAdded": "“{tag}”已添加。",
+  "favoriteRecipeRemoved": "已从收藏中移除配方。",
   "favoriteRecipesLoadFailed": "无法加载收藏的配方。",
   "invalidEmailFormat": "请输入有效的电子邮件地址。",
   "iconChangeFailed": "无法将应用图标更改为“{iconName}”。",

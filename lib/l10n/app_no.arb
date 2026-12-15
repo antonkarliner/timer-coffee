@@ -1715,6 +1715,7 @@
   "diaryTagsHint": "Legg til tagg",
   "failedToLoadData": "Kunne ikke laste inn data.",
   "tagAlreadyAdded": "«{tag}» er allerede lagt til.",
+  "favoriteRecipeRemoved": "Oppskriften er fjernet fra favorittene.",
   "favoriteRecipesLoadFailed": "Kunne ikke laste inn favorittoppskrifter.",
   "invalidEmailFormat": "Skriv inn en gyldig e-postadresse.",
   "iconChangeFailed": "Kunne ikke endre app-ikonet til {iconName}.",

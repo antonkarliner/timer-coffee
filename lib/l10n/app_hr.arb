@@ -1605,6 +1605,7 @@
   "diaryTagsHint": "Dodaj oznaku",
   "failedToLoadData": "Podaci se nisu mogli učitati.",
   "tagAlreadyAdded": "Oznaka „{tag}” već je dodana.",
+  "favoriteRecipeRemoved": "Recept je uklonjen iz omiljenih.",
   "favoriteRecipesLoadFailed": "Omiljeni recepti nisu se mogli učitati.",
   "invalidEmailFormat": "Unesite valjanu adresu e-pošte.",
   "iconChangeFailed": "Ikonu aplikacije nije moguće promijeniti u {iconName}.",

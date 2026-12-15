@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "Tag toevoegen",
   "failedToLoadData": "Gegevens konden niet worden geladen.",
   "tagAlreadyAdded": "‘{tag}’ is al toegevoegd.",
+  "favoriteRecipeRemoved": "Recept verwijderd uit favorieten.",
   "favoriteRecipesLoadFailed": "Favoriete recepten konden niet worden geladen.",
   "invalidEmailFormat": "Voer een geldig e-mailadres in.",
   "iconChangeFailed": "Het app-icoon kon niet worden gewijzigd naar {iconName}.",
