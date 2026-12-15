@@ -34,12 +34,12 @@ struct WidgetSnapshotProvider: TimelineProvider {
     }
 
     func placeholder(in context: Context) -> WidgetSnapshotEntry {
-        WidgetSnapshotEntry(date: Date(), snapshot: Self.sample())
+        Self.sampleEntry()
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WidgetSnapshotEntry) -> Void) {
         if context.isPreview {
-            completion(WidgetSnapshotEntry(date: Date(), snapshot: Self.sample()))
+            completion(Self.sampleEntry())
         } else {
             let now = Date()
             completion(WidgetSnapshotEntry(date: now, snapshot: WidgetSnapshotStore.load()))
@@ -66,24 +66,36 @@ struct WidgetSnapshotProvider: TimelineProvider {
     }
 
     /// What the gallery and the placeholder show: sample data in the
-    /// device's language, never user data.
-    static func sample(
+    /// device's language, never user data. The brews sit at fixed hours of
+    /// one day — today at a late-morning hour, or yesterday while the day
+    /// has not reached it — so the tally shows at any wall-clock hour; the
+    /// old sample subtracted hours from `now` and showed the empty state
+    /// before 02:00. The entry is dated at the same anchor, so the count
+    /// and the age match it.
+    static func sampleEntry(
         now: Date = Date(),
         locale: String? = nil
-    ) -> WidgetSnapshot {
+    ) -> WidgetSnapshotEntry {
         let languageCode = locale
             ?? Locale.current.language.languageCode?.identifier
             ?? "en"
-        let twoHoursAgo = now.addingTimeInterval(-2 * 3600).timeIntervalSince1970
-        let fourHoursAgo = now.addingTimeInterval(-4 * 3600).timeIntervalSince1970
-        let sevenHoursAgo = now.addingTimeInterval(-7 * 3600).timeIntervalSince1970
-        return WidgetSnapshot(
+        let calendar = Calendar.current
+        let startOfDay = calendar.startOfDay(for: now)
+        var anchor = calendar.date(bySettingHour: 11, minute: 0, second: 0, of: startOfDay) ?? startOfDay
+        if anchor > now {
+            anchor = calendar.date(byAdding: .day, value: -1, to: anchor) ?? startOfDay
+        }
+        let snapshot = WidgetSnapshot(
             v: WidgetSnapshot.currentVersion,
             writtenAt: now.timeIntervalSince1970,
             locale: languageCode,
-            recentBrewTimes: [twoHoursAgo, fourHoursAgo, sevenHoursAgo],
+            recentBrewTimes: [
+                anchor.addingTimeInterval(-2 * 3600),
+                anchor.addingTimeInterval(-4 * 3600),
+                anchor.addingTimeInterval(-7 * 3600)
+            ].map { $0.timeIntervalSince1970 },
             lastBrew: .init(
-                at: twoHoursAgo,
+                at: anchor.addingTimeInterval(-2 * 3600).timeIntervalSince1970,
                 methodId: "v60",
                 methodName: "Hario V60",
                 recipeId: "101"
@@ -92,9 +104,10 @@ struct WidgetSnapshotProvider: TimelineProvider {
                 methodId: "v60",
                 methodName: "Hario V60",
                 recipeId: "101",
-                recipeName: "James Hoffmann V60 recipe"
+                recipeName: "Hoffmann V60"
             )
         )
+        return WidgetSnapshotEntry(date: anchor, snapshot: snapshot)
     }
 }
 
