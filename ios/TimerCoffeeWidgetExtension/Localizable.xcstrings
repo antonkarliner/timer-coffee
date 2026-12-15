@@ -647,6 +647,12 @@
                   "value" : "%lld تحضيرات اليوم. آخر تحضير %@، %@."
                 }
               },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld تحضيرًا اليوم. آخر تحضير %@، %@."
+                }
+              },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
@@ -908,6 +914,12 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld تحضيرات اليوم"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld تحضيرًا اليوم"
                 }
               },
               "other" : {
