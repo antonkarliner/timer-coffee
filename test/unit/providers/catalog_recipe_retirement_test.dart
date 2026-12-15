@@ -159,7 +159,10 @@ void main() {
           .select(db.userRecipePreferences)
           .getSingle();
 
+      final favorites = db.recipesDao.watchFavoriteRecipeRows('en');
+      expect((await favorites.first).single.name, 'Archived V60');
       await provider.initializeDatabase(isFirstLaunch: false);
+      expect(await favorites.first, isEmpty);
 
       final retired = await retiredRecipe();
       expect(retired.isDeleted, isTrue);
@@ -200,6 +203,7 @@ void main() {
       catalogCount = 2;
       await provider.initializeDatabase(isFirstLaunch: false);
 
+      expect((await favorites.first).single.name, 'Archived V60');
       final restored = await retiredRecipe();
       expect(restored.isDeleted, isFalse);
       expect(restored.deletedAt, isNull);
