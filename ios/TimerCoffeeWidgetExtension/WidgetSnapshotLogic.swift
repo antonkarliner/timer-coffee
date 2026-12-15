@@ -83,16 +83,38 @@ enum WidgetRelativeTimeBucket: Equatable {
 enum WidgetTileLink {
     static let brewTab = URL(string: "timercoffee://brew")!
 
-    static func recipe(methodId: String, recipeId: String) -> URL {
-        URL(string: "timercoffee://recipes/\(methodId)/\(recipeId)?source=widget")!
+    /// Path-segment characters minus `/`: `.urlPathAllowed` keeps the
+    /// slash, and a slash inside an id would add a path segment.
+    private static let pathSegment = CharacterSet.urlPathAllowed
+        .subtracting(CharacterSet(charactersIn: "/"))
+
+    /// The recipe link, or nil when the ids out of storage build no URL —
+    /// the caller falls back to the Brew tab. Each id is one
+    /// percent-encoded path segment (a `/` in an id cannot add a segment,
+    /// start the query or begin a fragment), and `source` is a query item.
+    static func recipe(methodId: String, recipeId: String) -> URL? {
+        guard let method = methodId.addingPercentEncoding(withAllowedCharacters: pathSegment),
+              let recipe = recipeId.addingPercentEncoding(withAllowedCharacters: pathSegment) else {
+            return nil
+        }
+        var components = URLComponents()
+        components.scheme = "timercoffee"
+        components.host = "recipes"
+        components.percentEncodedPath = "/\(method)/\(recipe)"
+        components.queryItems = [URLQueryItem(name: "source", value: "widget")]
+        return components.url
+    }
+
+    /// The recipe link of the last brew, when its ids build one — the same
+    /// decision the accessibility hint follows.
+    static func recipeLink(for lastBrew: WidgetSnapshot.LastBrew?) -> URL? {
+        guard let lastBrew, let recipeId = lastBrew.recipeId else { return nil }
+        return recipe(methodId: lastBrew.methodId, recipeId: recipeId)
     }
 
     /// The link for a tile that shows (or falls back to) the last brew.
     static func lastBrew(_ lastBrew: WidgetSnapshot.LastBrew?) -> URL {
-        guard let recipeId = lastBrew?.recipeId, let methodId = lastBrew?.methodId else {
-            return brewTab
-        }
-        return recipe(methodId: methodId, recipeId: recipeId)
+        recipeLink(for: lastBrew) ?? brewTab
     }
 }
 

@@ -59,7 +59,7 @@ struct LastRecipeWidgetView: View {
     var body: some View {
         content
             .containerBackground(for: .widget) { Color("WidgetSurface") }
-            .widgetURL(recipe.map { WidgetTileLink.recipe(methodId: $0.methodId, recipeId: $0.recipeId) } ?? WidgetTileLink.brewTab)
+            .widgetURL(recipe.flatMap { WidgetTileLink.recipe(methodId: $0.methodId, recipeId: $0.recipeId) } ?? WidgetTileLink.brewTab)
             .widgetLocale(from: entry.snapshot)
     }
 
@@ -257,7 +257,7 @@ struct BrewsTodayTileView: View {
         .containerBackground(for: .widget) { Color("WidgetSurface") }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabelText)
-        .accessibilityHint(state.lastBrew?.recipeId != nil
+        .accessibilityHint(WidgetTileLink.recipeLink(for: state.lastBrew) != nil
             ? Text("widgetA11yHintRecipe")
             : Text("widgetA11yHintBrew"))
     }
