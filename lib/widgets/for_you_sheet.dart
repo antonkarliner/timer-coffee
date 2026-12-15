@@ -43,11 +43,13 @@ class ForYouSheetContent extends StatefulWidget {
     this.maxItems = 3,
     this.surface = 'for_you_card',
     this.parentMessenger,
+    this.itemActions,
   });
 
   final int maxItems;
   final String surface;
   final ScaffoldMessengerState? parentMessenger;
+  final Widget Function(BeanRecommendation)? itemActions;
 
   @override
   State<ForYouSheetContent> createState() => _ForYouSheetContentState();
@@ -206,6 +208,8 @@ class _ForYouSheetContentState extends State<ForYouSheetContent> {
                                   surface: widget.surface,
                                 ),
                               ),
+                              if (widget.itemActions != null)
+                                widget.itemActions!(item),
                             ],
                           ],
                         ),

@@ -131,29 +131,32 @@ class _ForYouPhotoCollage extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.small),
       child: count == 1
-          ? _PickThumbnail(item: picks[0])
+          ? RecommendationThumbnail(item: picks[0])
           : count == 2
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: _PickThumbnail(item: picks[0])),
+                Expanded(child: RecommendationThumbnail(item: picks[0])),
                 const SizedBox(width: AppSpacing.xs),
-                Expanded(child: _PickThumbnail(item: picks[1])),
+                Expanded(child: RecommendationThumbnail(item: picks[1])),
               ],
             )
           : Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 3, child: _PickThumbnail(item: picks[0])),
+                Expanded(
+                  flex: 3,
+                  child: RecommendationThumbnail(item: picks[0]),
+                ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   flex: 2,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: _PickThumbnail(item: picks[1])),
+                      Expanded(child: RecommendationThumbnail(item: picks[1])),
                       const SizedBox(height: AppSpacing.xs),
-                      Expanded(child: _PickThumbnail(item: picks[2])),
+                      Expanded(child: RecommendationThumbnail(item: picks[2])),
                     ],
                   ),
                 ),
@@ -163,8 +166,8 @@ class _ForYouPhotoCollage extends StatelessWidget {
   }
 }
 
-class _PickThumbnail extends StatelessWidget {
-  const _PickThumbnail({required this.item});
+class RecommendationThumbnail extends StatelessWidget {
+  const RecommendationThumbnail({super.key, required this.item});
 
   final BeanRecommendation item;
 
