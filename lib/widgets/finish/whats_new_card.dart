@@ -82,33 +82,29 @@ class _WhatsNewCardState extends State<WhatsNewCard> {
   }
 
   Future<void> _recordImpression() async {
-    if (_impressionRecorded) return;
+    if (!mounted || _impressionRecorded) return;
     _impressionRecorded = true;
+    final popup = widget.popup;
+    final locale = widget.locale;
+    final budgetService = widget.budgetService;
+    final campaignActive = popup.isCampaignActive;
 
-    await SeenPopupIds.add(
-      widget.prefs,
-      whatsNewCardSeenKey(widget.locale),
-      widget.popup.id,
-    );
+    await SeenPopupIds.add(widget.prefs, whatsNewCardSeenKey(locale), popup.id);
 
-    // Shares its dedup key with the home popup's `home_popup` entry when the
-    // `askId` (the popup id) matches, so the two surfaces' exposures of the
-    // same popup count once toward the engagement budget cap — see
-    // EngagementBudgetService's dedup rule and plan 039's "home + finish
-    // popup exposures of the same popup_id count once" rule. Without this
-    // call that rule is dead code in production (nothing else writes a
-    // `finish_popup` entry).
-    await widget.budgetService.recordAsk(
-      surface: EngagementSurface.finishPopup,
-      askId: widget.popup.id.toString(),
-    );
+    // Home and Finish use the same popup ID to count one campaign ask.
+    if (campaignActive) {
+      await budgetService.recordAsk(
+        surface: EngagementSurface.finishPopup,
+        askId: popup.id.toString(),
+      );
+    }
 
     AnalyticsService.maybeInstance?.track(
       'popup_shown',
       properties: {
-        'popup_id': widget.popup.id,
+        'popup_id': popup.id,
         'source_screen': kWhatsNewCardSourceScreen,
-        'locale': widget.locale,
+        'locale': locale,
       },
     );
   }
