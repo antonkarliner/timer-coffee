@@ -24,6 +24,8 @@ void main() {
     await Supabase.initialize(
       url: 'http://localhost:54321',
       anonKey: 'test-anon-key',
+      // This form test has no native app-links listener for auth callbacks.
+      authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
     );
   });
 
