@@ -5,9 +5,11 @@ import Foundation
 // logic stays testable without a device.
 
 /// The count of brews in the calendar day of `date` — "the number of
-/// `recentBrewTimes` that fall in the device's current calendar day". The
-/// count drops to zero at midnight and follows a time-zone change without
-/// the app, the same rule the diary groups by (`_localCivilDay`).
+/// `recentBrewTimes` that fall in the device's current calendar day", the
+/// same rule the diary groups by (`_localCivilDay`). The count is taken in
+/// the calendar in effect when the entry renders; the timeline's entry
+/// dates were placed by the calendar in effect when it was generated, so a
+/// time-zone change moves the marks only at the next reload.
 func widgetBrewCount(in snapshot: WidgetSnapshot, onDayOf date: Date, calendar: Calendar = .current) -> Int {
     snapshot.recentBrewTimes.filter {
         calendar.isDate(Date(timeIntervalSince1970: $0), inSameDayAs: date)
@@ -16,7 +18,11 @@ func widgetBrewCount(in snapshot: WidgetSnapshot, onDayOf date: Date, calendar: 
 
 /// The last brew's age, rounded down the way the pictures show it: under a
 /// minute, minutes, whole hours, whole days, then months (after 30 days).
-/// This differs from the diary, which can say "1 hour 47 minutes ago".
+/// Minutes and hours come from the elapsed time; a day is complete when
+/// the clock reaches the brew's time (`calendar.dateComponents`), the same
+/// anniversary rule the refresh marks follow — so a daylight-saving day
+/// cannot make the label and the marks disagree. This differs from the
+/// diary, which can say "1 hour 47 minutes ago".
 enum WidgetRelativeTimeBucket: Equatable {
     case justNow
     case minutes(Int)
@@ -30,20 +36,44 @@ enum WidgetRelativeTimeBucket: Equatable {
     /// The month bucket starts where the day bucket ends; `relativeTimeMonthsAgo`
     /// is the last-brew time after 30 days and `relativeTimeYearsAgo` is
     /// never on a widget.
-    static let secondsPerMonth: TimeInterval = 30 * secondsPerDay
+    static let daysPerMonth = 30
+    /// The oldest brew the arithmetic considers. A real brew is years old
+    /// at most; a corrupt timestamp — the snapshot's JSON decodes any
+    /// finite double — clamps here instead of trapping an `Int(...)` of a
+    /// `Double` or walking the calendar past its supported years.
+    static let maxAgeSeconds: TimeInterval = 100 * 365.25 * secondsPerDay
 
-    static func bucket(forElapsed seconds: TimeInterval) -> WidgetRelativeTimeBucket {
-        switch seconds {
-        case ..<secondsPerMinute: .justNow
-        case ..<secondsPerHour: .minutes(Int(seconds / secondsPerMinute))
-        case ..<secondsPerDay: .hours(Int(seconds / secondsPerHour))
-        case ..<secondsPerMonth: .days(Int(seconds / secondsPerDay))
-        default: .months(Int(seconds / secondsPerMonth))
-        }
+    /// `Int` of a `Double` that cannot trap: the value is clamped into
+    /// `0 ... limit` first. `Int(...)` traps outside `Int`'s range and
+    /// `Int(clamping:)` needs an integer, so the bound does the same job.
+    private static func clampedCount(_ value: Double, limit: Double) -> Int {
+        guard value.isFinite else { return 0 }
+        return Int(min(max(value, 0), limit))
     }
 
-    static func bucket(from brewDate: Date, to date: Date) -> WidgetRelativeTimeBucket {
-        bucket(forElapsed: max(0, date.timeIntervalSince(brewDate)))
+    static func bucket(
+        from brewDate: Date,
+        to date: Date,
+        calendar: Calendar = .current
+    ) -> WidgetRelativeTimeBucket {
+        let elapsed = max(0, date.timeIntervalSince(brewDate))
+        if elapsed < secondsPerMinute { return .justNow }
+        if elapsed < secondsPerHour {
+            // The branch bounds the quotient under 60; the clamp keeps any
+            // conversion of a corrupt timestamp from trapping.
+            return .minutes(clampedCount(elapsed / secondsPerMinute, limit: 59))
+        }
+        // The brew clamped into the calendar's supported range.
+        let brew = max(brewDate, date.addingTimeInterval(-maxAgeSeconds))
+        let components = calendar.dateComponents([.day, .hour], from: brew, to: date)
+        let days = components.day ?? 0
+        if days == 0 {
+            return .hours(components.hour ?? 0)
+        }
+        if days < daysPerMonth {
+            return .days(days)
+        }
+        return .months(days / daysPerMonth)
     }
 }
 
@@ -67,28 +97,30 @@ enum WidgetTileLink {
 }
 
 /// The next local midnight — the moment "today" changes and the count drops
-/// to zero.
+/// to zero. The day interval's end, so a day that starts at 01:00 (a
+/// spring-forward midnight that does not exist) still ends at the next
+/// day's 00:00.
 func widgetNextMidnight(after date: Date, calendar: Calendar = .current) -> Date {
-    let startOfDay = calendar.startOfDay(for: date)
-    return calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? date
+    calendar.dateInterval(of: .day, for: date)?.end ?? date
 }
 
 /// The dates the timeline needs entries for: the moments the rounded
 /// last-brew time changes (the first pass's rule: every five minutes while
 /// the brew is under an hour old, then every full hour since the brew, then
 /// at the hour of day the brew was logged), and midnight for the count.
-/// Entries in a generated timeline are free; the app's reload builds them.
+/// Entries are not what WidgetKit budgets — reloads are — and the app's
+/// reload builds this timeline whenever the snapshot changes.
 enum WidgetRefreshSchedule {
     static let fiveMinutes: TimeInterval = 5 * 60
     /// Apple's minimum spacing is about five minutes; the hourly and daily
     /// marks are farther apart than that by construction.
     static let oneHour: TimeInterval = 3600
-    /// Bound for the day-mark walk; every recent brew is at most a few years
-    /// old, and the walk ends at the next midnight long before this.
-    static let maxDayMarks = 400
 
-    /// Entries strictly after `now`, sorted, up to and including the next
-    /// midnight. With no last brew the count still needs its midnight entry.
+    /// Entries strictly after `now`, sorted, up to the next midnight. Every
+    /// mark — the five-minute and the hourly ones too — is bounded by that
+    /// day boundary, so a late-evening brew cannot keep `.atEnd` pending
+    /// into the next day. With no last brew the count still needs its
+    /// midnight entry.
     static func entryDates(
         now: Date,
         lastBrewAt: Date?,
@@ -97,13 +129,16 @@ enum WidgetRefreshSchedule {
         let midnight = widgetNextMidnight(after: now, calendar: calendar)
         var dates: Set<Date> = [midnight]
 
-        if let brew = lastBrewAt, brew <= now {
-            let elapsed = now.timeIntervalSince(brew)
+        if let brewAt = lastBrewAt, brewAt <= now {
+            // Clamped into the calendar's supported range: a corrupt
+            // timestamp must not trap an `Int(...)` conversion.
+            let brew = max(brewAt, now.addingTimeInterval(-WidgetRelativeTimeBucket.maxAgeSeconds))
+            let elapsed = min(now.timeIntervalSince(brew), WidgetRelativeTimeBucket.maxAgeSeconds)
 
             // Every five minutes while the brew is under an hour old.
             let nextFiveMinuteIndex = Int(elapsed / fiveMinutes) + 1
             var mark = brew + Double(nextFiveMinuteIndex) * fiveMinutes
-            while mark < brew + oneHour {
+            while mark < brew + oneHour, mark < midnight {
                 dates.insert(mark)
                 mark += fiveMinutes
             }
@@ -111,17 +146,23 @@ enum WidgetRefreshSchedule {
             // Every full hour since the brew, up to the first day.
             var hour = Int(elapsed / oneHour) + 1
             while hour < 24 {
-                dates.insert(brew + Double(hour) * oneHour)
+                let hourMark = brew + Double(hour) * oneHour
+                if hourMark >= midnight { break }
+                dates.insert(hourMark)
                 hour += 1
             }
 
             // From one day on, at the hour of day the brew was logged, so
             // "2 days ago" turns at the right time. Calendar math so a
-            // daylight-saving shift keeps the clock time.
-            for day in 1...maxDayMarks {
-                guard let dayMark = calendar.date(byAdding: .day, value: day, to: brew) else { break }
-                if dayMark >= midnight { break }
-                dates.insert(dayMark)
+            // daylight-saving shift keeps the clock time. The walk starts
+            // at the first anniversary after `now` — earlier anniversaries
+            // are past, and the strict-after-`now` filter would discard
+            // them.
+            let completedDays = calendar.dateComponents([.day], from: brew, to: now).day ?? 0
+            var dayMark = calendar.date(byAdding: .day, value: completedDays + 1, to: brew)
+            while let mark = dayMark, mark < midnight {
+                dates.insert(mark)
+                dayMark = calendar.date(byAdding: .day, value: 1, to: mark)
             }
         }
 
