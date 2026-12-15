@@ -10,7 +10,7 @@ import SwiftUI
 /// the label, and the recipe name in three lines.
 struct LastRecipeWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "last-recipe", provider: WidgetSnapshotProvider()) { entry in
+        StaticConfiguration(kind: "last-recipe", provider: WidgetSnapshotProvider(schedule: .lastRecipe)) { entry in
             LastRecipeWidgetView(entry: entry)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
