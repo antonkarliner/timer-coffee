@@ -8,9 +8,17 @@
 import WidgetKit
 import SwiftUI
 import CoreText
+import os
 
 @main
 struct TimerCoffeeWidgetExtensionBundle: WidgetBundle {
+    /// os_log for the font registration, whose failure would otherwise
+    /// leave every glyph drawing as a box with no trace.
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "timer.coffee.TimerCoffeeWidgetExtension",
+        category: "font"
+    )
+
     init() {
         registerCoffeicoFont()
     }
@@ -30,8 +38,15 @@ struct TimerCoffeeWidgetExtensionBundle: WidgetBundle {
         // Coffeico.ttf copied from the coffeico_plus 1.1.0 package
         // (the version pubspec.lock pins).
         guard let url = Bundle.main.url(forResource: "Coffeico", withExtension: "ttf") else {
+            Self.logger.error("Coffeico.ttf not found in the extension bundle; glyphs draw as boxes")
             return
         }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        var error: Unmanaged<CFError>?
+        if !CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error),
+           let failure = error?.takeRetainedValue(),
+           CFErrorGetCode(failure) != CTFontManagerError.alreadyRegistered.rawValue {
+            // An already-registered font reports a failure; that is not one.
+            Self.logger.error("Coffeico font registration failed with code \(CFErrorGetCode(failure)); glyphs draw as boxes")
+        }
     }
 }

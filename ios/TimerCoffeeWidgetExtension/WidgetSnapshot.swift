@@ -9,11 +9,11 @@ import Foundation
 ///
 /// An absent key decodes as nil — the app leaves `lastBrew` out when there
 /// is no history and `lastBrew.recipeId` out when the recipe is gone, and
-/// never writes null. A `v` greater than the version this extension knows,
+/// never writes null. A `v` other than the version this extension decodes,
 /// or data that does not decode, gives the no-data state, never a crash.
 struct WidgetSnapshot: Codable, Equatable {
     /// The schema version this extension decodes (`widgetSnapshotVersion` on
-    /// the Dart side). A snapshot with a greater one is the no-data state.
+    /// the Dart side). A snapshot with any other one is the no-data state.
     static let currentVersion = 1
 
     let v: Int
@@ -52,11 +52,14 @@ enum WidgetSnapshotStore {
     static let snapshotKey = "widget.snapshot"
 
     /// The snapshot from the app group, or nil when there is none, it does
-    /// not decode, or its schema version is newer than this extension knows.
-    static func load(defaults: UserDefaults = UserDefaults(suiteName: appGroupID) ?? .standard) -> WidgetSnapshot? {
+    /// not decode, its schema version is not the one this extension decodes,
+    /// or the group suite cannot be opened — no fallback to the extension's
+    /// own defaults, which the app never writes.
+    static func load(defaults: UserDefaults? = nil) -> WidgetSnapshot? {
+        guard let defaults = defaults ?? UserDefaults(suiteName: appGroupID) else { return nil }
         guard let data = defaults.data(forKey: snapshotKey) else { return nil }
         guard let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data) else { return nil }
-        guard snapshot.v <= WidgetSnapshot.currentVersion else { return nil }
+        guard snapshot.v == WidgetSnapshot.currentVersion else { return nil }
         return snapshot
     }
 }
