@@ -71,6 +71,17 @@ void main() {
 
     test('every id of the long tail maps to the colour A.0 names', () {
       for (final entry in weekTailMethodColours.entries) {
+        // Said first, so a mistyped target cannot pass as null against null.
+        expect(
+          weekMethodBaseColours[entry.value],
+          isNotNull,
+          reason: '${entry.key} borrows a colour the table has',
+        );
+        expect(
+          weekMethodColourOrder,
+          contains(entry.value),
+          reason: '${entry.key} borrows a method of the table',
+        );
         expect(
           weekMethodBaseColour(entry.key),
           weekMethodBaseColours[entry.value],
