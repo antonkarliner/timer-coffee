@@ -155,6 +155,13 @@ struct BrewsTodayState {
 
     var hasHistory: Bool { lastBrew != nil }
 
+    /// The header at zero brews: "No brews today" when there is a history —
+    /// brews on earlier days — and "No brews yet" only on a library with
+    /// no brew at all.
+    var emptyHeaderText: Text {
+        hasHistory ? Text("widgetNoBrewsToday") : Text("widgetNoBrewsYet")
+    }
+
     /// The rounded time, as the catalog spells each bucket.
     var timeText: Text? {
         guard let timeBucket else { return nil }
@@ -203,7 +210,7 @@ struct BrewsTodayTileView: View {
                         .foregroundStyle(Color("WidgetMutedText"))
                         .lineLimit(isLargeText ? 2 : 1)
                 } else {
-                    Text("widgetNoBrewsYet")
+                    state.emptyHeaderText
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
                         .lineLimit(isLargeText ? 2 : 1)
@@ -288,7 +295,7 @@ struct BrewsTodayCircularView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.count > 0
             ? Text("widgetBrewsTodayCount \(state.count)")
-            : Text("widgetNoBrewsYet"))
+            : state.emptyHeaderText)
         .widgetLocale(from: entry.snapshot)
     }
 }
@@ -302,22 +309,33 @@ struct BrewsTodayRectangularView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("diaryMonthBrews \(state.count)")
-                .font(.system(size: 16, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.9)
-                .widgetAccentable()
+            if state.count > 0 {
+                Text("diaryMonthBrews \(state.count)")
+                    .font(.system(size: 16, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+                    .widgetAccentable()
+            } else {
+                state.emptyHeaderText
+                    .font(.system(size: 16, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+                    .widgetAccentable()
+            }
             Text("timePeriodToday")
                 .font(.system(size: 14))
                 .lineLimit(1)
             if let lastBrew = state.lastBrew, let timeText = state.timeText {
                 HStack(alignment: .center, spacing: 4) {
                     CoffeicoGlyph(codePoint: Coffeico.glyph(forMethodId: lastBrew.methodId), size: 14)
-                        .accessibilityHidden(true)
                     timeText
                         .font(.system(size: 14))
                         .lineLimit(1)
                 }
+                // The glyph is hidden from VoiceOver; the row speaks the
+                // method and the time itself.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: lastBrew.methodName) + Text(verbatim: ", ") + timeText)
             }
         }
         .containerBackground(for: .widget) { Color.clear }
@@ -344,7 +362,7 @@ struct BrewsTodayInlineView: View {
                     .lineLimit(1)
                     .widgetAccentable()
             } else {
-                Text("widgetNoBrewsYet")
+                state.emptyHeaderText
                     .font(.system(size: 16, weight: .medium))
                     .lineLimit(1)
                     .widgetAccentable()
@@ -355,7 +373,7 @@ struct BrewsTodayInlineView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.count > 0
             ? Text("widgetBrewsTodayCount \(state.count)")
-            : Text("widgetNoBrewsYet"))
+            : state.emptyHeaderText)
         .widgetLocale(from: entry.snapshot)
     }
 }
