@@ -24,8 +24,8 @@ Future<void> showWeekShareSheet(
     context: context,
     showDragHandle: true,
     // The card preview is taller than the default 9/16 sheet cap even at
-    // 75 % scale, so the sheet follows its content (the diary filter sheet
-    // does the same).
+    // three quarters of its size, so the sheet follows its content (the
+    // diary filter sheet does the same).
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => _WeekShareSheet(digest: digest),
@@ -44,10 +44,11 @@ class _WeekShareSheet extends StatefulWidget {
 class _WeekShareSheetState extends State<_WeekShareSheet> {
   final GlobalKey _cardBoundaryKey = GlobalKey();
   bool _sharing = false;
+  String? _error;
 
   /// The preview frame: the 288 pt frame with an [AppSpacing.sm] inset that
-  /// shows the 360 × 450 card at 75 % (share-cards/NOTES.md, "Frame and
-  /// look"). An image-only size the notes name, not a token.
+  /// shows the 360 pt card at 272/360 of its size (share-cards/NOTES.md,
+  /// "Frame and look"). An image-only size the notes name, not a token.
   static const double _previewFrameWidth = 288;
 
   @override
@@ -58,11 +59,13 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
     // share button out below the screen edge.
     return SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        // `useSafeArea` leaves the bottom edge to the content, so the home
+        // indicator's inset is added here: the action ends above it.
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
           0,
           AppSpacing.lg,
-          AppSpacing.lg,
+          MediaQuery.viewPaddingOf(context).bottom + AppSpacing.lg,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -91,6 +94,18 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.base),
+            // Said here, not in a snackbar: the diary's scaffold shows that
+            // under this sheet, out of sight.
+            if (_error != null) ...[
+              Text(
+                _error!,
+                key: const Key('weekShareError'),
+                style: AppTextStyles.caption.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             Builder(
               builder: (buttonContext) => AppElevatedButton(
                 key: const Key('weekShareImageButton'),
@@ -105,10 +120,18 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
   }
 
   Future<void> _shareImage(BuildContext buttonContext) async {
+    if (_sharing) return;
     final loc = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
+    final route = ModalRoute.of(buttonContext);
+    // The preview can be swiped away while the image is still being made,
+    // and its state outlives the animation: a sheet that is no longer the
+    // top one shares nothing and says nothing.
+    bool stillOpen() => mounted && (route == null || route.isCurrent);
     final origin = _shareOrigin(buttonContext);
-    setState(() => _sharing = true);
+    setState(() {
+      _sharing = true;
+      _error = null;
+    });
     try {
       final boundary =
           _cardBoundaryKey.currentContext?.findRenderObject()
@@ -117,37 +140,45 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
         throw Exception('Week card share capture failed');
       }
       final image = await boundary.toImage(pixelRatio: 3.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) {
-        throw Exception('Week card share capture failed');
-      }
-      final pngBytes = byteData.buffer.asUint8List();
+      try {
+        final byteData = await image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (byteData == null) {
+          throw Exception('Week card share capture failed');
+        }
+        final pngBytes = byteData.buffer.asUint8List();
+        if (!stillOpen()) return;
 
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            // Bytes-backed XFile with an EMPTY path, named through
-            // `fileNameOverrides` — the pattern `brew_export_action.dart`
-            // documents: a non-empty path makes share_plus hand the OS a
-            // path with no file behind it, a zero-byte share item.
-            XFile.fromData(pngBytes, mimeType: 'image/png'),
-          ],
-          fileNameOverrides: [
-            'timer_coffee_week_'
-                '${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.png',
-          ],
-          sharePositionOrigin: origin,
-        ),
-      );
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              // Bytes-backed XFile with an EMPTY path, named through
+              // `fileNameOverrides` — the pattern `brew_export_action.dart`
+              // documents: a non-empty path makes share_plus hand the OS a
+              // path with no file behind it, a zero-byte share item.
+              XFile.fromData(pngBytes, mimeType: 'image/png'),
+            ],
+            fileNameOverrides: [
+              'timer_coffee_week_'
+                  '${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.png',
+            ],
+            // The iOS share sheet's headline; without it the image is
+            // unnamed there, as `brew_export_action.dart` notes.
+            title: loc.shareCardWeekTitle,
+            sharePositionOrigin: origin,
+          ),
+        );
+      } finally {
+        image.dispose();
+      }
     } catch (e, stackTrace) {
       AppLogger.error(
         'Week card share error',
         errorObject: e,
         stackTrace: stackTrace,
       );
-      messenger.showSnackBar(
-        SnackBar(content: Text(loc.unexpectedErrorOccurred)),
-      );
+      if (stillOpen()) setState(() => _error = loc.unexpectedErrorOccurred);
     } finally {
       if (mounted) setState(() => _sharing = false);
     }

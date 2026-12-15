@@ -192,10 +192,12 @@ void main() {
       expect(file.path, isEmpty);
       expect(params.fileNameOverrides, hasLength(1));
       expect(params.fileNameOverrides!.single, endsWith('.png'));
-      expect(
-        params.fileNameOverrides!.single,
-        startsWith('timer_coffee_week_'),
-      );
+      expect(params.fileNameOverrides!.single, startsWith('timer_coffee_week_'));
+      // The system share sheet's headline, so the image is not unnamed there.
+      final loc = AppLocalizations.of(
+        tester.element(find.byType(BrewDiaryScreen)),
+      )!;
+      expect(params.title, loc.shareCardWeekTitle);
       // The capture is 1080 × 1350: the 360 × 450 card at pixelRatio 3.
       final bytes = await file.readAsBytes();
       int chunk(List<int> b, int start) =>
@@ -255,4 +257,46 @@ void main() {
       expect(sharePlatform.callCount, 1);
     },
   );
+
+  testWidgets(
+    'a preview dismissed while its image is made shares nothing',
+    (tester) async {
+      await pumpDiary(tester);
+
+      final action = find.byKey(const Key('weekShareImageButton'));
+      await tester.tap(find.byKey(const Key('weekShareButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      // Swiped away at once: the capture and the encoding are still running
+      // when the sheet starts to leave.
+      Navigator.of(tester.element(action)).pop();
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(sharePlatform.callCount, 0);
+    },
+  );
+
+  testWidgets('the share action ends above the home indicator', (
+    tester,
+  ) async {
+    // An iPhone with an indicator: the last 34 pt of the screen's edge.
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+
+    await pumpDiary(tester);
+    await tester.tap(find.byKey(const Key('weekShareButton')));
+    await tester.pumpAndSettle();
+
+    final action = find.byKey(const Key('weekShareImageButton'));
+    expect(
+      tester.getRect(action).bottom,
+      lessThanOrEqualTo(tester.view.physicalSize.height - 34),
+    );
+  });
 }
