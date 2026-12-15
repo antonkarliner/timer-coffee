@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "Tambahkan tag",
   "failedToLoadData": "Gagal memuat data.",
   "tagAlreadyAdded": "“{tag}” sudah ditambahkan.",
+  "favoriteRecipeRemoved": "Resep dihapus dari favorit.",
   "favoriteRecipesLoadFailed": "Gagal memuat resep favorit.",
   "invalidEmailFormat": "Masukkan alamat email yang valid.",
   "iconChangeFailed": "Gagal mengubah ikon aplikasi menjadi {iconName}.",

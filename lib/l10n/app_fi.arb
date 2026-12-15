@@ -1352,6 +1352,7 @@
   "diaryTagsHint": "Lisää tunniste",
   "failedToLoadData": "Tietojen lataaminen epäonnistui.",
   "tagAlreadyAdded": "”{tag}” on jo lisätty.",
+  "favoriteRecipeRemoved": "Resepti poistettiin suosikeista.",
   "favoriteRecipesLoadFailed": "Suosikkireseptien lataaminen epäonnistui.",
   "invalidEmailFormat": "Anna kelvollinen sähköpostiosoite.",
   "iconChangeFailed": "Sovelluksen kuvaketta ei voitu vaihtaa kuvakkeeksi {iconName}.",

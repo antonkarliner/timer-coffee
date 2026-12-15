@@ -183,43 +183,63 @@ class RecipeProvider extends ChangeNotifier {
     return recipe; // Simply return null if recipe is not found
   }
 
+  // Keep a quick Undo behind its removal on the server, without making
+  // local edits wait for the network or for writes to other recipes.
+  final _favoriteSyncs = <String, Future<void>>{};
+
+  void _syncFavorite(String recipeId, bool isFavorite) {
+    final prior = _favoriteSyncs[recipeId] ?? Future<void>.value();
+    final sync = prior
+        .then(
+          (_) => databaseProvider.updateUserPreferenceInSupabase(
+            recipeId,
+            isFavorite: isFavorite,
+          ),
+        )
+        .catchError((Object error, StackTrace stack) {
+          AppLogger.error(
+            'Favorite sync failed',
+            errorObject: error,
+            stackTrace: stack,
+          );
+        });
+    _favoriteSyncs[recipeId] = sync;
+    unawaited(
+      sync.whenComplete(() {
+        if (_favoriteSyncs[recipeId] == sync) _favoriteSyncs.remove(recipeId);
+      }),
+    );
+  }
+
   Future<void> toggleFavorite(String recipeId) async {
-    var index = _recipes.indexWhere((recipe) => recipe.id == recipeId);
-    if (index != -1) {
-      var recipe = _recipes[index];
-      var isFavorite = !recipe.isFavorite;
+    final index = _recipes.indexWhere((recipe) => recipe.id == recipeId);
+    if (index == -1) throw Exception('Recipe not found: $recipeId');
+    await setFavorite(recipeId, !_recipes[index].isFavorite);
+  }
 
-      // Update local database
-      await db.userRecipePreferencesDao.updatePreferences(
-        recipeId,
-        isFavorite: isFavorite,
-      );
-
-      // Sync to Supabase fire-and-forget: the local DB is the source of truth and
-      // a missed write is reconciled by uploadUserPreferencesToSupabase(). Never
-      // block the UI (or brew-prep navigation) on this network call.
-      unawaited(
-        databaseProvider.updateUserPreferenceInSupabase(
-          recipeId,
-          isFavorite: isFavorite,
-        ),
-      );
-
-      _recipes[index] = recipe.copyWith(isFavorite: isFavorite);
-
-      // Check if the favorite status has indeed toggled.
-      if (_favoriteRecipeIds.value.contains(recipeId) != isFavorite) {
-        if (isFavorite) {
-          _favoriteRecipeIds.value.add(recipeId);
-        } else {
-          _favoriteRecipeIds.value.remove(recipeId);
-        }
-        _favoriteRecipeIds.notifyListeners(); // Notify favorite IDs changes.
-        notifyListeners();
-      }
-    } else {
-      throw Exception('Recipe not found: $recipeId');
+  Future<void> setFavorite(String recipeId, bool isFavorite) async {
+    if (_disposed || db.accountScope?.isLocalLibraryActive == false) {
+      throw StateError('The recipe library is no longer active');
     }
+
+    await db.userRecipePreferencesDao.updatePreferences(
+      recipeId,
+      isFavorite: isFavorite,
+    );
+
+    _syncFavorite(recipeId, isFavorite);
+
+    if (_disposed) return;
+    final index = _recipes.indexWhere((recipe) => recipe.id == recipeId);
+    if (index != -1) {
+      _recipes[index] = _recipes[index].copyWith(isFavorite: isFavorite);
+    }
+
+    final ids = _favoriteRecipeIds.value;
+    if (isFavorite ? ids.add(recipeId) : ids.remove(recipeId)) {
+      _favoriteRecipeIds.notifyListeners();
+    }
+    notifyListeners();
   }
 
   Future<void> saveCustomAmounts(
@@ -314,25 +334,9 @@ class RecipeProvider extends ChangeNotifier {
         .toList();
   }
 
-  Future<List<RecipeModel>> fetchFavoriteRecipes(String locale) async {
-    await ensureDataReady();
-    final List<UserRecipePreference> favoritePrefs = await db
-        .userRecipePreferencesDao
-        .getFavoritePreferences();
-    List<RecipeModel> favoriteRecipes = [];
-
-    for (var pref in favoritePrefs) {
-      final recipe = await db.recipesDao.getRecipeModelById(
-        pref.recipeId,
-        locale,
-      );
-      if (recipe != null) {
-        favoriteRecipes.add(recipe);
-      }
-    }
-
-    return favoriteRecipes;
-  }
+  Stream<List<({String id, String name, String brewingMethodId})>>
+  watchFavoriteRecipeRows(String languageCode) =>
+      db.recipesDao.watchFavoriteRecipeRows(languageCode);
 
   Future<List<RecipeModel>> fetchRecipesForVendor(String vendorId) async {
     await ensureDataReady(); // Ensure all initial data is loaded.

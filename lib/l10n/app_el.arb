@@ -1755,6 +1755,7 @@
   "diaryTagsHint": "Προσθήκη ετικέτας",
   "failedToLoadData": "Δεν ήταν δυνατή η φόρτωση των δεδομένων.",
   "tagAlreadyAdded": "Το «{tag}» έχει ήδη προστεθεί.",
+  "favoriteRecipeRemoved": "Η συνταγή αφαιρέθηκε από τα αγαπημένα.",
   "favoriteRecipesLoadFailed": "Δεν ήταν δυνατή η φόρτωση των αγαπημένων συνταγών.",
   "invalidEmailFormat": "Εισαγάγετε μια έγκυρη διεύθυνση email.",
   "iconChangeFailed": "Δεν ήταν δυνατή η αλλαγή του εικονιδίου εφαρμογής σε {iconName}.",

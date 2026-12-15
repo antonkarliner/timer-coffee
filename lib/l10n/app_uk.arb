@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "Додати тег",
   "failedToLoadData": "Не вдалося завантажити дані.",
   "tagAlreadyAdded": "Тег «{tag}» уже додано.",
+  "favoriteRecipeRemoved": "Рецепт видалено з обраного.",
   "favoriteRecipesLoadFailed": "Не вдалося завантажити обрані рецепти.",
   "invalidEmailFormat": "Введіть дійсну адресу електронної пошти.",
   "iconChangeFailed": "Не вдалося змінити іконку додатка на {iconName}.",

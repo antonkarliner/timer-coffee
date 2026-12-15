@@ -3033,6 +3033,8 @@
   "@failedToLoadData": {"description": "Generic message shown when a reusable data-backed input cannot load its options."},
   "tagAlreadyAdded": "“{tag}” is already added.",
   "@tagAlreadyAdded": {"description": "Feedback shown when a user tries to add a duplicate tag.", "placeholders": {"tag": {"type": "String", "example": "fruity"}}},
+  "favoriteRecipeRemoved": "Recipe removed from favorites.",
+  "@favoriteRecipeRemoved": {"description": "Undo snackbar after a recipe is removed from favorites."},
   "favoriteRecipesLoadFailed": "Could not load favorite recipes.",
   "@favoriteRecipesLoadFailed": {"description": "Error shown when the favorite-recipes screen cannot load its recipes."},
   "invalidEmailFormat": "Enter a valid email address.",

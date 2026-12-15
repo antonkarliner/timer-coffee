@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "Ajouter une étiquette",
   "failedToLoadData": "Impossible de charger les données.",
   "tagAlreadyAdded": "L’étiquette « {tag} » a déjà été ajoutée.",
+  "favoriteRecipeRemoved": "Recette retirée des favoris.",
   "favoriteRecipesLoadFailed": "Impossible de charger les recettes favorites.",
   "invalidEmailFormat": "Saisissez une adresse e-mail valide.",
   "iconChangeFailed": "Impossible de remplacer l’icône de l’application par {iconName}.",

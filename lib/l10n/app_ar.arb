@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "أضف وسمًا",
   "failedToLoadData": "تعذّر تحميل البيانات.",
   "tagAlreadyAdded": "تمت إضافة «{tag}» بالفعل.",
+  "favoriteRecipeRemoved": "تمت إزالة الوصفة من المفضلة.",
   "favoriteRecipesLoadFailed": "تعذّر تحميل الوصفات المفضلة.",
   "invalidEmailFormat": "أدخل عنوان بريد إلكتروني صالحًا.",
   "iconChangeFailed": "تعذّر تغيير أيقونة التطبيق إلى {iconName}.",

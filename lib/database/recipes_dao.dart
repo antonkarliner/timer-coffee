@@ -67,6 +67,40 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
     return row?.isDeleted ?? false;
   }
 
+  Stream<List<({String id, String name, String brewingMethodId})>>
+  watchFavoriteRecipeRows(String languageCode) {
+    // Preserve preference insertion order and use the first saved name for
+    // user recipes, matching getLocalizationForRecipe.
+    return customSelect(
+      '''
+      SELECT r.id, r.brewing_method_id, l.name
+      FROM user_recipe_preferences p
+      JOIN recipes r ON r.id = p.recipe_id
+      LEFT JOIN recipe_localizations l ON l.recipe_id = r.id
+        AND (substr(r.id, 1, 4) = 'usr-' OR l.locale = ?)
+      WHERE p.is_favorite = 1 AND r.is_deleted = 0
+      ORDER BY p.rowid, l.rowid
+      ''',
+      variables: [Variable(languageCode)],
+      readsFrom: {userRecipePreferences, recipes, recipeLocalizations},
+    ).watch().map((rows) {
+      final favorites =
+          <String, ({String id, String name, String brewingMethodId})>{};
+      for (final row in rows) {
+        final id = row.read<String>('id');
+        favorites.putIfAbsent(
+          id,
+          () => (
+            id: id,
+            name: row.readNullable<String>('name') ?? id,
+            brewingMethodId: row.read<String>('brewing_method_id'),
+          ),
+        );
+      }
+      return favorites.values.toList();
+    });
+  }
+
   Future<List<RecipeModel>> getAllRecipes(String locale) async {
     // Browse surface: tombstoned recipes must not appear.
     final recipeDatas =
