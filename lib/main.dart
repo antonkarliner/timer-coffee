@@ -564,6 +564,11 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
     // clear it, is dropped. A tap from now on is held for the incoming
     // owner; the leaving state's later detach finds nothing of its own.
     widget.widgetLinks.retire();
+    // What iOS keeps for this launch goes with it: a tap kept for the leaving
+    // owner is dropped, and the buffer stays open for a tap made from now on.
+    if (!kIsWeb && Platform.isIOS) {
+      unawaited(clearNativeWidgetLink());
+    }
     setState(_prepare);
   }
 

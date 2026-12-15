@@ -25,6 +25,22 @@ Future<Uri?> takePendingWidgetLink() async {
   }
 }
 
+/// Tells iOS to drop the widget link it keeps, because the owner changed
+/// (`WidgetLinkBuffer.clear`): a tap made for the leaving owner's library
+/// must not open on the next one's. The buffer stays open, so a tap made
+/// from now on is the incoming owner's and reaches [takeNativeWidgetLink].
+/// A failure is swallowed: nothing is kept off iOS or before the handler is
+/// registered, and there is nobody to tell it to in the other cases.
+Future<void> clearNativeWidgetLink() async {
+  try {
+    await widgetMethodChannel.invokeMethod<void>('clearPendingWidgetLink');
+  } on MissingPluginException {
+    // Nothing kept there.
+  } on PlatformException {
+    // Nothing to do with it here.
+  }
+}
+
 /// Takes the widget link iOS kept for this launch and hands it to [inbox].
 ///
 /// iOS hands Flutter an opened URL only once the app has sent its first
@@ -38,16 +54,22 @@ Future<Uri?> takePendingWidgetLink() async {
 /// to wait for: the engine has not delivered it and will not, and a tap
 /// from now on arrives through Flutter.
 ///
-/// The link is not handed over when the owner changed meanwhile
-/// ([WidgetLinkInbox.retire]): it was tapped while that owner's library was
-/// still loading.
+/// An owner change while the link is on its way from iOS
+/// ([WidgetLinkInbox.retire]) means it was tapped for the leaving owner: it
+/// is not handed over. A change before the take drops what iOS kept with it
+/// ([clearNativeWidgetLink]), so a link the take still finds was tapped after
+/// the change, for the incoming owner, and goes through.
 Future<void> takeNativeWidgetLink(
   WidgetLinkInbox inbox, {
   required Future<void> firstFrameRasterized,
   Future<Uri?> Function()? take,
 }) async {
-  final generation = inbox.generation;
   await firstFrameRasterized;
+  // Read here, not when this is started: an owner change before this point
+  // cleared what iOS kept, so a link still there is the incoming owner's.
+  // The count guards the take's own flight — a change while the reply is on
+  // its way means the link was tapped before it.
+  final generation = inbox.generation;
   final link = await (take ?? takePendingWidgetLink)();
   if (link == null || inbox.generation != generation) return;
   inbox.deliver(link);

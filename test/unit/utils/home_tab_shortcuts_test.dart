@@ -485,6 +485,54 @@ void main() {
     expect(visible(), BrewingMethodsRoute.name);
   });
 
+  testWidgets('a caller that lapses under a page stops the closing there', (
+    tester,
+  ) async {
+    await start(tester);
+    // A page, the one whose closing ends the caller's right to navigate,
+    // then another page.
+    unawaited(router.pushPath('/recipes/v60/recipe-1'));
+    await tester.pumpAndSettle();
+    unawaited(router.pushPath('/leaving'));
+    await tester.pumpAndSettle();
+    unawaited(router.pushPath('/recipes/v60/recipe-2'));
+    await tester.pumpAndSettle();
+    expect(
+      stack(),
+      'HomeRoute(tab 0) > RecipeDetailRoute > LeavingRoute > RecipeDetailRoute',
+    );
+    _callerCurrent = true;
+
+    final shown = await showHomeTabForShortcut(
+      router,
+      '/beans',
+      isCurrent: () => _callerCurrent,
+    );
+    await tester.pumpAndSettle();
+
+    // The page on top was closed; the one under it ends the caller as it
+    // closes, and the page below that stays. Nothing is switched.
+    expect(shown, isTrue);
+    expect(stack(), 'HomeRoute(tab 0) > RecipeDetailRoute');
+    expect(visible(), RecipeDetailRoute.name);
+  });
+
+  testWidgets('a caller that already lapsed switches nothing', (tester) async {
+    await start(tester);
+    _callerCurrent = false;
+
+    final shown = await showHomeTabForShortcut(
+      router,
+      '/beans',
+      isCurrent: () => _callerCurrent,
+    );
+    await tester.pumpAndSettle();
+
+    expect(shown, isTrue);
+    expect(stack(), 'HomeRoute(tab 0)');
+    expect(visible(), BrewingMethodsRoute.name);
+  });
+
   testWidgets('the page under the closed one refuses and ends the launch', (
     tester,
   ) async {

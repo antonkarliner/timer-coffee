@@ -174,6 +174,11 @@ import flutter_local_notifications
           // this launch, which closes the buffer — later taps come to Dart
           // through Flutter.
           result(WidgetLinkBuffer.take())
+        case "clearPendingWidgetLink":
+          // The owner changed: a link kept for the leaving owner's library
+          // is dropped, and the buffer stays open for a tap made from now on.
+          WidgetLinkBuffer.clear()
+          result(nil)
         default:
           result(FlutterMethodNotImplemented)
         }

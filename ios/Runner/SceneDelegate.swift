@@ -62,6 +62,13 @@ enum WidgetLinkBuffer {
     }
     return pending
   }
+
+  /// Drops the kept link, and stays open: the owner changed, and a tap kept
+  /// for the leaving owner's library must not open on the next one's. A tap
+  /// made from now on is the incoming owner's, and is kept as before.
+  static func clear() {
+    pending = nil
+  }
 }
 
 /// Answers the engine's launch fallback for a widget link while

@@ -104,6 +104,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
   });
 
+  testWidgets('a link tapped after an owner change goes to the incoming '
+      'owner', (tester) async {
+    final inbox = WidgetLinkInbox();
+    final delivered = <Uri>[];
+    final frame = Completer<void>();
+    final taking = takeNativeWidgetLink(
+      inbox,
+      firstFrameRasterized: frame.future,
+      take: () async => uri,
+    );
+
+    // The owner changes while the splash is still up. What iOS kept for the
+    // leaving owner went with it, so a link the take finds was tapped after
+    // the change.
+    inbox.retire();
+    frame.complete();
+    await tester.pump();
+    await taking;
+
+    inbox.attach((link) async => delivered.add(link));
+    inbox.routerReady();
+    expect(delivered, [uri]);
+    await tester.pump(const Duration(milliseconds: 350));
+  });
+
+  test('clearNativeWidgetLink asks iOS to drop the kept link', () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final methods = <String>[];
+    messenger.setMockMethodCallHandler(widgetMethodChannel, (call) async {
+      methods.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(widgetMethodChannel, null));
+
+    await clearNativeWidgetLink();
+
+    expect(methods, ['clearPendingWidgetLink']);
+  });
+
+  test('clearNativeWidgetLink is nothing without a native side', () async {
+    // No handler is registered for the channel under flutter_test: the
+    // future main starts unawaited never fails.
+    await clearNativeWidgetLink();
+  });
+
   test('takePendingWidgetLink is null without a native side', () async {
     // No handler is registered for the channel under flutter_test.
     expect(await takePendingWidgetLink(), isNull);
