@@ -39,7 +39,7 @@ struct BrewsTodayWidget: Widget {
 struct BrewWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "brew", provider: BrewWidgetProvider()) { entry in
-            BrewWidgetView(entry: entry)
+            BrewWidgetView(snapshot: entry.snapshot)
         }
         .configurationDisplayName(Text("widgetBrew"))
         .description(Text("widgetGalleryBrew"))

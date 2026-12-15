@@ -5,14 +5,23 @@ import WidgetKit
 // (`output/design/_shots/ios-widgets/`, the `final-*`, `home-a-*`, `lock-*`
 // and `lock-brew-circ` sheets). Every view shows words only through the
 // String Catalog, with the environment locale set from the snapshot's
-// `locale`, so the widget speaks the app's language.
+// `locale`, so the widget speaks the app's language. The gallery's name and
+// description are rendered by the system outside the tile tree: they follow
+// the device language.
 
 private extension View {
     /// The language of every label: the app's locale at the moment it wrote
-    /// the snapshot. With no snapshot — a fresh install before the app first
-    /// ran — the device's language.
+    /// the snapshot — the lookup, the plural categories and the digits —
+    /// and the layout direction that goes with it, so an Arabic snapshot
+    /// draws right-to-left on an English phone. Applied outside the
+    /// accessibility modifiers, so the spoken labels are covered too. With
+    /// no snapshot — a fresh install before the app first ran — the
+    /// device's language.
     func widgetLocale(from snapshot: WidgetSnapshot?) -> some View {
-        environment(\.locale, snapshot.map { Locale(identifier: $0.locale) } ?? Locale.current)
+        let locale = snapshot.map { Locale(identifier: $0.locale) } ?? Locale.current
+        return environment(\.locale, locale)
+            .environment(\.layoutDirection,
+                         locale.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight)
     }
 }
 
@@ -203,7 +212,7 @@ struct BrewsTodayTileView: View {
                 CoffeicoGlyph(codePoint: Coffeico.bean, size: 16)
             }
             if state.count > 0 {
-                Text("\(state.count)")
+                Text(verbatim: String(state.count))
                     .font(.system(size: 32, weight: .semibold))
                     .foregroundStyle(Color.primary)
                     .widgetAccentable()
@@ -269,18 +278,18 @@ struct BrewsTodayCircularView: View {
             AccessoryWidgetBackground()
             VStack(spacing: 2) {
                 CoffeicoGlyph(codePoint: Coffeico.bean, size: 14)
-                Text("\(state.count)")
+                Text(verbatim: String(state.count))
                     .font(.system(size: 18, weight: .semibold))
                     .widgetAccentable()
             }
         }
         .containerBackground(for: .widget) { Color.clear }
         .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
-        .widgetLocale(from: entry.snapshot)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.count > 0
             ? Text("widgetBrewsTodayCount \(state.count)")
             : Text("widgetNoBrewsYet"))
+        .widgetLocale(from: entry.snapshot)
     }
 }
 
@@ -313,8 +322,8 @@ struct BrewsTodayRectangularView: View {
         }
         .containerBackground(for: .widget) { Color.clear }
         .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
-        .widgetLocale(from: entry.snapshot)
         .accessibilityElement(children: .combine)
+        .widgetLocale(from: entry.snapshot)
     }
 }
 
@@ -343,11 +352,11 @@ struct BrewsTodayInlineView: View {
         }
         .containerBackground(for: .widget) { Color.clear }
         .widgetURL(WidgetTileLink.lastBrew(state.lastBrew))
-        .widgetLocale(from: entry.snapshot)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.count > 0
             ? Text("widgetBrewsTodayCount \(state.count)")
             : Text("widgetNoBrewsYet"))
+        .widgetLocale(from: entry.snapshot)
     }
 }
 
@@ -357,8 +366,10 @@ struct BrewsTodayInlineView: View {
 /// No text, no branch on the rendering mode: the template image takes the
 /// colour the system gives it. The accessory declares an empty container
 /// background and no accessory background — the disc is the system's.
+/// The snapshot is read for its locale alone, so the spoken label speaks
+/// the app's language like every other tile.
 struct BrewWidgetView: View {
-    let entry: WidgetSnapshotEntry
+    let snapshot: WidgetSnapshot?
 
     var body: some View {
         GeometryReader { geometry in
@@ -375,5 +386,6 @@ struct BrewWidgetView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("homescreenbrewcoffee"))
         .accessibilityHint(Text("widgetA11yHintBrew"))
+        .widgetLocale(from: snapshot)
     }
 }

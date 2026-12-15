@@ -72,18 +72,20 @@ struct WidgetSnapshotProvider: TimelineProvider {
     }
 }
 
-/// The Brew accessory has no state to load: its placeholder, snapshot and
-/// timeline are the same view with one entry.
+/// The Brew accessory has no state to draw: its placeholder, snapshot and
+/// timeline are the same view with one entry. The snapshot is read for its
+/// locale alone, so the spoken label speaks the app's language like every
+/// other tile.
 struct BrewWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> WidgetSnapshotEntry {
-        WidgetSnapshotEntry(date: Date(), snapshot: nil)
+        WidgetSnapshotEntry(date: Date(), snapshot: WidgetSnapshotStore.load())
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WidgetSnapshotEntry) -> Void) {
-        completion(WidgetSnapshotEntry(date: Date(), snapshot: nil))
+        completion(WidgetSnapshotEntry(date: Date(), snapshot: WidgetSnapshotStore.load()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<WidgetSnapshotEntry>) -> Void) {
-        completion(Timeline(entries: [WidgetSnapshotEntry(date: Date(), snapshot: nil)], policy: .atEnd))
+        completion(Timeline(entries: [WidgetSnapshotEntry(date: Date(), snapshot: WidgetSnapshotStore.load())], policy: .atEnd))
     }
 }
