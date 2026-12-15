@@ -64,14 +64,15 @@ enum WidgetLinkBuffer {
   }
 }
 
-/// Answers two of the engine's app-lifecycle fallbacks for a widget link
-/// while [WidgetLinkBuffer] is open, so the engine does not deliver the
-/// link itself (`FlutterPluginAppLifeCycleDelegate.mm`):
+/// Answers the engine's launch fallback for a widget link while
+/// [WidgetLinkBuffer] is open, so the engine does not deliver the link
+/// itself (`FlutterPluginAppLifeCycleDelegate.mm`,
 /// `sceneWillConnectFallback:`, once per launch, for the URL the scene was
-/// connected with, and `sceneFallbackOpenURLContexts:` for a URL opened
-/// while there is no first frame yet. Registered as a plugin's lifecycle
-/// delegate ([register]); it supports no scene lifecycle, which is what
-/// makes the engine ask it.
+/// connected with). Registered as a plugin's lifecycle delegate ([register]);
+/// it supports no scene lifecycle, which is what makes the engine ask it.
+/// The URLs a scene is opened with while the buffer is open are kept by the
+/// scene delegate instead (`SceneDelegate.scene(_:openURLContexts:)`), which
+/// sees them one by one.
 final class WidgetLinkKeeper: NSObject, FlutterPlugin, FlutterApplicationLifeCycleDelegate {
   static let shared = WidgetLinkKeeper()
 
@@ -87,7 +88,10 @@ final class WidgetLinkKeeper: NSObject, FlutterPlugin, FlutterApplicationLifeCyc
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [AnyHashable: Any]
   ) -> Bool {
+    // Nothing is kept once Dart has taken over: from then on a link is
+    // Flutter's to deliver, and the fallback must not claim it.
     guard
+      WidgetLinkBuffer.isOpen,
       let url = launchOptions[UIApplication.LaunchOptionsKey.url] as? URL,
       WidgetLinkBuffer.isWidgetLink(url)
     else { return true }
@@ -98,20 +102,6 @@ final class WidgetLinkKeeper: NSObject, FlutterPlugin, FlutterApplicationLifeCyc
     // fallback comes once the scene has connected, and reads false as "the
     // launch was handled": it then leaves the URL to the buffer.
     return !WidgetLinkBuffer.sceneConnected
-  }
-
-  func application(
-    _ application: UIApplication,
-    open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any]
-  ) -> Bool {
-    // The engine's fallback asks before it deep-links an opened URL. A
-    // widget link while the buffer is open is kept for Dart and called
-    // handled; anything else, and every link once Dart has taken over,
-    // goes on to Flutter.
-    guard WidgetLinkBuffer.isOpen, WidgetLinkBuffer.isWidgetLink(url) else { return false }
-    WidgetLinkBuffer.keep(url)
-    return true
   }
 }
 
@@ -171,6 +161,34 @@ class SceneDelegate: FlutterSceneDelegate {
 
     print("📱 AppDelegate: Passing internal URL to Flutter - \(incomingURL.absoluteString)")
     super.scene(scene, continue: userActivity)
+  }
+
+  override func scene(
+    _ scene: UIScene,
+    openURLContexts URLContexts: Set<UIOpenURLContext>
+  ) {
+    // Before Dart's first frame Flutter would drop a widget link (and gives
+    // up on one after three seconds), so while the buffer is open the widget
+    // links of this event are kept for Dart, and the rest go on to Flutter.
+    // One by one: the engine's own fallback answers for the whole set, and a
+    // kept widget link would take a link that is not a widget's with it. A
+    // set has no order, so of two widget links in one event either may be
+    // the one kept.
+    guard WidgetLinkBuffer.isOpen else {
+      super.scene(scene, openURLContexts: URLContexts)
+      return
+    }
+    var rest = Set<UIOpenURLContext>()
+    for context in URLContexts {
+      if WidgetLinkBuffer.isWidgetLink(context.url) {
+        WidgetLinkBuffer.keep(context.url)
+      } else {
+        rest.insert(context)
+      }
+    }
+    if !rest.isEmpty {
+      super.scene(scene, openURLContexts: rest)
+    }
   }
 
   override func scene(
