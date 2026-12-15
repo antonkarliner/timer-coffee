@@ -11,8 +11,8 @@ import 'package:provider/provider.dart';
 
 /// The "share this week" image card (audit S07-20): layout W1 of the design
 /// pass, with the coloured strip of `brew_method_palette.dart`, rule b for
-/// days with two or three methods (A.11, "the one built"), the legend from
-/// two methods, and an outlined empty day.
+/// multi-method days (A.11, "the one built"), the legend from two methods,
+/// and an outlined empty day.
 ///
 /// An export layout of its own, never the on-screen digest card: 360 logical
 /// pixels wide and [cardHeight] tall, square corners, opaque paper and a
@@ -146,10 +146,10 @@ class WeekShareCard extends StatelessWidget {
               cellWidth: _dayCellWidth,
             ),
     );
-    // The legend lists what the strip paints (A.11, rule 4): a day of four
-    // methods or more is not divided, so a method brewed only inside it has
-    // no colour anywhere and no entry. The digest's insertion order is kept —
-    // the legend's last tie-break.
+    // The legend lists what the strip paints (A.11, rule 4): a day rule b
+    // cannot divide is drawn in one colour, so a method brewed only inside
+    // it has no colour anywhere and no entry. The digest's insertion order
+    // is kept — the legend's last tie-break.
     final paintedIds = <String>{
       for (final layout in dayLayouts) ...[
         if (layout != null) ...[
@@ -366,8 +366,9 @@ class WeekShareCard extends StatelessWidget {
                         ),
                     ],
                   )
-                // One colour for a day of one method, and for a day of four
-                // or more, which rule b does not divide: the lead's.
+                // One colour for a day of one method, and for a day whose
+                // stripes could not keep the minimum (eleven methods or more
+                // in a 41 pt cell): the lead's.
                 : ColoredBox(
                     color: weekCellTint(layout.leadMethodId ?? '', total),
                   ),

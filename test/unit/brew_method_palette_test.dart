@@ -318,8 +318,9 @@ void main() {
       expect(layout.stripes.map((s) => s.methodId), ['custom-v60', 'v60']);
     });
 
-    test('a day of four methods or more is not divided: the lead colour', () {
-      // Eleven stripes could not keep 4 pt each in a 41 pt cell.
+    test('a day of four methods is divided: every stripe keeps the minimum', () {
+      // Ten stripes of 4 pt fit the 41 pt cell, so rule b divides a
+      // four-method day.
       final layout = layoutWeekDayCell(
         dayTotal: 7,
         dayMethods: const [
@@ -328,7 +329,73 @@ void main() {
           ('aeropress', 1),
           ('chemex', 1),
         ],
-        isWeekTop: (id) => id == 'switch',
+        isWeekTop: (id) => id == 'v60',
+        cellWidth: 41,
+      );
+      expect(layout.dividedCell, isTrue);
+      expect(layout.stripes, hasLength(4));
+      for (final stripe in layout.stripes) {
+        expect(stripe.width, greaterThanOrEqualTo(AppSpacing.xs));
+      }
+      expect(layout.stripesWidth, closeTo(41, 1e-9));
+      expect(layout.leadMethodId, 'v60');
+    });
+
+    test('a day of ten methods is divided: ten stripes of 4.1 pt', () {
+      // The boundary that stays divided: ten 4 pt stripes take 40 pt, inside
+      // the 41 pt cell.
+      final dayMethods = [
+        ('v60', 1),
+        for (final id in [
+          'switch',
+          'aeropress',
+          'origami',
+          'chemex',
+          'frenchpress',
+          'kalita',
+          'espresso',
+          'clever',
+          'oreabrewer',
+        ])
+          (id, 1),
+      ];
+      final layout = layoutWeekDayCell(
+        dayTotal: 10,
+        dayMethods: dayMethods,
+        isWeekTop: (id) => id == 'v60',
+        cellWidth: 41,
+      );
+      expect(layout.dividedCell, isTrue);
+      expect(layout.stripes, hasLength(10));
+      for (final stripe in layout.stripes) {
+        expect(stripe.width, closeTo(41 / 10, 1e-9));
+        expect(stripe.width, greaterThanOrEqualTo(AppSpacing.xs));
+      }
+      expect(layout.stripesWidth, closeTo(41, 1e-9));
+    });
+
+    test('a day of eleven methods is not divided: the lead colour', () {
+      // Eleven stripes of 4 pt would take 44 pt, more than the 41 pt cell.
+      final dayMethods = [
+        ('v60', 2),
+        for (final id in [
+          'switch',
+          'aeropress',
+          'origami',
+          'chemex',
+          'frenchpress',
+          'kalita',
+          'espresso',
+          'clever',
+          'oreabrewer',
+          'mokapot',
+        ])
+          (id, 1),
+      ];
+      final layout = layoutWeekDayCell(
+        dayTotal: 12,
+        dayMethods: dayMethods,
+        isWeekTop: (id) => id == 'v60',
         cellWidth: 41,
       );
       expect(layout.dividedCell, isFalse);

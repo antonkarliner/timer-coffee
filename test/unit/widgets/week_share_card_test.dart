@@ -227,52 +227,94 @@ void main() {
   testWidgets('the legend lists only the methods the strip paints', (
     tester,
   ) async {
-    // Monday: 2 V60, one colour. Saturday: four methods, one each — too many
-    // to divide, drawn in the lead's colour alone. The three followers of
-    // that day have no colour anywhere on the strip, so no legend entry
-    // (A.11, rule 4); only V60 and the lead (Switch, the table's first) are
-    // painted and listed.
-    const brewsPerDay = [2, 0, 0, 0, 0, 4, 0];
+    // Monday: 2 V60, one colour. Tuesday and Wednesday are divided days, so
+    // their stripes (Switch, V60, AeroPress, Origami) are painted too.
+    // Saturday: eleven methods, one each — more stripes than the 41 pt cell
+    // can divide, drawn in the lead's colour alone (French Press, the
+    // table's first among them). The ten followers of that day have no
+    // colour anywhere on the strip, so no legend entry (A.11, rule 4); the
+    // five painted methods fill the three entries and the overflow count.
+    const brewsPerDay = [2, 3, 3, 0, 0, 11, 0];
     final methodsPerDay = List<List<(String, int)>>.generate(
       7,
       (index) => switch (index) {
         0 => const [('v60', 2)],
-        5 => const [('switch', 1), ('aeropress', 1), ('origami', 1), ('chemex', 1)],
+        1 => const [('switch', 2), ('v60', 1)],
+        2 => const [('aeropress', 2), ('origami', 1)],
+        5 => const [
+          ('frenchpress', 1),
+          ('kalita', 1),
+          ('espresso', 1),
+          ('clever', 1),
+          ('oreabrewer', 1),
+          ('mokapot', 1),
+          ('aprilbrewer', 1),
+          ('melitacone', 1),
+          ('batchbrew', 1),
+          ('custom-press', 1),
+          ('custom-dripper', 1),
+        ],
         _ => const [],
       },
     );
     final digest = DiaryWeekDigest(
       weekStart: DateTime(2026, 7, 13),
-      brewCount: 6,
+      brewCount: 19,
       topMethodName: null,
       brewsPerDay: brewsPerDay,
       methodsPerDay: methodsPerDay,
       brewsPerMethod: const {
-        'v60': 2,
-        'switch': 1,
-        'aeropress': 1,
+        'v60': 3,
+        'switch': 2,
+        'aeropress': 2,
         'origami': 1,
-        'chemex': 1,
+        'frenchpress': 1,
+        'kalita': 1,
+        'espresso': 1,
+        'clever': 1,
+        'oreabrewer': 1,
+        'mokapot': 1,
+        'aprilbrewer': 1,
+        'melitacone': 1,
+        'batchbrew': 1,
+        'custom-press': 1,
+        'custom-dripper': 1,
       },
       methodNamesById: const {
         'v60': 'V60',
         'switch': 'Switch',
         'aeropress': 'AeroPress',
         'origami': 'Origami Dripper',
-        'chemex': 'Chemex',
+        'frenchpress': 'French Press',
+        'kalita': 'Kalita',
+        'espresso': 'Espresso',
+        'clever': 'Clever Dripper',
+        'oreabrewer': 'Orea Brewer',
+        'mokapot': 'Moka Pot',
+        'aprilbrewer': 'April Brewer',
+        'melitacone': 'Melita Cone',
+        'batchbrew': 'Batch Brew',
+        'custom-press': 'Custom Press',
+        'custom-dripper': 'Custom Dripper',
       },
     );
     await tester.pumpWidget(cardApp(digest));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
+    // The three entries all have a colour on the strip: V60 and Switch hold
+    // stripes (Tuesday), AeroPress leads Wednesday.
     expect(find.text('V60'), findsOneWidget);
     expect(find.text('Switch'), findsOneWidget);
-    expect(find.text('AeroPress'), findsNothing);
+    expect(find.text('AeroPress'), findsOneWidget);
+    expect(find.text('2 more methods'), findsOneWidget);
+    // Origami Dripper is painted but capped into the count; the followers of
+    // the eleven-method day have no colour anywhere and no entry.
     expect(find.text('Origami Dripper'), findsNothing);
-    expect(find.text('Chemex'), findsNothing);
-    // No overflow count either: the painted set is two methods.
-    expect(find.textContaining('more method'), findsNothing);
+    expect(find.text('French Press'), findsNothing);
+    expect(find.text('Kalita'), findsNothing);
+    expect(find.text('Espresso'), findsNothing);
+    expect(find.text('Batch Brew'), findsNothing);
   });
 
   testWidgets('a divided day paints stripes as tall as the cell', (

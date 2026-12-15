@@ -166,8 +166,9 @@ class WeekDayCellLayout {
 
   final int dayTotal;
 
-  /// False when the day has a single method, or too many to divide
-  /// ([layoutWeekDayCell]): no stripes, the cell in one colour.
+  /// False when the day has a single method, or so many methods its stripes
+  /// could not all keep the minimum ([layoutWeekDayCell]): no stripes, the
+  /// cell in one colour.
   final bool dividedCell;
 
   /// The method whose colour an undivided cell paints: the day's lead, the
@@ -185,16 +186,17 @@ class WeekDayCellLayout {
 }
 
 /// Rule b (A.11, "Rule b, the one built"): lays out one day cell of the week
-/// strip. One method in the day: no stripes. Two or three: the cell is
+/// strip. One method in the day: no stripes. Two or more: the cell is
 /// divided by method, in proportion to the brews, every stripe at the day's
 /// fill step, no line between the stripes (point 11), a stripe never under
 /// [minStripeWidth] (`AppSpacing.xs`; a clamped stripe takes the minimum and
 /// the others give the difference back in proportion, point 4 — 15 + 1 draws
 /// 37 + 4 in a 41 pt cell).
 ///
-/// A day of four methods or more is not divided: eleven stripes could not
-/// keep the minimum in a 41 pt cell. It is drawn as an undivided cell in the
-/// lead's colour, which [WeekDayCellLayout.leadMethodId] names.
+/// A day whose stripes can all keep the minimum is divided (A.11, points 2,
+/// 4 and 9); ten stripes of 4 pt fit a 41 pt cell, so only a day of eleven
+/// methods or more is drawn undivided, in the lead's colour, which
+/// [WeekDayCellLayout.leadMethodId] names.
 ///
 /// [isWeekTop] says of a method id that it is the week's most used method of
 /// A.0 point 7 — the one the card's "Most used method" row names; it is read
@@ -210,7 +212,8 @@ WeekDayCellLayout layoutWeekDayCell({
   double minStripeWidth = AppSpacing.xs,
 }) {
   assert(dayTotal > 0, 'an empty day is drawn as an outline, not laid out');
-  final divided = dayMethods.length == 2 || dayMethods.length == 3;
+  final divided =
+      dayMethods.length >= 2 && dayMethods.length * minStripeWidth <= cellWidth;
   final leadIndex = _dayLead(dayMethods, isWeekTop);
   final lead = dayMethods.isEmpty ? null : dayMethods[leadIndex];
   final numeral = weekCellNumeral(
@@ -333,7 +336,8 @@ List<double> _stripeWidths({
 /// The week legend's entries (A.8, A.11 point 10): every method that has a
 /// colour on the strip, the most brewed first, ties in the table's order.
 /// The caller passes the counts of the painted methods only: a method brewed
-/// only inside a day of four or more has no colour on the strip and no entry.
+/// only inside a day rule b cannot divide has no colour on the strip and no
+/// entry.
 class WeekLegend {
   const WeekLegend({required this.methodIds, required this.overflowCount});
 
