@@ -134,6 +134,16 @@ import flutter_local_notifications
       print("❌ AppDelegate: Photo library registrar unavailable")
     }
 
+    // A widget tile's link at a cold start, before Dart's first frame: the
+    // keeper answers the engine's fallbacks for it, so the link has one road
+    // into the app (SceneDelegate.swift, WidgetLinkKeeper). Registered as a
+    // plugin's lifecycle delegate, before the scene connects.
+    if let widgetLinkRegistrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "TimerCoffeeWidgetLinkKeeper"
+    ) {
+      WidgetLinkKeeper.register(with: widgetLinkRegistrar)
+    }
+
     // The Home Screen and Lock Screen widgets (S08-16). The Dart side hands
     // the snapshot JSON over as a string; this stores it as Data under one
     // key in the app group and reloads the widget timelines.
@@ -160,8 +170,9 @@ import flutter_local_notifications
         case "clearWidgetSnapshot":
           self.clearWidgetSnapshot(result: result)
         case "takePendingWidgetLink":
-          // Dart takes the widget link SceneDelegate kept for a cold start,
-          // and so clears it, whether or not Flutter delivered the link.
+          // Dart has its first frame: it takes the widget links iOS kept for
+          // this launch, which closes the buffer — later taps come to Dart
+          // through Flutter.
           result(WidgetLinkBuffer.take())
         default:
           result(FlutterMethodNotImplemented)

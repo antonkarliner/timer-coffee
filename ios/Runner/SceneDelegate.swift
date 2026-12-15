@@ -1,40 +1,117 @@
 import Flutter
 import UIKit
 
-/// Keeps a widget tile's link for Dart until Flutter can take it.
+/// A widget tile's link that Flutter would drop, kept for Dart until it can
+/// take it.
 ///
 /// Flutter hands Dart an opened URL only once the app has sent its first
 /// frame, and gives up after three seconds (`FlutterEngine.mm`,
 /// `sendDeepLinkToFramework:`); this app holds that frame back under the
 /// splash until the library is ready. So a widget tap that cold-starts the
-/// app on a slow launch would reach nobody. The scene delegate copies each
-/// such link it is connected with here, without changing what Flutter does
-/// with the URL: when Flutter delivers the link itself, Dart leaves the
-/// copy; when it has given up, Dart takes it over the widgets channel
-/// (`takePendingWidgetLink`). Dart clears it either way, so a link never
-/// outlives the launch it was tapped in. Memory only: nothing is stored.
+/// app on a slow launch would reach nobody, and so would a second tap
+/// before that frame. Until Dart takes over ([take], once its first frame is
+/// away) iOS keeps every such link here and the engine is kept from
+/// delivering it itself, so a tap has one road into the app, not two. From
+/// then on Flutter's own path carries the taps, as it does for any link.
+/// Memory only: nothing is stored.
 enum WidgetLinkBuffer {
   private static var pending: String?
 
+  /// False once Dart has taken over ([take]); true from the launch on.
+  private static var open = true
+
+  /// Set when the scene delegate hands a launch's connection to Flutter:
+  /// every later call of the keeper's launch method is the engine's
+  /// fallback for that connection.
+  private(set) static var sceneConnected = false
+
+  static var isOpen: Bool { open }
+
   /// Whether [url] is a link Dart's widget-link observer consumes
-  /// (`lib/utils/app_deep_link.dart`): the Brew tab link, or a link marked
-  /// `source=widget`. iOS registers only the `timercoffee` scheme.
+  /// (`lib/utils/app_deep_link.dart`, `isBrewTabAppDeepLink` and
+  /// `isWidgetSourceAppDeepLink`): the Brew tab link, or a link marked
+  /// `source=widget`. Of the schemes that rule reads, iOS registers
+  /// `timercoffee` (Info.plist; its other scheme is Google's sign-in
+  /// callback). A repeated `source` key counts by its last value, as Dart's
+  /// `Uri.queryParameters` reads it.
   static func isWidgetLink(_ url: URL) -> Bool {
     guard url.scheme?.lowercased() == "timercoffee" else { return false }
     if url.host?.lowercased() == "brew" { return true }
     let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-    return items.contains { $0.name == "source" && $0.value == "widget" }
+    return items.last(where: { $0.name == "source" })?.value == "widget"
   }
 
-  /// Keeps [url] as the link of this launch; a later one replaces it.
+  /// The scene delegate is handing a launch's connection to Flutter.
+  static func sceneConnecting() {
+    sceneConnected = true
+  }
+
+  /// Keeps [url] for Dart; a later tap replaces it, the newest being the
+  /// one meant. Nothing is kept once Dart has taken over.
   static func keep(_ url: URL) {
+    guard open else { return }
     pending = url.absoluteString
   }
 
-  /// Hands the kept link over and clears it.
+  /// Hands the kept link over, clears it, and closes the buffer: Dart has
+  /// its first frame now and takes every later tap through Flutter.
   static func take() -> String? {
-    defer { pending = nil }
+    defer {
+      pending = nil
+      open = false
+    }
     return pending
+  }
+}
+
+/// Answers two of the engine's app-lifecycle fallbacks for a widget link
+/// while [WidgetLinkBuffer] is open, so the engine does not deliver the
+/// link itself (`FlutterPluginAppLifeCycleDelegate.mm`):
+/// `sceneWillConnectFallback:`, once per launch, for the URL the scene was
+/// connected with, and `sceneFallbackOpenURLContexts:` for a URL opened
+/// while there is no first frame yet. Registered as a plugin's lifecycle
+/// delegate ([register]); it supports no scene lifecycle, which is what
+/// makes the engine ask it.
+final class WidgetLinkKeeper: NSObject, FlutterPlugin, FlutterApplicationLifeCycleDelegate {
+  static let shared = WidgetLinkKeeper()
+
+  /// Makes the keeper a receiver of the app delegate's lifecycle calls.
+  static func register(with registrar: FlutterPluginRegistrar) {
+    registrar.addApplicationDelegate(shared)
+  }
+
+  /// The protocol's method takes the launch options as an untyped
+  /// dictionary: the signature has to match it exactly, or the engine's
+  /// `responds(to:)` does not find the method and nothing is ever asked.
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [AnyHashable: Any]
+  ) -> Bool {
+    guard
+      let url = launchOptions[UIApplication.LaunchOptionsKey.url] as? URL,
+      WidgetLinkBuffer.isWidgetLink(url)
+    else { return true }
+    WidgetLinkBuffer.keep(url)
+    // Two calls reach this with a launch URL. The app's own launch call
+    // comes before any scene connects: a false there would stop the launch
+    // for every delegate after this one, so it is true. The engine's
+    // fallback comes once the scene has connected, and reads false as "the
+    // launch was handled": it then leaves the URL to the buffer.
+    return !WidgetLinkBuffer.sceneConnected
+  }
+
+  func application(
+    _ application: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any]
+  ) -> Bool {
+    // The engine's fallback asks before it deep-links an opened URL. A
+    // widget link while the buffer is open is kept for Dart and called
+    // handled; anything else, and every link once Dart has taken over,
+    // goes on to Flutter.
+    guard WidgetLinkBuffer.isOpen, WidgetLinkBuffer.isWidgetLink(url) else { return false }
+    WidgetLinkBuffer.keep(url)
+    return true
   }
 }
 
@@ -122,11 +199,14 @@ class SceneDelegate: FlutterSceneDelegate {
 
     // A widget tile launched the app. Flutter hands a launch URL over only
     // once the first frame is away, and gives up after three seconds; the
-    // splash can hold that frame back longer. Keep a copy for Dart, which
-    // clears it whether or not it uses it.
+    // splash can hold that frame back longer. Keep a copy for Dart — before
+    // super, so a plugin answering the connection first cannot lose it —
+    // and tell the buffer the scene is connecting: the engine's fallback
+    // for this URL follows inside super, and the keeper answers it.
     for context in connectionOptions.urlContexts where WidgetLinkBuffer.isWidgetLink(context.url) {
       WidgetLinkBuffer.keep(context.url)
     }
+    WidgetLinkBuffer.sceneConnecting()
 
     // Cold-start connection options cannot be filtered, so super also delivers the activity to Flutter.
     super.scene(scene, willConnectTo: session, options: connectionOptions)
