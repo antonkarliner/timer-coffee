@@ -182,15 +182,20 @@ void main() {
       expect(steps, hasLength(1));
     });
 
-    test('does not bump lastModified (catalog sync watermark)', () async {
+    test('keeps recipe timestamps and uses only catalog rows for sync', () async {
       await _seed(db);
+      // The more recent personal recipes must not advance catalog sync.
+      expect(await db.recipesDao.fetchLastModified(), DateTime(2024, 1, 1));
 
       await db.recipesDao.softDeleteRecipe('usr-user-1-imported');
+      final imported = await (db.select(db.recipes)
+            ..where((r) => r.id.equals('usr-user-1-imported')))
+          .getSingle();
+      expect(imported.lastModified, DateTime(2024, 2, 1));
+      expect(await db.recipesDao.fetchLastModified(), DateTime(2024, 1, 1));
 
-      expect(
-        await db.recipesDao.fetchLastModified(),
-        DateTime(2024, 3, 1),
-      );
+      await db.recipesDao.softDeleteRecipe('recipe-live');
+      expect(await db.recipesDao.fetchLastModified(), DateTime(2024, 1, 1));
     });
 
     test('keeps diary entries intact and readable with the recipe name',

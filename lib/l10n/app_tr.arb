@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "Etiket ekle",
   "failedToLoadData": "Veriler yüklenemedi.",
   "tagAlreadyAdded": "“{tag}” etiketi zaten eklendi.",
+  "favoriteRecipeRemoved": "Tarif favorilerden kaldırıldı.",
   "favoriteRecipesLoadFailed": "Favori tarifler yüklenemedi.",
   "invalidEmailFormat": "Geçerli bir e-posta adresi girin.",
   "iconChangeFailed": "Uygulama simgesi {iconName} olarak değiştirilemedi.",

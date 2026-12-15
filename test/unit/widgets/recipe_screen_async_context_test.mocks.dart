@@ -167,6 +167,12 @@ class MockRecipeProvider extends _i1.Mock implements _i7.RecipeProvider {
           as bool);
 
   @override
+  void dispose() => super.noSuchMethod(
+    Invocation.method(#dispose, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   _i9.Future<void> ensureDataReady() =>
       (super.noSuchMethod(
             Invocation.method(#ensureDataReady, []),
@@ -255,6 +261,15 @@ class MockRecipeProvider extends _i1.Mock implements _i7.RecipeProvider {
   _i9.Future<void> toggleFavorite(String? recipeId) =>
       (super.noSuchMethod(
             Invocation.method(#toggleFavorite, [recipeId]),
+            returnValue: _i9.Future<void>.value(),
+            returnValueForMissingStub: _i9.Future<void>.value(),
+          )
+          as _i9.Future<void>);
+
+  @override
+  _i9.Future<void> setFavorite(String? recipeId, bool? isFavorite) =>
+      (super.noSuchMethod(
+            Invocation.method(#setFavorite, [recipeId, isFavorite]),
             returnValue: _i9.Future<void>.value(),
             returnValueForMissingStub: _i9.Future<void>.value(),
           )
@@ -351,17 +366,22 @@ class MockRecipeProvider extends _i1.Mock implements _i7.RecipeProvider {
           as List<_i8.RecipeModel>);
 
   @override
-  _i9.Future<List<_i8.RecipeModel>> fetchFavoriteRecipes(String? locale) =>
+  _i9.Stream<List<({String brewingMethodId, String id, String name})>>
+  watchFavoriteRecipeRows(String? languageCode) =>
       (super.noSuchMethod(
-            Invocation.method(#fetchFavoriteRecipes, [locale]),
-            returnValue: _i9.Future<List<_i8.RecipeModel>>.value(
-              <_i8.RecipeModel>[],
-            ),
-            returnValueForMissingStub: _i9.Future<List<_i8.RecipeModel>>.value(
-              <_i8.RecipeModel>[],
-            ),
+            Invocation.method(#watchFavoriteRecipeRows, [languageCode]),
+            returnValue:
+                _i9.Stream<
+                  List<({String brewingMethodId, String id, String name})>
+                >.empty(),
+            returnValueForMissingStub:
+                _i9.Stream<
+                  List<({String brewingMethodId, String id, String name})>
+                >.empty(),
           )
-          as _i9.Future<List<_i8.RecipeModel>>);
+          as _i9.Stream<
+            List<({String brewingMethodId, String id, String name})>
+          >);
 
   @override
   _i9.Future<List<_i8.RecipeModel>> fetchRecipesForVendor(String? vendorId) =>
@@ -519,12 +539,6 @@ class MockRecipeProvider extends _i1.Mock implements _i7.RecipeProvider {
   @override
   void removeListener(_i5.VoidCallback? listener) => super.noSuchMethod(
     Invocation.method(#removeListener, [listener]),
-    returnValueForMissingStub: null,
-  );
-
-  @override
-  void dispose() => super.noSuchMethod(
-    Invocation.method(#dispose, []),
     returnValueForMissingStub: null,
   );
 

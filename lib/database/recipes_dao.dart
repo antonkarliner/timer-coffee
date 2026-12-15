@@ -67,6 +67,40 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
     return row?.isDeleted ?? false;
   }
 
+  Stream<List<({String id, String name, String brewingMethodId})>>
+  watchFavoriteRecipeRows(String languageCode) {
+    // Preserve preference insertion order and use the first saved name for
+    // user recipes, matching getLocalizationForRecipe.
+    return customSelect(
+      '''
+      SELECT r.id, r.brewing_method_id, l.name
+      FROM user_recipe_preferences p
+      JOIN recipes r ON r.id = p.recipe_id
+      LEFT JOIN recipe_localizations l ON l.recipe_id = r.id
+        AND (substr(r.id, 1, 4) = 'usr-' OR l.locale = ?)
+      WHERE p.is_favorite = 1 AND r.is_deleted = 0
+      ORDER BY p.rowid, l.rowid
+      ''',
+      variables: [Variable(languageCode)],
+      readsFrom: {userRecipePreferences, recipes, recipeLocalizations},
+    ).watch().map((rows) {
+      final favorites =
+          <String, ({String id, String name, String brewingMethodId})>{};
+      for (final row in rows) {
+        final id = row.read<String>('id');
+        favorites.putIfAbsent(
+          id,
+          () => (
+            id: id,
+            name: row.readNullable<String>('name') ?? id,
+            brewingMethodId: row.read<String>('brewing_method_id'),
+          ),
+        );
+      }
+      return favorites.values.toList();
+    });
+  }
+
   Future<List<RecipeModel>> getAllRecipes(String locale) async {
     // Browse surface: tombstoned recipes must not appear.
     final recipeDatas =
@@ -189,11 +223,28 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
     );
   }
 
+  /// Applies confirmed catalog membership without changing recipe content or
+  /// its sync timestamp. A returning recipe can still have its old timestamp.
+  Future<void> reconcileCatalogMembership(Set<String> catalogIds) async {
+    final catalogRows = await (select(
+      recipes,
+    )..where((row) => row.id.like('usr-%').not())).get();
+    for (final recipe in catalogRows) {
+      final isInCatalog = catalogIds.contains(recipe.id);
+      if (isInCatalog && recipe.isDeleted) {
+        await restoreRecipe(recipe.id);
+      } else if (!isInCatalog && !recipe.isDeleted) {
+        await softDeleteRecipe(recipe.id);
+      }
+    }
+  }
+
   /// Sync watermark for the catalog fetch. INTENDED: tombstoned recipes are
   /// NOT filtered here — filtering could move the watermark and break
   /// incremental catalog sync.
   Future<DateTime?> fetchLastModified() async {
     final query = select(recipes)
+      ..where((row) => row.id.like('usr-%').not())
       ..orderBy([
         (t) =>
             OrderingTerm(expression: t.lastModified, mode: OrderingMode.desc),

@@ -1605,6 +1605,7 @@
   "diaryTagsHint": "태그 추가",
   "failedToLoadData": "데이터를 불러오지 못했습니다.",
   "tagAlreadyAdded": "“{tag}” 태그가 이미 추가되었습니다.",
+  "favoriteRecipeRemoved": "즐겨찾기에서 레시피를 삭제했어요.",
   "favoriteRecipesLoadFailed": "즐겨찾기 레시피를 불러오지 못했습니다.",
   "invalidEmailFormat": "올바른 이메일 주소를 입력해 주세요.",
   "iconChangeFailed": "앱 아이콘을 ‘{iconName}’ 아이콘으로 변경하지 못했습니다.",

@@ -2,21 +2,71 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../models/recipe_model.dart';
 import '../providers/recipe_provider.dart';
 import '../widgets/app_bar_title.dart';
-import '../widgets/favorite_button.dart';
+import '../widgets/undo_snackbar.dart';
 import '../widgets/smart_back_button.dart';
 import 'package:auto_route/auto_route.dart';
 import '../app_router.gr.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import '../theme/design_tokens.dart';
 import '../utils/icon_utils.dart';
+import '../utils/app_logger.dart';
 import '../widgets/base_buttons.dart';
 
 @RoutePage()
-class FavoriteRecipesScreen extends StatelessWidget {
+class FavoriteRecipesScreen extends StatefulWidget {
   const FavoriteRecipesScreen({super.key});
+
+  @override
+  State<FavoriteRecipesScreen> createState() => _FavoriteRecipesScreenState();
+}
+
+class _FavoriteRecipesScreenState extends State<FavoriteRecipesScreen> {
+  RecipeProvider? _provider;
+  String? _languageCode;
+  final _pendingRemovals = <String>{};
+  late Stream<List<({String id, String name, String brewingMethodId})>>
+  _recipes;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = Provider.of<RecipeProvider>(context);
+    final languageCode = Localizations.localeOf(context).languageCode;
+    if (provider == _provider && languageCode == _languageCode) return;
+    _provider = provider;
+    _languageCode = languageCode;
+    _recipes = provider.watchFavoriteRecipeRows(languageCode);
+  }
+
+  Future<void> _removeFavorite(String recipeId) async {
+    final provider = _provider!;
+    final messenger = ScaffoldMessenger.of(context);
+    final loc = AppLocalizations.of(context)!;
+    if (!_pendingRemovals.add(recipeId)) return;
+    try {
+      await provider.setFavorite(recipeId, false);
+      if (!mounted || provider != _provider) return;
+      showUndoSnackBar(
+        messenger,
+        message: loc.favoriteRecipeRemoved,
+        undoLabel: loc.undo,
+        onUndo: () async {
+          if (mounted && provider != context.read<RecipeProvider>()) return;
+          await provider.setFavorite(recipeId, true);
+        },
+      );
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Could not remove favorite recipe',
+        errorObject: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      _pendingRemovals.remove(recipeId);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,9 +84,8 @@ class FavoriteRecipesScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: FutureBuilder<List<RecipeModel>>(
-        future: Provider.of<RecipeProvider>(context, listen: false)
-            .fetchFavoriteRecipes(Localizations.localeOf(context).toString()),
+      body: StreamBuilder(
+        stream: _recipes,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Semantics(
@@ -52,20 +101,21 @@ class FavoriteRecipesScreen extends StatelessWidget {
                 ),
               ),
             );
-          } else if (snapshot.hasData && snapshot.data!.isEmpty) {
+          } else if ((snapshot.data ?? const []).isEmpty) {
             return Semantics(
               identifier: 'noFavoriteRecipesMessage',
               child: _buildEmptyState(context),
             );
           } else {
-            List<RecipeModel> favoriteRecipes = snapshot.data!;
+            final favoriteRecipes = snapshot.requireData;
             return Semantics(
               identifier: 'favoriteRecipesList',
               child: ListView.builder(
                 itemCount: favoriteRecipes.length,
                 itemBuilder: (BuildContext context, int index) {
-                  RecipeModel recipe = favoriteRecipes[index];
+                  final recipe = favoriteRecipes[index];
                   return Semantics(
+                    key: ValueKey(recipe.id),
                     identifier: 'favoriteRecipeTile_$index',
                     child: ListTile(
                       leading: Semantics(
@@ -78,14 +128,24 @@ class FavoriteRecipesScreen extends StatelessWidget {
                         child: Text(recipe.name),
                       ),
                       onTap: () {
-                        context.router.push(RecipeDetailRoute(
-                          brewingMethodId: recipe.brewingMethodId,
-                          recipeId: recipe.id,
-                        ));
+                        context.router.push(
+                          RecipeDetailRoute(
+                            brewingMethodId: recipe.brewingMethodId,
+                            recipeId: recipe.id,
+                          ),
+                        );
                       },
                       trailing: Semantics(
                         identifier: 'favoriteRecipeButton_${recipe.id}',
-                        child: FavoriteButton(recipeId: recipe.id),
+                        child: IconButton(
+                          tooltip: AppLocalizations.of(context)!.removeFavorite,
+                          icon: const Icon(Icons.favorite),
+                          color:
+                              Theme.of(context).brightness == Brightness.light
+                              ? const Color(0xff8e2e2d)
+                              : const Color(0xffc66564),
+                          onPressed: () => _removeFavorite(recipe.id),
+                        ),
                       ),
                     ),
                   );

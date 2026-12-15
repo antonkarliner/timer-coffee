@@ -4,11 +4,14 @@
 // (popup_shown, popup_dismissed, popup_link_tapped) and the `home_popup`
 // budget write, while leaving seen-state semantics untouched.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/launch_popup_model.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
+import 'package:coffee_timer/services/engagement_budget_service.dart';
+import 'package:coffee_timer/services/finish_support_prompt.dart';
 import 'package:coffee_timer/widgets/launch_popup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +20,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 LaunchPopupModel _makePopup({
   int id = 42,
+  String? hookType,
+  DateTime? campaignEndsAt,
   String content = "What's new in this release.",
 }) {
   return LaunchPopupModel(
@@ -25,6 +30,8 @@ LaunchPopupModel _makePopup({
     locale: 'en',
     createdAt: DateTime.utc(2026, 1, 1),
     platform: 'all',
+    hookType: hookType,
+    campaignEndsAt: campaignEndsAt,
   );
 }
 
@@ -173,34 +180,129 @@ void main() {
     expect(tapped['properties']['href_type'], 'external');
   });
 
-  testWidgets('shown popup records a home_popup entry to the engagement budget',
+  for (final expired in [false, true]) {
+    testWidgets(
+      '${expired ? 'Expired campaign' : 'Release notes'} leave the milestone budget available',
       (tester) async {
-    final popup = _makePopup(id: 21);
+        final popup = _makePopup(
+          hookType: expired ? 'coffee_day' : null,
+          campaignEndsAt: expired ? DateTime.utc(2020) : null,
+        );
+        await tester.pumpWidget(
+          _host(LaunchPopupWidget(fetchPopupOverride: (_, _) async => popup)),
+        );
+        await tester.pumpAndSettle();
 
+        final prefs = await SharedPreferences.getInstance();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(prefs.getString('engagement_budget_log'), isNull);
+        expect(
+          await EngagementBudgetService(prefs: prefs).allowAsk(
+            surface: EngagementSurface.finishSlot,
+            askId: FinishSupportPrompt.triggerId,
+            enforce: true,
+          ),
+          isTrue,
+        );
+      },
+    );
+  }
+
+  testWidgets('unmounting during the campaign gate leaves no impression', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final pendingGate = Completer<bool>();
+    final budget = _PendingBudget(prefs: prefs, pendingGate: pendingGate);
     await tester.pumpWidget(
       _host(
         LaunchPopupWidget(
-          fetchPopupOverride: (context, locale) async => popup,
+          fetchPopupOverride: (_, _) async =>
+              _makePopup(hookType: 'coffee_day'),
+          budgetServiceBuilder: (_) => budget,
         ),
       ),
     );
     await tester.pumpAndSettle();
+    expect(budget.asked, isTrue);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(prefs.getString('engagement_budget_log'), isNull);
 
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('engagement_budget_log');
-    expect(raw, isNotNull);
-    final decoded = jsonDecode(raw!) as List;
-    final entry = decoded.cast<Map<String, dynamic>>().firstWhere(
-          (e) => e['surface'] == 'home_popup' && e['askId'] == '21',
-        );
-    expect(entry, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    pendingGate.complete(true);
+    await tester.pumpAndSettle();
 
-    // recordAsk also emits engagement_ask_shown — confirm it carries the
-    // same surface/ask_id so the dedup rule has real data to key off.
-    final events = AnalyticsService.instance.bufferedEventsForTesting;
-    final askShown =
-        events.firstWhere((e) => e['event_name'] == 'engagement_ask_shown');
-    expect(askShown['properties']['surface'], 'home_popup');
-    expect(askShown['properties']['ask_id'], '21');
+    expect(prefs.getString('engagement_budget_log'), isNull);
+    expect(AnalyticsService.instance.bufferedEventsForTesting, isEmpty);
   });
+
+  testWidgets(
+    'shown campaign consults shadow mode and records one home_popup ask',
+    (tester) async {
+      final popup = _makePopup(id: 21, hookType: 'coffee_day');
+      final prefs = await SharedPreferences.getInstance();
+      await EngagementBudgetService(
+        prefs: prefs,
+      ).recordAsk(surface: EngagementSurface.finishSlot, askId: 'earlier_ask');
+
+      await tester.pumpWidget(
+        _host(
+          LaunchPopupWidget(
+            fetchPopupOverride: (context, locale) async => popup,
+          ),
+        ),
+      );
+      await tester.idle();
+      expect(find.byType(AlertDialog), findsNothing);
+      final beforeRender = jsonDecode(
+        prefs.getString('engagement_budget_log')!,
+      ) as List;
+      expect(beforeRender, hasLength(1));
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      final raw = prefs.getString('engagement_budget_log');
+      expect(raw, isNotNull);
+      final decoded = jsonDecode(raw!) as List;
+      final entry = decoded.cast<Map<String, dynamic>>().firstWhere(
+        (e) => e['surface'] == 'home_popup' && e['askId'] == '21',
+      );
+      expect(entry, isNotNull);
+
+      final events = AnalyticsService.instance.bufferedEventsForTesting;
+      final suppressed = events.singleWhere(
+        (e) => e['event_name'] == 'engagement_ask_suppressed',
+      );
+      expect(suppressed['properties'], {
+        'surface': 'home_popup',
+        'ask_id': '21',
+        'reason': 'min_spacing',
+        'enforced': false,
+      });
+      final askShown = events.singleWhere(
+        (e) =>
+            e['event_name'] == 'engagement_ask_shown' &&
+            e['properties']['surface'] == 'home_popup',
+      );
+      expect(askShown['properties']['ask_id'], '21');
+    },
+  );
+}
+
+class _PendingBudget extends EngagementBudgetService {
+  _PendingBudget({required super.prefs, required this.pendingGate});
+
+  final Completer<bool> pendingGate;
+  bool asked = false;
+
+  @override
+  Future<bool> allowAsk({
+    required String surface,
+    required String askId,
+    bool enforce = false,
+  }) {
+    asked = true;
+    return pendingGate.future;
+  }
 }

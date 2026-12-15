@@ -1491,6 +1491,7 @@
   "diaryTagsHint": "Adaugă o etichetă",
   "failedToLoadData": "Datele nu au putut fi încărcate.",
   "tagAlreadyAdded": "Eticheta „{tag}” a fost deja adăugată.",
+  "favoriteRecipeRemoved": "Rețeta a fost eliminată din favorite.",
   "favoriteRecipesLoadFailed": "Rețetele favorite nu au putut fi încărcate.",
   "invalidEmailFormat": "Introdu o adresă de e-mail validă.",
   "iconChangeFailed": "Pictograma aplicației nu a putut fi schimbată în {iconName}.",

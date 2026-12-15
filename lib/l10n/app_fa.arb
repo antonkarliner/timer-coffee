@@ -1605,6 +1605,7 @@
   "diaryTagsHint": "افزودن برچسب",
   "failedToLoadData": "بارگیری داده‌ها ممکن نشد.",
   "tagAlreadyAdded": "«{tag}» قبلاً اضافه شده است.",
+  "favoriteRecipeRemoved": "دستور از موارد دلخواه حذف شد.",
   "favoriteRecipesLoadFailed": "بارگیری دستورهای موردعلاقه ممکن نشد.",
   "invalidEmailFormat": "یک نشانی ایمیل معتبر وارد کنید.",
   "iconChangeFailed": "تغییر آیکون برنامه به {iconName} ممکن نشد.",
