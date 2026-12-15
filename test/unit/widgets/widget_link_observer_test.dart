@@ -128,21 +128,29 @@ class _AccountApp extends StatefulWidget {
 }
 
 class _AccountAppState extends State<_AccountApp> {
+  /// The attachment this state was given, as the account state keeps it.
+  late final Object _attachment;
+
   @override
   void initState() {
     super.initState();
     widget.inbox.attach(_handleLink);
+    _attachment = widget.inbox.attachment!;
     whenRouterHasNavigator(widget.router, () {
       if (!mounted) return;
       widget.inbox.routerReady();
     });
   }
 
+  bool _isCurrent() =>
+      mounted && widget.inbox.attachment == _attachment;
+
   Future<void> _handleLink(Uri uri) => handleWidgetAppDeepLink(
     uri,
     onboarding: widget.onboarding,
     router: widget.router,
-    navigateToRoute: widget.router.pushPath,
+    isCurrent: _isCurrent,
+    navigateToRoute: (routePath, _) => widget.router.pushPath(routePath),
   );
 
   @override
@@ -595,4 +603,5 @@ void main() {
     ], reason: 'delivered once, by the new handler');
     await endOfWindow(tester);
   });
+
 }

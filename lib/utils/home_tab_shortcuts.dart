@@ -89,10 +89,16 @@ bool showOnboardingForShortcutLikeLink(
 /// Home that an earlier tap pushed over a page counts as the topmost Home:
 /// only pages above it are closed, nothing below it — a brewing flow may
 /// sit under it.
+///
+/// [isCurrent] belongs to a caller whose right to navigate can lapse while
+/// this awaits — an account that is being swapped out. Asked after every
+/// await and before the tab is switched; once it says no, the launch ends
+/// as a refusal ends it: true is returned and nothing more is navigated.
 Future<bool> showHomeTabForShortcut(
   StackRouter router,
-  String routePath,
-) async {
+  String routePath, {
+  bool Function()? isCurrent,
+}) async {
   final tabName = _homeTabRouteName(routePath);
   if (tabName == null) return false;
   final homeIndex = router.stackData.lastIndexWhere(
@@ -111,6 +117,7 @@ Future<bool> showHomeTabForShortcut(
     // in the same turn: nothing above Home is there to close yet.
     if (!navigator.canPop()) return false;
     await navigator.maybePop();
+    if (isCurrent != null && !isCurrent()) return true;
     // The loop counted the router's pages but popped the Navigator's actual
     // top route, and a page can have been pushed in the same turn, before
     // the Navigator built it — a navigation in flight. Read what the pop
@@ -138,6 +145,7 @@ Future<bool> showHomeTabForShortcut(
   if (homeTabs == null) return false;
   final tabIndex = homeTabs.stackData.indexWhere((tab) => tab.name == tabName);
   if (tabIndex < 0) return false;
+  if (isCurrent != null && !isCurrent()) return true;
   homeTabs.setActiveIndex(tabIndex);
   return true;
 }

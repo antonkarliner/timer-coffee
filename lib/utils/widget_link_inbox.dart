@@ -5,9 +5,12 @@ import 'app_logger.dart';
 /// Holds the widget links that arrive before anybody can act on them, and
 /// hands them over once one can.
 ///
-/// iOS delivers a widget tap as a push-route message once the app has sent
-/// its first frame — and gives up after three seconds, which is why iOS
-/// also keeps the link for `main` to take over (`takeNativeWidgetLink`).
+/// A widget tap reaches Dart by one of two roads. Before the app's first
+/// frame, through iOS: the engine delivers an opened URL only once a frame
+/// exists and gives up after three seconds, so iOS keeps the link and
+/// `main` takes it (`takeNativeWidgetLink`). After it, through Flutter's
+/// route message, which is what a tap arrives as.
+///
 /// At a cold start that frame comes long before the account router can
 /// navigate, and a warm tap would otherwise reach auto_route, which closes
 /// every pageless route on top before it hands a link to the deep-link
@@ -30,20 +33,26 @@ class WidgetLinkInbox {
   Object? _busyFor;
   Timer? _window;
   Uri? _held;
-  bool _received = false;
+  int _generation = 0;
 
-  /// Whether any link has reached this inbox since it was created.
-  bool get hasReceivedLink => _received;
+  /// The current attachment's token: a new one at every [attach], none after
+  /// [detach] or [retire]. A handler keeps the token it was attached under
+  /// and can tell, after an await, whether it is still the current one —
+  /// the owner may have changed meanwhile.
+  Object? get attachment => _attachment;
+
+  /// Changes at every [retire]: work begun for one owner's inbox, such as a
+  /// link iOS is handing over, can tell that the owner changed meanwhile.
+  int get generation => _generation;
 
   /// Puts [uri] in the inbox. A link that arrives while another tap's
-  /// navigation is still starting is dropped, so two deliveries of one tap
-  /// never push two pages; the drop lasts only the short window after the
+  /// navigation is still starting is dropped, so two taps in one turn do
+  /// not push two pages; the drop lasts only the short window after the
   /// handler returned (see [_handle]), and ends with its attachment.
   /// Anything earlier — no handler
   /// attached yet, or the router not ready — is held until it can be
   /// handled; the newest tap replaces an older held one.
   void deliver(Uri uri) {
-    _received = true;
     if (_busyFor != null) return;
     if (!_routerReady || _handler == null) {
       _held = uri;
@@ -92,7 +101,10 @@ class WidgetLinkInbox {
   /// it, and must not be pushed into the next owner's library. The leaving
   /// state's later [detach] then finds nothing of its own and leaves an
   /// incoming tap alone.
-  void retire() => _clear();
+  void retire() {
+    _generation++;
+    _clear();
+  }
 
   void _clear() {
     _handler = null;

@@ -208,11 +208,11 @@ void main() async {
   // frame, and gives up after three seconds (`FlutterEngine.mm`,
   // `sendDeepLinkToFramework:`). The splash holds that frame back until the
   // library is ready, so a widget tap that cold-starts the app on a slow
-  // launch would reach nobody. iOS keeps a copy of such a link
-  // (`ios/Runner/SceneDelegate.swift`); this takes the copy once the frame
-  // is away and Flutter has not delivered the link itself. One inbox for
-  // every root the startup builds, so a link held here reaches the account
-  // app that attaches later.
+  // launch would reach nobody. Until that frame is away iOS keeps every
+  // widget link it is opened with, and keeps the engine from delivering it
+  // (`ios/Runner/SceneDelegate.swift`); this takes the kept link once the
+  // frame is rasterized. One inbox for every root the startup builds, so a
+  // link held here reaches the account app that attaches later.
   final widgetLinks = WidgetLinkInbox();
   if (!kIsWeb && Platform.isIOS) {
     unawaited(
@@ -881,6 +881,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   StreamSubscription<bool>? _notificationMilestoneSubscription;
   AppShortcutsService? _appShortcuts;
 
+  /// The inbox's attachment this state was given when it attached its
+  /// handler; [_widgetLinkIsCurrent] compares it with the inbox's current
+  /// one.
+  Object? _widgetLinkAttachment;
+
   /// Builds and writes the Home Screen widget snapshot (S08-16 phase 1).
   /// The database is ready before this state exists — `_prepareAccountApp`
   /// awaited it — so the first write can be scheduled at once. Null off
@@ -910,6 +915,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     // holds from a cold start has somewhere to go the moment the router
     // can navigate.
     widget.widgetLinkInbox.attach(_handleWidgetLink);
+    _widgetLinkAttachment = widget.widgetLinkInbox.attachment;
     // Home-screen quick actions (S08-20). initialize must run before the
     // first frame: a cold-start launch action is delivered during it, and
     // the service queues it until the router is ready below.
@@ -1160,11 +1166,18 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     uri,
     onboarding: widget.onboardingService,
     router: widget.appRouter,
-    navigateToRoute: (routePath) async {
-      if (!mounted) return;
-      await _navigateToRoute(routePath);
-    },
+    isCurrent: _widgetLinkIsCurrent,
+    navigateToRoute: (routePath, isCurrent) =>
+        _navigateToRoute(routePath, isCurrent: isCurrent),
   );
+
+  /// Whether this state is still the inbox's attachment: false once it is
+  /// gone, the owner changed ([WidgetLinkInbox.retire]) or another state
+  /// attached. A navigation that awaits — closing the pages above Home, the
+  /// onboarding gate's decision — asks this before it goes on, so it cannot
+  /// resume on a router that is being replaced, or on the next owner's.
+  bool _widgetLinkIsCurrent() =>
+      mounted && widget.widgetLinkInbox.attachment == _widgetLinkAttachment;
 
   /// Republishes the three shortcuts with the current titles and last-recipe
   /// target. Needs the navigator's context for the locale, so it runs from
@@ -1571,7 +1584,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     return uri.hasQuery ? '$normalized?${uri.query}' : normalized;
   }
 
-  Future<void> _navigateToRoute(String routePath) async {
+  /// [isCurrent], for a navigation begun on an attachment's behalf, is asked
+  /// after the gate's await and before either push: an owner change can
+  /// retire the attachment while the gate decides.
+  Future<void> _navigateToRoute(
+    String routePath, {
+    bool Function()? isCurrent,
+  }) async {
+    bool leftBehind() => isCurrent != null && !isCurrent();
     try {
       final uri = Uri.tryParse(routePath);
       if (uri != null) {
@@ -1584,11 +1604,13 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
           routeName: routeStack?.lastOrNull?.flattened.last.routeName,
         );
         if (decision == OnboardingRouteGateDecision.showOnboarding) {
+          if (leftBehind()) return;
           await widget.appRouter.push(const OnboardingRoute());
           return;
         }
       }
 
+      if (leftBehind()) return;
       await widget.appRouter.pushPath(routePath);
     } catch (e) {
       AppLogger.warning('Failed to navigate to deep_link route: $routePath');

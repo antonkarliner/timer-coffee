@@ -4,8 +4,8 @@ import 'package:coffee_timer/services/widget_link_channel.dart';
 import 'package:coffee_timer/utils/widget_link_inbox.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The widget link iOS keeps for a cold start (S08-16): taken once the first
-/// frame is away, delivered only when Flutter's own hand-over never came.
+/// The widget link iOS keeps until Dart's first frame (S08-16): taken once
+/// that frame is away, and handed to the inbox — the one road it has.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -20,7 +20,7 @@ void main() {
     return (inbox, delivered);
   }
 
-  testWidgets('a kept link goes to the inbox when Flutter delivered nothing', (
+  testWidgets('the kept link goes to the inbox once the first frame is away', (
     tester,
   ) async {
     final (inbox, delivered) = readyInbox();
@@ -30,13 +30,13 @@ void main() {
     final taking = takeNativeWidgetLink(
       inbox,
       firstFrameRasterized: frame.future,
-      pause: () async {},
       take: () async {
         taken++;
         return uri;
       },
     );
-    // Nothing before the first frame is away.
+    // Nothing before the first frame is rasterized: until then the engine
+    // would drop a tap, which is why iOS keeps it.
     await tester.pump();
     expect(taken, 0);
 
@@ -49,26 +49,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
   });
 
-  testWidgets('a kept link is cleared and not delivered when Flutter did', (
+  testWidgets('the kept link waits in the inbox for a router that can act', (
     tester,
   ) async {
-    final (inbox, delivered) = readyInbox();
-    // Flutter's own hand-over, right after the first frame.
-    inbox.deliver(uri);
-
-    var taken = 0;
+    final inbox = WidgetLinkInbox();
+    final delivered = <Uri>[];
     await takeNativeWidgetLink(
       inbox,
       firstFrameRasterized: Future<void>.value(),
-      pause: () async {},
-      take: () async {
-        taken++;
-        return uri;
-      },
+      take: () async => uri,
     );
+    expect(delivered, isEmpty, reason: 'nobody is attached yet');
 
-    expect(taken, 1, reason: 'the kept link is cleared whatever happened');
-    expect(delivered, [uri], reason: 'one push, not two');
+    inbox.attach((link) async => delivered.add(link));
+    expect(delivered, isEmpty, reason: 'attached, its router not ready');
+    inbox.routerReady();
+    expect(delivered, [uri]);
     await tester.pump(const Duration(milliseconds: 350));
   });
 
@@ -78,16 +74,34 @@ void main() {
     await takeNativeWidgetLink(
       inbox,
       firstFrameRasterized: Future<void>.value(),
-      pause: () async {},
       take: () async => null,
     );
 
-    expect(inbox.hasReceivedLink, isFalse);
     expect(delivered, isEmpty);
   });
 
-  test('the default pause is the grace period', () {
-    expect(nativeWidgetLinkGrace, const Duration(milliseconds: 300));
+  testWidgets('a link whose owner changed while it was taken is not handed '
+      'over', (tester) async {
+    final (inbox, delivered) = readyInbox();
+    final reply = Completer<Uri?>();
+    final taking = takeNativeWidgetLink(
+      inbox,
+      firstFrameRasterized: Future<void>.value(),
+      take: () => reply.future,
+    );
+    await tester.pump();
+
+    // The owner changes while the link is still on its way from iOS: the
+    // tap was made while that owner's library was loading.
+    inbox.retire();
+    reply.complete(uri);
+    await taking;
+
+    // The incoming owner attaches: the link is not theirs to open.
+    inbox.attach((link) async => delivered.add(link));
+    inbox.routerReady();
+    expect(delivered, isEmpty);
+    await tester.pump(const Duration(milliseconds: 350));
   });
 
   test('takePendingWidgetLink is null without a native side', () async {
@@ -110,5 +124,20 @@ void main() {
 
     expect(await takePendingWidgetLink(), uri);
     expect(await takePendingWidgetLink(), isNull, reason: 'cleared natively');
+  });
+
+  testWidgets('a reply that is no link is nothing to deliver', (tester) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final replies = <Object?>[42, ':'];
+    messenger.setMockMethodCallHandler(widgetMethodChannel, (call) async {
+      return replies.isEmpty ? null : replies.removeAt(0);
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(widgetMethodChannel, null));
+
+    // Another type, then a string that is no URI: neither throws, and the
+    // future `main` starts unawaited never fails.
+    expect(await takePendingWidgetLink(), isNull);
+    expect(await takePendingWidgetLink(), isNull);
   });
 }

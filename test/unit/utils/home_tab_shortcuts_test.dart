@@ -34,6 +34,14 @@ class _TestRouter extends RootStackRouter {
         builder: (data) => const _LockedPage(),
       ),
     ),
+    // A page whose closing is the moment its caller is swapped out.
+    AutoRoute(
+      path: '/leaving',
+      page: PageInfo(
+        'LeavingRoute',
+        builder: (data) => const _LeavingPage(),
+      ),
+    ),
   ];
 }
 
@@ -47,6 +55,24 @@ class _LockedPage extends StatefulWidget {
 
   @override
   State<_LockedPage> createState() => _LockedPageState();
+}
+
+/// Whether the caller that asked for [_LeavingPage] to be closed is still
+/// the one in charge; the page's pop is where it stops being so.
+var _callerCurrent = true;
+
+/// Like an account's page at the moment its owner changes: closing it is
+/// the last thing done for the caller that asked.
+class _LeavingPage extends StatelessWidget {
+  const _LeavingPage();
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) _callerCurrent = false;
+    },
+    child: const Scaffold(body: Text('LeavingRoute')),
+  );
 }
 
 class _LockedPageState extends State<_LockedPage> {
@@ -435,6 +461,28 @@ void main() {
     expect(stack(), before);
     expect(visible(), 'LockedRoute');
     expect(find.text('unsaved'), findsOneWidget);
+  });
+
+  testWidgets('a caller that lapses as the page above Home closes gets no '
+      'tab switch', (tester) async {
+    await start(tester);
+    unawaited(router.pushPath('/leaving'));
+    await tester.pumpAndSettle();
+    expect(stack(), 'HomeRoute(tab 0) > LeavingRoute');
+    _callerCurrent = true;
+
+    final shown = await showHomeTabForShortcut(
+      router,
+      '/beans',
+      isCurrent: () => _callerCurrent,
+    );
+    await tester.pumpAndSettle();
+
+    // The pop that had started is not undone, and it is all that happens:
+    // the launch ends, as a refusal ends it, and Home keeps its tab.
+    expect(shown, isTrue);
+    expect(router.stackData, hasLength(1));
+    expect(visible(), BrewingMethodsRoute.name);
   });
 
   testWidgets('the page under the closed one refuses and ends the launch', (

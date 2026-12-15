@@ -267,17 +267,42 @@ void main() {
     await endOfWindow(tester);
   });
 
-  testWidgets('hasReceivedLink says whether any link reached the inbox', (
+  testWidgets('an attachment can tell whether it is still the current one', (
     tester,
   ) async {
     final inbox = WidgetLinkInbox();
-    expect(inbox.hasReceivedLink, isFalse);
+    expect(inbox.attachment, isNull, reason: 'nobody is attached');
 
-    // Held, not handled yet: a link reached the inbox all the same.
-    inbox.deliver(uri);
-    expect(inbox.hasReceivedLink, isTrue);
+    inbox.attach(handler);
+    final first = inbox.attachment;
+    expect(first, isNotNull);
+
+    // The owner changes: not current from that moment.
+    inbox.retire();
+    expect(inbox.attachment, isNot(first));
+
+    // Another state attaches with the same callback — two account states'
+    // tear-offs can be equal: a new token, not the old one.
+    inbox.attach(handler);
+    final second = inbox.attachment;
+    expect(second, isNot(first));
+    inbox.detach(handler);
+    expect(inbox.attachment, isNull);
+    await endOfWindow(tester);
+  });
+
+  test('the generation changes at a retire, and only then', () {
+    final inbox = WidgetLinkInbox();
+    final start = inbox.generation;
+    inbox.attach(handler);
+    inbox.routerReady();
+    inbox.detach(handler);
+    expect(inbox.generation, start,
+        reason: 'an attachment going is not an owner change');
 
     inbox.retire();
-    expect(inbox.hasReceivedLink, isTrue, reason: 'an owner change does not reset it');
+    expect(inbox.generation, start + 1);
+    inbox.retire();
+    expect(inbox.generation, start + 2);
   });
 }

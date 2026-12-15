@@ -31,24 +31,39 @@ import 'home_tab_shortcuts.dart';
 ///   not switched in place, as the shortcut would; the extension produces
 ///   neither.
 ///
+/// The owner can change while the handler awaits — a link handed over as
+/// the account is swapped out — so [isCurrent] is asked after every await:
+/// a navigation that is no longer this account's ends where it stands.
+///
 /// [navigateToRoute] is started, not awaited: its future completes only
 /// when the pushed page is popped, and the handler must not stay busy for
 /// a page's whole life — a widget tap has to work while the pushed page is
-/// still open. Implementations handle and log their own failures, as the
-/// app state's `_navigateToRoute` does.
+/// still open. It is given [isCurrent] to ask after its own awaits.
+/// Implementations handle and log their own failures, as the app state's
+/// `_navigateToRoute` does.
 Future<void> handleWidgetAppDeepLink(
   Uri uri, {
   required OnboardingService onboarding,
   required StackRouter router,
-  required Future<void> Function(String routePath) navigateToRoute,
+  required bool Function() isCurrent,
+  required Future<void> Function(String routePath, bool Function() isCurrent)
+  navigateToRoute,
 }) async {
   if (showOnboardingForShortcutLikeLink(onboarding, router)) return;
   if (isBrewTabAppDeepLink(uri)) {
-    if (await showHomeTabForShortcut(router, brewTabRoutePath)) return;
-    unawaited(navigateToRoute(brewTabRoutePath));
+    // Also true when the caller's right to navigate lapsed while the pages
+    // above Home were closing: the launch then ends, nothing more navigated.
+    if (await showHomeTabForShortcut(
+      router,
+      brewTabRoutePath,
+      isCurrent: isCurrent,
+    )) {
+      return;
+    }
+    unawaited(navigateToRoute(brewTabRoutePath, isCurrent));
     return;
   }
   final path = hostFormAppDeepLinkPath(uri);
   if (path == null) return;
-  unawaited(navigateToRoute(path));
+  unawaited(navigateToRoute(path, isCurrent));
 }
