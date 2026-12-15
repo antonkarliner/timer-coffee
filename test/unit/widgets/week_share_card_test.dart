@@ -3,7 +3,9 @@ import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:coffee_timer/utils/diary_digest.dart';
 import 'package:coffee_timer/widgets/brew_diary/week_share_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
 /// The week share card built straight from a digest and a locale, without the
@@ -24,20 +26,32 @@ void main() {
   const brewsPerMethod = {'switch': 6, 'v60': 3};
   const methodNamesById = {'switch': 'Hario Switch', 'v60': 'V60'};
 
-  DiaryWeekDigest fullDigest() => DiaryWeekDigest(
+  DiaryWeekDigest fullDigest({
+    ({String label, double rating})? bestCup = (
+      label: 'Kiamugumo AB',
+      rating: 4.5,
+    ),
+    String dialInBean = 'Kiamugumo AB',
+    Map<String, int> weekBrewsPerMethod = brewsPerMethod,
+    Map<String, String> namesById = methodNamesById,
+  }) => DiaryWeekDigest(
     weekStart: DateTime(2026, 7, 13),
     brewCount: 9,
     topMethodName: 'Hario Switch',
+    topMethodId: 'switch',
     brewsPerDay: brewsPerDay,
     methodsPerDay: methodsPerDay,
-    brewsPerMethod: brewsPerMethod,
-    methodNamesById: methodNamesById,
-    bestCup: (label: 'Kiamugumo AB', rating: 4.5),
-    dialIn: const DiaryDialInFact(
-      beanName: 'Kiamugumo AB',
-      methodName: 'Hario Switch',
-    ),
+    brewsPerMethod: weekBrewsPerMethod,
+    methodNamesById: namesById,
+    bestCup: bestCup,
+    dialIn: DiaryDialInFact(beanName: dialInBean, methodName: 'Hario Switch'),
   );
+
+  /// A long bean name, as roasters write them: more than the best cup's
+  /// three lines hold.
+  const longBean =
+      'Ethiopia Guji Hambela Wamena Buku Natural Anaerobic Lot 7 Washed '
+      'Station Special Preparation';
 
   /// A digest with fields set by hand, for the absence and overflow cases.
   DiaryWeekDigest handDigest({
@@ -62,6 +76,7 @@ void main() {
   Widget cardApp(
     DiaryWeekDigest digest, {
     Locale locale = const Locale('en'),
+    TextDirection? direction,
   }) {
     return MultiProvider(
       providers: [
@@ -73,6 +88,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
+        // English strings laid out right to left: what an RTL reader sees,
+        // minus the translated words.
+        builder: direction == null
+            ? null
+            : (context, child) => Directionality(
+                textDirection: direction,
+                child: child!,
+              ),
         home: Scaffold(
           body: Center(child: WeekShareCard(digest: digest)),
         ),
@@ -103,7 +126,9 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     // Best cup and most used method are on the card; dial-in as a sentence.
     expect(find.text('Best cup'), findsOneWidget);
-    expect(find.text('Kiamugumo AB ★ 4.5'), findsOneWidget);
+    // The name and its rating are two items of the row, not one string.
+    expect(find.text('Kiamugumo AB'), findsOneWidget);
+    expect(find.text('★ 4.5'), findsOneWidget);
     expect(find.text('Most used method'), findsOneWidget);
     expect(
       find.textContaining('Dialed in Kiamugumo AB on Hario Switch'),
@@ -225,5 +250,152 @@ void main() {
     expect(handle.textDirection, TextDirection.ltr);
     // The strip still draws all seven cells under the RTL layout.
     expect(dayCells(), findsExactly(7));
+  });
+
+  testWidgets('a long best-cup name keeps its rating on the first line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      cardApp(fullDigest(bestCup: (label: longBean, rating: 4.5))),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final name = tester.getRect(find.text(longBean));
+    final rating = tester.getRect(find.text('★ 4.5'));
+    // The name wraps to its three lines (a line is 1.2 of 16 pt, each
+    // rounded to whole pixels); the rating stays beside its first line,
+    // never wrapped or pushed out.
+    expect(name.height, greaterThan(16 * 1.2));
+    expect(name.height, closeTo(3 * 16 * 1.2, 1));
+    expect(rating.top, name.top);
+    expect(rating.left, greaterThanOrEqualTo(name.right));
+  });
+
+  testWidgets(
+    'four legend items take two lines; a long name is cut inside its half',
+    (tester) async {
+      const longName =
+          'Hario Switch Hario Switch Hario Switch Hario Switch Hario Switch';
+      final digest = handDigest(
+        brewsPerMethod: const {
+          'v60': 4,
+          'switch': 3,
+          'aeropress': 2,
+          'origami': 1,
+          'chemex': 1,
+        },
+        methodNamesById: const {
+          'v60': 'V60',
+          'switch': longName,
+          'aeropress': 'AeroPress',
+        },
+      );
+      await tester.pumpWidget(cardApp(digest));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final legend = find.descendant(
+        of: find.byType(WeekShareCard),
+        matching: find.byType(Wrap),
+      );
+      // Three entries and the count: two lines of 20 pt with 4 pt between
+      // them (`.legend{gap:4px 12px}`), never four.
+      expect(tester.getSize(legend), const Size(312, 44));
+      final card = tester.getRect(find.byType(WeekShareCard));
+      final name = find.text(longName);
+      // Cut by the line limit, inside the card's content.
+      expect(
+        tester.renderObject<RenderParagraph>(name).didExceedMaxLines,
+        isTrue,
+      );
+      expect(tester.getRect(name).right, lessThanOrEqualTo(card.right - 24));
+    },
+  );
+
+  testWidgets('a full card keeps every fact and its brand line', (tester) async {
+    // All a card can hold at once: three lines in the best cup, two in the
+    // dial-in, two in the legend. In the test font that still fits the
+    // design's 450 pt.
+    final digest = fullDigest(
+      bestCup: (label: longBean, rating: 4.5),
+      dialInBean: longBean,
+      weekBrewsPerMethod: const {
+        'v60': 4,
+        'switch': 3,
+        'aeropress': 2,
+        'origami': 1,
+        'chemex': 1,
+      },
+      namesById: const {
+        'v60': 'V60',
+        'switch': 'Hario Switch',
+        'aeropress': 'AeroPress',
+      },
+    );
+    await tester.pumpWidget(cardApp(digest));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final card = tester.getRect(find.byType(WeekShareCard));
+    expect(card.size, const Size(360, 450));
+    expect(tester.getRect(find.text('@timercoffeeapp')).bottom,
+        lessThanOrEqualTo(card.bottom - 24));
+    expect(find.text('★ 4.5'), findsOneWidget);
+    expect(find.textContaining('Dialed in'), findsOneWidget);
+  });
+
+  testWidgets(
+    'right to left mirrors the card; the lead stripe stays on the left',
+    (tester) async {
+      await tester.pumpWidget(
+        cardApp(fullDigest(), direction: TextDirection.rtl),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      List<Rect> rects(Finder finder) => [
+        for (final element in finder.evaluate())
+          tester.getRect(find.byElementPredicate((e) => e == element)),
+      ];
+      // The week runs from the right: Monday's cell is the right-most.
+      final cells = rects(dayCells());
+      expect(cells.first.left, greaterThan(cells.last.left));
+      // In the divided Sunday (2 Switch + 1 V60) the lead keeps the left
+      // (A.11, point 3): the wider stripe, two thirds of the cell.
+      final stripes = rects(
+        find.descendant(
+          of: dayCells().last,
+          matching: find.byType(ColoredBox),
+        ),
+      );
+      expect(stripes.first.width, closeTo(41 * 2 / 3, 1e-6));
+      expect(stripes.first.left, lessThan(stripes.last.left));
+      // A fact row: the label at the start, on the right, 16 pt from the
+      // value — the gap sits between them, not at the card's outer edge.
+      final label = tester.getRect(find.text('Best cup'));
+      final value = tester.getRect(find.text('Kiamugumo AB'));
+      expect(label.left - value.right, greaterThanOrEqualTo(16));
+    },
+  );
+
+  testWidgets('the counts and the rating follow the locale', (tester) async {
+    await tester.pumpWidget(
+      cardApp(fullDigest(), locale: const Locale('de')),
+    );
+    await tester.pump();
+    // The month strip's rating format: a comma in German.
+    expect(find.text('★ 4,5'), findsOneWidget);
+
+    await tester.pumpWidget(
+      cardApp(fullDigest(), locale: const Locale('fa')),
+    );
+    await tester.pump();
+    // Monday's two brews in Persian digits, as the week's count above is.
+    expect(
+      find.text(NumberFormat.decimalPattern('fa').format(2)),
+      findsOneWidget,
+    );
+    expect(find.text('2'), findsNothing);
   });
 }

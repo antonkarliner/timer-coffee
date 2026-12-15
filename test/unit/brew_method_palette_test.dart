@@ -131,7 +131,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 3,
         dayMethods: const [('v60', 3)],
-        weekBrewsPerMethod: const {'v60': 3},
+        weekTopMethodId: 'v60',
         cellWidth: 41,
       );
       expect(layout.dividedCell, isFalse);
@@ -144,7 +144,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('v60', 2), ('switch', 2)],
-        weekBrewsPerMethod: const {'v60': 3, 'switch': 5},
+        weekTopMethodId: 'switch',
         cellWidth: 41,
       );
       expect(layout.stripes.map((s) => s.methodId), ['switch', 'v60']);
@@ -154,7 +154,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('kalita', 2), ('v60', 2)],
-        weekBrewsPerMethod: const {'aeropress': 9},
+        weekTopMethodId: 'aeropress',
         cellWidth: 41,
       );
       expect(layout.stripes.map((s) => s.methodId), ['v60', 'kalita']);
@@ -164,7 +164,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 5,
         dayMethods: const [('kalita', 1), ('origami', 3), ('chemex', 1)],
-        weekBrewsPerMethod: const {'origami': 3, 'chemex': 2, 'kalita': 1},
+        weekTopMethodId: 'origami',
         cellWidth: 60,
       );
       expect(
@@ -177,7 +177,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 3,
         dayMethods: const [('v60', 2), ('switch', 1)],
-        weekBrewsPerMethod: const {'v60': 2, 'switch': 1},
+        weekTopMethodId: 'v60',
         cellWidth: 41,
       );
       expect(layout.stripes[0].width, closeTo(41 * 2 / 3, 1e-9));
@@ -189,7 +189,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 3,
         dayMethods: const [('v60', 1), ('switch', 1), ('aeropress', 1)],
-        weekBrewsPerMethod: const {'v60': 1, 'switch': 1, 'aeropress': 1},
+        weekTopMethodId: 'v60',
         cellWidth: 41,
       );
       for (final stripe in layout.stripes) {
@@ -205,7 +205,7 @@ void main() {
         final layout = layoutWeekDayCell(
           dayTotal: 16,
           dayMethods: const [('v60', 15), ('switch', 1)],
-          weekBrewsPerMethod: const {'v60': 15, 'switch': 1},
+          weekTopMethodId: 'v60',
           cellWidth: 41,
         );
         expect(layout.stripes[0].width, closeTo(37, 1e-9));
@@ -220,7 +220,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('v60', 2), ('switch', 2)],
-        weekBrewsPerMethod: const {'v60': 2, 'switch': 2},
+        weekTopMethodId: 'v60',
         cellWidth: 41,
       );
       expect(layout.numeralColor, Colors.black);
@@ -230,7 +230,7 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 4,
         dayMethods: const [('custom-press', 4)],
-        weekBrewsPerMethod: const {'custom-press': 4},
+        weekTopMethodId: 'custom-press',
         cellWidth: 41,
       );
       expect(layout.dividedCell, isFalse);
@@ -241,16 +241,92 @@ void main() {
       final layout = layoutWeekDayCell(
         dayTotal: 2,
         dayMethods: const [('v60', 1), ('mystery-method', 1)],
-        weekBrewsPerMethod: const {'v60': 1},
+        weekTopMethodId: 'v60',
         cellWidth: 41,
       );
-      // v60 leads the day tie: the week has no lead, the table decides.
+      // v60 leads the day tie: it is the week's most used method.
       expect(
         layout.stripes.map((s) => s.methodId),
         ['v60', 'mystery-method'],
       );
       expect(layout.stripes[0].width, closeTo(41 / 2, 1e-9));
       expect(layout.stripes[1].width, closeTo(41 / 2, 1e-9));
+    });
+
+    test('three tied leaders: the week lead first, the rest in table order', () {
+      // Only the lead's tie reads the week. Ordering the others by weekly
+      // brews would let a method with no lead of its day take a stripe.
+      final layout = layoutWeekDayCell(
+        dayTotal: 3,
+        dayMethods: const [('switch', 1), ('aeropress', 1), ('v60', 1)],
+        weekTopMethodId: 'aeropress',
+        cellWidth: 41,
+      );
+      expect(
+        layout.stripes.map((s) => s.methodId),
+        ['aeropress', 'v60', 'switch'],
+      );
+    });
+
+    test('two unknown methods of a tied day keep the order first brewed', () {
+      // No table rank tells them apart; List.sort is not stable.
+      final layout = layoutWeekDayCell(
+        dayTotal: 2,
+        dayMethods: const [('mystery-b', 1), ('mystery-a', 1)],
+        weekTopMethodId: null,
+        cellWidth: 41,
+      );
+      expect(
+        layout.stripes.map((s) => s.methodId),
+        ['mystery-b', 'mystery-a'],
+      );
+    });
+
+    test('a day of four methods or more is not divided: the lead colour', () {
+      // Eleven stripes could not keep 4 pt each in a 41 pt cell.
+      final layout = layoutWeekDayCell(
+        dayTotal: 7,
+        dayMethods: const [
+          ('v60', 4),
+          ('switch', 1),
+          ('aeropress', 1),
+          ('chemex', 1),
+        ],
+        weekTopMethodId: 'switch',
+        cellWidth: 41,
+      );
+      expect(layout.dividedCell, isFalse);
+      expect(layout.stripes, isEmpty);
+      expect(layout.leadMethodId, 'v60');
+      expect(layout.numeralColor, Colors.black);
+    });
+
+    test('an undivided cell names the method whose colour it paints', () {
+      expect(
+        layoutWeekDayCell(
+          dayTotal: 2,
+          dayMethods: const [('chemex', 2)],
+          weekTopMethodId: null,
+          cellWidth: 41,
+        ).leadMethodId,
+        'chemex',
+      );
+      // A day too mixed to divide, led by a method the table does not know:
+      // the neutral cell, and its paper numeral at 4+ (A.0, point 3).
+      final neutralLed = layoutWeekDayCell(
+        dayTotal: 6,
+        dayMethods: const [
+          ('custom-press', 3),
+          ('v60', 1),
+          ('switch', 1),
+          ('aeropress', 1),
+        ],
+        weekTopMethodId: 'v60',
+        cellWidth: 41,
+      );
+      expect(neutralLed.dividedCell, isFalse);
+      expect(neutralLed.leadMethodId, 'custom-press');
+      expect(neutralLed.numeralColor, AppShareColors.paper);
     });
   });
 
@@ -263,6 +339,30 @@ void main() {
       expect(
         weekLegend(const {'v60': 9}),
         const WeekLegend(methodIds: [], overflowCount: 0),
+      );
+    });
+
+    test('a method without a brew gets no entry', () {
+      expect(
+        weekLegend(const {'v60': 3, 'kalita': 0}),
+        const WeekLegend(methodIds: [], overflowCount: 0),
+      );
+      expect(
+        weekLegend(const {'v60': 3, 'switch': 2, 'kalita': 0}).methodIds,
+        ['v60', 'switch'],
+      );
+    });
+
+    test('two methods of one rank keep the order they were first brewed in', () {
+      // wilfa borrows v60's colour, so both rank first; List.sort is not
+      // stable.
+      expect(
+        weekLegend(const {'wilfa': 2, 'v60': 2}).methodIds,
+        ['wilfa', 'v60'],
+      );
+      expect(
+        weekLegend(const {'v60': 2, 'wilfa': 2}).methodIds,
+        ['v60', 'wilfa'],
       );
     });
 

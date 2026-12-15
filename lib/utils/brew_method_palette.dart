@@ -161,12 +161,18 @@ class WeekDayCellLayout {
     required this.dividedCell,
     required this.stripes,
     required this.numeralColor,
+    required this.leadMethodId,
   });
 
   final int dayTotal;
 
-  /// False when the day has a single method: no stripes, the cell as it was.
+  /// False when the day has a single method, or too many to divide
+  /// ([layoutWeekDayCell]): no stripes, the cell in one colour.
   final bool dividedCell;
+
+  /// The method whose colour an undivided cell paints: the day's lead, the
+  /// one that would hold the left stripe. Null when the day names none.
+  final String? leadMethodId;
 
   /// The stripes left to right, in rule-b order; empty when
   /// [dividedCell] is false.
@@ -185,29 +191,41 @@ class WeekDayCellLayout {
 /// [minStripeWidth] (`AppSpacing.xs`; a clamped stripe takes the minimum and
 /// the others give the difference back in proportion, point 4 — 15 + 1 draws
 /// 37 + 4 in a 41 pt cell).
+///
+/// A day of four methods or more is not divided: eleven stripes could not
+/// keep the minimum in a 41 pt cell. It is drawn as an undivided cell in the
+/// lead's colour, which [WeekDayCellLayout.leadMethodId] names.
+///
+/// [weekTopMethodId] is the week's most used method
+/// (`DiaryWeekDigest.topMethodId`), read for one rule only: which of a day's
+/// tied leaders holds the left stripe.
 WeekDayCellLayout layoutWeekDayCell({
   required int dayTotal,
   required List<(String methodId, int brews)> dayMethods,
-  required Map<String, int> weekBrewsPerMethod,
+  required String? weekTopMethodId,
   required double cellWidth,
   double minStripeWidth = AppSpacing.xs,
 }) {
   assert(dayTotal > 0, 'an empty day is drawn as an outline, not laid out');
+  final divided = dayMethods.length == 2 || dayMethods.length == 3;
+  final leadIndex = _dayLead(dayMethods, weekTopMethodId);
+  final lead = dayMethods.isEmpty ? null : dayMethods[leadIndex];
   final numeral = weekCellNumeral(
-    dayMethods.isEmpty ? '' : dayMethods.first.$1,
+    lead?.$1 ?? '',
     dayTotal,
-    dividedCell: dayMethods.length > 1,
+    dividedCell: divided,
   );
-  if (dayMethods.length <= 1) {
+  if (!divided) {
     return WeekDayCellLayout(
       dayTotal: dayTotal,
       dividedCell: false,
       stripes: const [],
       numeralColor: numeral,
+      leadMethodId: lead?.$1,
     );
   }
 
-  final ordered = _ruleBStripeOrder(dayMethods, weekBrewsPerMethod);
+  final ordered = _ruleBStripeOrder(dayMethods, leadIndex);
   final widths = _stripeWidths(
     brews: ordered.map((m) => m.$2).toList(),
     cellWidth: cellWidth,
@@ -221,56 +239,61 @@ WeekDayCellLayout layoutWeekDayCell({
         WeekDayStripe(methodId: ordered[i].$1, width: widths[i]),
     ],
     numeralColor: numeral,
+    leadMethodId: lead?.$1,
   );
 }
 
-/// The stripe order (A.11, point 3): the day's lead from the left — the
-/// method with the most brews that day; a tie, the week's most used method;
-/// if neither, the one higher in the table. The rest follow in descending
-/// brews, ties in the table's order.
-List<(String, int)> _ruleBStripeOrder(
-  List<(String, int)> dayMethods,
-  Map<String, int> weekBrewsPerMethod,
+/// The index in [dayMethods] of the day's lead (A.11, point 3): the method
+/// with the most brews that day. A tie goes to the week's most used method
+/// when it is one of the tied leaders (A.0, point 7); if it is not, or they
+/// are still level, to the one higher in the table, then to the day's first.
+int _dayLead(
+  List<(String methodId, int brews)> dayMethods,
+  String? weekTopMethodId,
 ) {
+  if (dayMethods.isEmpty) return 0;
   var maxDayBrews = 0;
   for (final (_, brews) in dayMethods) {
     if (brews > maxDayBrews) maxDayBrews = brews;
   }
 
-  int weekBrews(String methodId) => weekBrewsPerMethod[methodId] ?? 0;
-
+  final leaders = [
+    for (var i = 0; i < dayMethods.length; i++)
+      if (dayMethods[i].$2 == maxDayBrews) i,
+  ];
+  if (weekTopMethodId != null) {
+    for (final i in leaders) {
+      if (dayMethods[i].$1 == weekTopMethodId) return i;
+    }
+  }
   // Dart's List.sort is not stable, so the original index is the final
   // tie-break: the same week always gives the same card.
-  final withIndex = [
-    for (var i = 0; i < dayMethods.length; i++) (i, dayMethods[i]),
-  ];
-  int compare(
-    (int, (String, int)) a,
-    (int, (String, int)) b, {
-    required bool byWeekFirst,
-  }) {
-    final (_, (aId, aBrews)) = a;
-    final (_, (bId, bBrews)) = b;
-    if (byWeekFirst) {
-      // Only the lead's tie rule looks at the week's counts (A.0, point 7).
-      final week = weekBrews(bId).compareTo(weekBrews(aId));
-      if (week != 0) return week;
-    }
-    if (aBrews != bBrews) return bBrews.compareTo(aBrews);
-    final rank = weekMethodColourRank(aId).compareTo(weekMethodColourRank(bId));
-    if (rank != 0) return rank;
-    return a.$1.compareTo(b.$1);
-  }
+  return (leaders.toList()..sort((a, b) {
+    final rank = weekMethodColourRank(dayMethods[a].$1).compareTo(
+      weekMethodColourRank(dayMethods[b].$1),
+    );
+    return rank != 0 ? rank : a.compareTo(b);
+  })).first;
+}
 
-  final leads = withIndex
-      .where((entry) => entry.$2.$2 == maxDayBrews)
-      .toList()
-    ..sort((a, b) => compare(a, b, byWeekFirst: true));
-  final rest = withIndex
-      .where((entry) => entry.$2.$2 < maxDayBrews)
-      .toList()
-    ..sort((a, b) => compare(a, b, byWeekFirst: false));
-  return [...leads, ...rest].map((entry) => entry.$2).toList();
+/// The stripe order (A.11, point 3): the lead, at [leadIndex], from the left.
+/// The rest follow in descending brews, ties in the table's order; the week's
+/// counts play no part here, only the lead's tie reads them.
+List<(String, int)> _ruleBStripeOrder(
+  List<(String methodId, int brews)> dayMethods,
+  int leadIndex,
+) {
+  final rest = [
+    for (var i = 0; i < dayMethods.length; i++)
+      if (i != leadIndex) (i, dayMethods[i]),
+  ]..sort((a, b) {
+    if (a.$2.$2 != b.$2.$2) return b.$2.$2.compareTo(a.$2.$2);
+    final rank = weekMethodColourRank(a.$2.$1).compareTo(
+      weekMethodColourRank(b.$2.$1),
+    );
+    return rank != 0 ? rank : a.$1.compareTo(b.$1);
+  });
+  return [dayMethods[leadIndex], ...rest.map((entry) => entry.$2)];
 }
 
 /// Stripe widths with the [minWidth] floor: each stripe's share of the cell,
@@ -320,22 +343,34 @@ class WeekLegend {
 }
 
 WeekLegend weekLegend(Map<String, int> brewsPerMethod) {
-  if (brewsPerMethod.length <= 1) {
+  // Map iteration is insertion order (the digest's oldest-first pass). Only
+  // methods with a brew get an entry; a zero count is no colour on the strip.
+  final entries = brewsPerMethod.entries.toList();
+  final brewed = [
+    for (final (index, entry) in entries.indexed)
+      if (entry.value > 0) (index, entry.key),
+  ];
+  if (brewed.length <= 1) {
     return const WeekLegend(methodIds: [], overflowCount: 0);
   }
-  // Map iteration is insertion order (the digest's oldest-first pass), which
-  // keeps unknown ids — no table rank — deterministic among themselves.
-  final ids = brewsPerMethod.keys.toList()
+  final ids = brewed.toList()
     ..sort((a, b) {
-      final byBrews = (brewsPerMethod[b] ?? 0).compareTo(brewsPerMethod[a] ?? 0);
+      final byBrews = brewsPerMethod[b.$2]!.compareTo(brewsPerMethod[a.$2]!);
       if (byBrews != 0) return byBrews;
-      return weekMethodColourRank(a).compareTo(weekMethodColourRank(b));
+      final rank = weekMethodColourRank(a.$2).compareTo(
+        weekMethodColourRank(b.$2),
+      );
+      if (rank != 0) return rank;
+      // Dart's List.sort is not stable, so the insertion index is the final
+      // tie-break — two ids of one rank keep their first-seen order.
+      return a.$1.compareTo(b.$1);
     });
-  if (ids.length <= 4) {
-    return WeekLegend(methodIds: ids, overflowCount: 0);
+  final methodIds = [for (final (_, id) in ids) id];
+  if (methodIds.length <= 4) {
+    return WeekLegend(methodIds: methodIds, overflowCount: 0);
   }
   return WeekLegend(
-    methodIds: ids.take(3).toList(),
-    overflowCount: ids.length - 3,
+    methodIds: methodIds.take(3).toList(),
+    overflowCount: methodIds.length - 3,
   );
 }
