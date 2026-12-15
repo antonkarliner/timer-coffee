@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/diary_entry.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
@@ -8,6 +11,7 @@ import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
@@ -36,17 +40,62 @@ class _RecordingSharePlatform extends SharePlatform {
   }
 }
 
+/// `getTemporaryDirectory()` has no platform handler under `flutter_test`
+/// either, so the tests install this double; it answers with a real
+/// directory for the test, deleted after it.
+class _RecordingPathProvider extends PathProviderPlatform {
+  late Future<String> Function() temporaryPath;
+  int getTemporaryPathCalls = 0;
+
+  void reset() {
+    getTemporaryPathCalls = 0;
+    temporaryPath = () async =>
+        throw StateError('no temporary path answer installed');
+  }
+
+  @override
+  Future<String?> getTemporaryPath() {
+    getTemporaryPathCalls++;
+    return temporaryPath();
+  }
+}
+
 void main() {
   // One fake for the whole file, reset between tests — see
   // brew_diary_export_test.dart: `SharePlus.instance` binds to whichever
   // `SharePlatform.instance` it first sees.
   final sharePlatform = _RecordingSharePlatform();
+  final pathProvider = _RecordingPathProvider();
+  Directory? tempDirectory;
 
-  setUp(() {
+  setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharePlatform.instance = sharePlatform;
     sharePlatform.reset();
+    PathProviderPlatform.instance = pathProvider;
+    pathProvider.reset();
+    tempDirectory = await Directory.systemTemp.createTemp('week_share_test');
+    pathProvider.temporaryPath = () async => tempDirectory!.path;
+    addTearDown(() async {
+      final directory = tempDirectory;
+      tempDirectory = null;
+      if (directory != null && directory.existsSync()) {
+        await directory.delete(recursive: true);
+      }
+    });
   });
+
+  /// Real time for the capture, the encode and the temporary-directory
+  /// write, which run on the real event loop, not the test clock: alternate
+  /// real time with frame pumps until the handoff has settled.
+  Future<void> runShareHandoff(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+  }
 
   Widget localizedApp(Widget child) {
     return MaterialApp(
@@ -175,12 +224,7 @@ void main() {
       await tester.tap(find.byKey(const Key('weekShareButton')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('weekShareImageButton')));
-      // PNG rasterization runs on the real event loop, not the test clock,
-      // so give it a beat of real time before settling.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.pumpAndSettle();
+      await runShareHandoff(tester);
 
       expect(tester.takeException(), isNull);
       expect(sharePlatform.callCount, 1);
@@ -189,17 +233,24 @@ void main() {
       expect(params.files, hasLength(1));
       final file = params.files!.single;
       expect(file.mimeType, 'image/png');
-      expect(file.path, isEmpty);
-      expect(params.fileNameOverrides, hasLength(1));
-      expect(params.fileNameOverrides!.single, endsWith('.png'));
-      expect(params.fileNameOverrides!.single, startsWith('timer_coffee_week_'));
+      // The file is written here, before the last still-open check, so the
+      // platform gets a path-backed XFile: no name override.
+      expect(params.fileNameOverrides, isNull);
+      expect(
+        RegExp(r'timer_coffee_week_\d{8}_\d{6}\.png$').hasMatch(file.path),
+        isTrue,
+      );
+      expect(file.path, startsWith('${tempDirectory!.path}/'));
+      final written = File(file.path);
+      expect(written.existsSync(), isTrue);
       // The system share sheet's headline, so the image is not unnamed there.
       final loc = AppLocalizations.of(
         tester.element(find.byType(BrewDiaryScreen)),
       )!;
       expect(params.title, loc.shareCardWeekTitle);
       // The capture is 1080 × 1350: the 360 × 450 card at pixelRatio 3.
-      final bytes = await file.readAsBytes();
+      final bytes =
+          (await tester.runAsync(() => File(file.path).readAsBytes()))!;
       int chunk(List<int> b, int start) =>
           (b[start] << 24) | (b[start + 1] << 16) | (b[start + 2] << 8) | b[start + 3];
       // PNG header: 8-byte signature, then the IHDR chunk's data at 16.
@@ -248,10 +299,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(action);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.pumpAndSettle();
+      await runShareHandoff(tester);
 
       expect(tester.takeException(), isNull);
       expect(sharePlatform.callCount, 1);
@@ -278,6 +326,51 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(sharePlatform.callCount, 0);
+    },
+  );
+
+  testWidgets(
+    'a preview dismissed while its file is written shares nothing',
+    (tester) async {
+      await pumpDiary(tester);
+
+      // Hold the answer to getTemporaryDirectory() until the sheet is gone:
+      // the capture is done and the file write is under way when the
+      // dismissal happens.
+      final gatedPath = Completer<String>();
+      pathProvider.temporaryPath = () => gatedPath.future;
+
+      final action = find.byKey(const Key('weekShareImageButton'));
+      await tester.tap(find.byKey(const Key('weekShareButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await runShareHandoff(tester);
+      // The flow has reached the write and is parked on the gated answer.
+      expect(pathProvider.getTemporaryPathCalls, 1);
+      expect(sharePlatform.callCount, 0);
+
+      Navigator.of(tester.element(action)).pop();
+      await tester.pump();
+      gatedPath.complete(tempDirectory!.path);
+      await tester.pump();
+      // The write and the flow's tail run on the real event loop.
+      await runShareHandoff(tester);
+
+      expect(tester.takeException(), isNull);
+      // The sheet was gone before the last look: nothing is shared.
+      expect(sharePlatform.callCount, 0);
+      // The file written for the dismissed sheet stays in the temporary
+      // directory, which the system cleans, as it cleans share_plus's.
+      final leftovers = Directory(tempDirectory!.path)
+          .listSync()
+          .whereType<File>()
+          .toList();
+      expect(leftovers, hasLength(1));
+      expect(
+        RegExp(r'timer_coffee_week_\d{8}_\d{6}\.png$')
+            .hasMatch(leftovers.single.path),
+        isTrue,
+      );
     },
   );
 

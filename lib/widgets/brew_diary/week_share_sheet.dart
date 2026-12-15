@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:coffee_timer/l10n/app_localizations.dart';
@@ -6,9 +7,11 @@ import 'package:coffee_timer/utils/app_logger.dart';
 import 'package:coffee_timer/utils/diary_digest.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:coffee_timer/widgets/brew_diary/week_share_card.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// The week digest card's share flow (audit S07-20): an `IconButton` on the
@@ -150,19 +153,39 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
         final pngBytes = byteData.buffer.asUint8List();
         if (!stillOpen()) return;
 
+        if (kIsWeb) {
+          // The web has no file to write: a bytes-backed XFile with an EMPTY
+          // path, named through `fileNameOverrides` — the pattern
+          // `brew_export_action.dart` documents.
+          await SharePlus.instance.share(
+            ShareParams(
+              files: [XFile.fromData(pngBytes, mimeType: 'image/png')],
+              fileNameOverrides: [_weekShareFileName()],
+              // The iOS share sheet's headline; without it the image is
+              // unnamed there, as `brew_export_action.dart` notes.
+              title: loc.shareCardWeekTitle,
+              sharePositionOrigin: origin,
+            ),
+          );
+          return;
+        }
+        // share_plus writes a bytes-backed XFile into a temporary folder of
+        // its own only after the platform call begins, so a sheet dismissed
+        // during that write would still open the system share sheet. The
+        // file is written here, before the last look, so a dismissed sheet
+        // shares nothing; a file left behind by such a share is cleaned by
+        // the system, as share_plus's own are. Never a share_plus folder:
+        // its Android plugin throws for a file there.
+        final directory = await getTemporaryDirectory();
+        final file = File('${directory.path}/${_weekShareFileName()}');
+        await file.writeAsBytes(pngBytes);
+        if (!stillOpen()) return;
+
         await SharePlus.instance.share(
           ShareParams(
-            files: [
-              // Bytes-backed XFile with an EMPTY path, named through
-              // `fileNameOverrides` — the pattern `brew_export_action.dart`
-              // documents: a non-empty path makes share_plus hand the OS a
-              // path with no file behind it, a zero-byte share item.
-              XFile.fromData(pngBytes, mimeType: 'image/png'),
-            ],
-            fileNameOverrides: [
-              'timer_coffee_week_'
-                  '${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.png',
-            ],
+            // Path-backed XFile: handed to the platform as it is, no copy,
+            // no `fileNameOverrides`.
+            files: [XFile(file.path, mimeType: 'image/png')],
             // The iOS share sheet's headline; without it the image is
             // unnamed there, as `brew_export_action.dart` notes.
             title: loc.shareCardWeekTitle,
@@ -183,6 +206,12 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
       if (mounted) setState(() => _sharing = false);
     }
   }
+
+  /// The shared image's file name, in the temporary directory or as the
+  /// web download's name.
+  String _weekShareFileName() =>
+      'timer_coffee_week_'
+      '${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.png';
 
   /// iPad/Mac-safe share-sheet popover anchor from the sheet's share button,
   /// mirroring `brewShareOrigin` in `brew_export_action.dart`.
