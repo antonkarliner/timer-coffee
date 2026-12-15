@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/test_database.dart';
 
 class _DelayedSync extends DatabaseProvider {
-  _DelayedSync(AppDatabase db) : super(db);
+  _DelayedSync(super.db);
 
   final firstWrite = Completer<void>();
   final writes = <bool?>[];
