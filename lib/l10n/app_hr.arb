@@ -601,7 +601,7 @@
   },
   "formattedRoasterCount": "{count} {count, plural, =1{pržionica} other{pržionice}}",
   "formattedCountryCount": "{count} {count, plural, =1{država} other{države}}",
-  "formattedBrewingMethodCount": "{count} {count, plural, =1{način pripreme} other{načini pripreme}}",
+  "formattedBrewingMethodCount": "{count} {count, plural, one{način pripreme} few{načina pripreme} other{načina pripreme}}",
   "recipeCreationScreenEditRecipeTitle": "Uredi recept",
   "recipeCreationScreenCreateRecipeTitle": "Kreiraj recept",
   "recipeCreationScreenRecipeStepsTitle": "Koraci recepta",
