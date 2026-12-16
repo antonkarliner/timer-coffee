@@ -1714,5 +1714,7 @@
   "supportReportRun": "Siapkan laporan",
   "supportReportCopy": "Salin laporan",
   "supportReportCopied": "Laporan disalin",
-  "supportReportMailError": "Email tidak dapat dibuka. Salin laporan dan kirim ke support@timer.coffee."
+  "supportReportMailError": "Email tidak dapat dibuka. Salin laporan dan kirim ke support@timer.coffee.",
+  "settingsHapticFeedback": "Umpan balik haptik",
+  "settingsHapticFeedbackSubtitle": "Getaran halus untuk ketukan, penggeser, dan saat menyeduh"
 }

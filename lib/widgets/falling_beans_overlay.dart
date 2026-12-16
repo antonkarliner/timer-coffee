@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import 'package:coffeico_plus/coffeico_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+
+import '../services/haptics_service.dart';
 
 /// A short-lived "rain of coffee beans" overlay. Beans pour from above at a
 /// fixed terminal velocity (with tiny horizontal drift + spin per bean),
@@ -207,7 +208,7 @@ class _FallingBeansOverlayState extends State<FallingBeansOverlay>
 
   void _dismiss() {
     if (_phase != _Phase.raining) return;
-    HapticFeedback.selectionClick();
+    AppHaptics.tick();
     _startFade(_lastTick);
   }
 

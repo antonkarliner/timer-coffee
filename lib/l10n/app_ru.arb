@@ -1714,5 +1714,7 @@
   "supportReportRun": "Подготовить отчёт",
   "supportReportCopy": "Скопировать отчёт",
   "supportReportCopied": "Отчёт скопирован",
-  "supportReportMailError": "Не удалось открыть почту. Скопируйте отчёт и отправьте его на support@timer.coffee."
+  "supportReportMailError": "Не удалось открыть почту. Скопируйте отчёт и отправьте его на support@timer.coffee.",
+  "settingsHapticFeedback": "Тактильный отклик",
+  "settingsHapticFeedbackSubtitle": "Мягкая вибрация при нажатиях, перетаскивании и заваривании"
 }

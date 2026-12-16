@@ -1,6 +1,7 @@
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/haptics_service.dart';
 import '../../theme/design_tokens.dart';
 import '../../visual/color_schemes.dart';
 import 'brew_timer_ring.dart';
@@ -109,7 +110,10 @@ class LayoutPreviewCards extends StatelessWidget {
       label: label,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: () => onSelected(choice),
+        onTap: () {
+          if (!isCurrent) AppHaptics.tick();
+          onSelected(choice);
+        },
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(

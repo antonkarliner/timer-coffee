@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import '../../services/haptics_service.dart';
 
 class SweetnessStrengthSliders extends StatelessWidget {
   final int sweetnessPosition;
@@ -45,7 +46,9 @@ class SweetnessStrengthSliders extends StatelessWidget {
                 divisions: 2,
                 label: sweetnessLabels[sweetnessPosition],
                 onChanged: (double value) {
-                  onSweetnessChanged(value.toInt());
+                  final next = value.toInt();
+                  if (next != sweetnessPosition) AppHaptics.tick();
+                  onSweetnessChanged(next);
                 },
               ),
             ),
@@ -64,7 +67,9 @@ class SweetnessStrengthSliders extends StatelessWidget {
                 divisions: 2,
                 label: strengthLabels[strengthPosition],
                 onChanged: (double value) {
-                  onStrengthChanged(value.toInt());
+                  final next = value.toInt();
+                  if (next != strengthPosition) AppHaptics.tick();
+                  onStrengthChanged(next);
                 },
               ),
             ),

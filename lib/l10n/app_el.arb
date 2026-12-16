@@ -1978,5 +1978,7 @@
   "supportReportRun": "Δημιουργία αναφοράς",
   "supportReportCopy": "Αντιγραφή αναφοράς",
   "supportReportCopied": "Η αναφορά αντιγράφηκε",
-  "supportReportMailError": "Δεν ήταν δυνατό το άνοιγμα του email. Αντιγράψτε την αναφορά και στείλτε τη στο support@timer.coffee."
+  "supportReportMailError": "Δεν ήταν δυνατό το άνοιγμα του email. Αντιγράψτε την αναφορά και στείλτε τη στο support@timer.coffee.",
+  "settingsHapticFeedback": "Απτική ανάδραση",
+  "settingsHapticFeedbackSubtitle": "Διακριτική δόνηση σε αγγίγματα, ρυθμιστικά και εκχύλιση"
 }

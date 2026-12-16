@@ -1714,5 +1714,7 @@
   "supportReportRun": "Prepara rapporto",
   "supportReportCopy": "Copia rapporto",
   "supportReportCopied": "Rapporto copiato",
-  "supportReportMailError": "Impossibile aprire la posta. Copia il rapporto e invialo a support@timer.coffee."
+  "supportReportMailError": "Impossibile aprire la posta. Copia il rapporto e invialo a support@timer.coffee.",
+  "settingsHapticFeedback": "Feedback aptico",
+  "settingsHapticFeedbackSubtitle": "Vibrazione leggera per tocchi, cursori ed estrazione"
 }

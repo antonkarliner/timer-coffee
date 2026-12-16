@@ -1938,5 +1938,7 @@
   "supportReportRun": "Lag rapport",
   "supportReportCopy": "Kopier rapport",
   "supportReportCopied": "Rapporten er kopiert",
-  "supportReportMailError": "Kunne ikke åpne e-postappen. Kopier rapporten og send den til support@timer.coffee."
+  "supportReportMailError": "Kunne ikke åpne e-postappen. Kopier rapporten og send den til support@timer.coffee.",
+  "settingsHapticFeedback": "Haptisk tilbakemelding",
+  "settingsHapticFeedbackSubtitle": "Diskret vibrasjon ved trykk, glidebrytere og brygging"
 }

@@ -1,6 +1,7 @@
 // lib/widgets/roaster_profile/star_rating.dart
 
 import 'package:flutter/material.dart';
+import '../../services/haptics_service.dart';
 import '../../theme/design_tokens.dart';
 
 /// Displays a row of stars.
@@ -42,7 +43,17 @@ class StarRating extends StatelessWidget {
         if (!interactive) return star;
 
         return GestureDetector(
-          onTap: () => onChanged?.call(starValue.toDouble()),
+          onTap: () {
+            final next = starValue.toDouble();
+            if (next != value) {
+              if (next >= maxStars) {
+                AppHaptics.tap();
+              } else {
+                AppHaptics.tick();
+              }
+            }
+            onChanged?.call(next);
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: star,

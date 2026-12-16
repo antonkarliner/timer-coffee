@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import '../../services/haptics_service.dart';
 
 class CoffeeChroniclerSizeSlider extends StatelessWidget {
   final int position; // 0 = Standard, 1 = Medium, 2 = XL
@@ -37,7 +38,11 @@ class CoffeeChroniclerSizeSlider extends StatelessWidget {
                 max: 2,
                 divisions: 2,
                 label: sizeLabels[position],
-                onChanged: (double value) => onChanged(value.toInt()),
+                onChanged: (double value) {
+                  final next = value.toInt();
+                  if (next != position) AppHaptics.tick();
+                  onChanged(next);
+                },
               ),
             ),
             Text(localizations.sizeXL),

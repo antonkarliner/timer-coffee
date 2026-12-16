@@ -1714,5 +1714,7 @@
   "supportReportRun": "Підготувати звіт",
   "supportReportCopy": "Скопіювати звіт",
   "supportReportCopied": "Звіт скопійовано",
-  "supportReportMailError": "Не вдалося відкрити пошту. Скопіюйте звіт і надішліть на support@timer.coffee."
+  "supportReportMailError": "Не вдалося відкрити пошту. Скопіюйте звіт і надішліть на support@timer.coffee.",
+  "settingsHapticFeedback": "Тактильний відгук",
+  "settingsHapticFeedbackSubtitle": "Легка вібрація під час натискань, повзунків і заварювання"
 }

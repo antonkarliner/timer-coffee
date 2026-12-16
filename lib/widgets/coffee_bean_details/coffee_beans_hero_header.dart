@@ -10,6 +10,7 @@ import '../../models/coffee_beans_model.dart';
 import '../../theme/design_tokens.dart';
 import '../../providers/coffee_beans_provider.dart';
 import '../../services/date_time_format_service.dart';
+import '../../services/haptics_service.dart';
 import '../roaster_logo.dart';
 import 'quick_stat_chip.dart';
 
@@ -280,6 +281,11 @@ class CoffeeBeansHeroHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
     Future<void> toggleFavorite() async {
+      if (!bean.isFavorite) {
+        AppHaptics.tap();
+      } else {
+        AppHaptics.tick();
+      }
       await coffeeBeansProvider.toggleFavoriteStatus(
         bean.beansUuid,
         !bean.isFavorite,

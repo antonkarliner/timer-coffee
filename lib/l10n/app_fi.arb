@@ -1575,5 +1575,7 @@
   "supportReportRun": "Luo raportti",
   "supportReportCopy": "Kopioi raportti",
   "supportReportCopied": "Raportti kopioitu",
-  "supportReportMailError": "Sähköpostia ei voitu avata. Kopioi raportti ja lähetä se osoitteeseen support@timer.coffee."
+  "supportReportMailError": "Sähköpostia ei voitu avata. Kopioi raportti ja lähetä se osoitteeseen support@timer.coffee.",
+  "settingsHapticFeedback": "Haptinen palaute",
+  "settingsHapticFeedbackSubtitle": "Hienovarainen värinä kosketuksille, liukusäätimille ja uutolle"
 }

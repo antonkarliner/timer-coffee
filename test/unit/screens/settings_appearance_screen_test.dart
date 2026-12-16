@@ -3,9 +3,11 @@ import 'package:coffee_timer/providers/snow_provider.dart';
 import 'package:coffee_timer/providers/theme_provider.dart';
 import 'package:coffee_timer/screens/settings/settings_appearance_screen.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
+import 'package:coffee_timer/services/haptics_service.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/brewing/layout_preview_cards.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +21,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    AppHaptics.instance.resetForTesting();
     AnalyticsService.resetForTesting();
     await AnalyticsService.initialize(await SharedPreferences.getInstance());
     themeProvider = ThemeProvider(ThemeMode.light);
@@ -26,6 +29,7 @@ void main() {
   });
 
   tearDown(() {
+    AppHaptics.instance.resetForTesting();
     AnalyticsService.resetForTesting();
   });
 
@@ -96,6 +100,11 @@ void main() {
     expect(find.text('Theme'), findsOneWidget);
     expect(find.bySemanticsIdentifier('settingsThemeTile'), findsOneWidget);
     expect(find.bySemanticsIdentifier('settingsSnowSwitch'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('settingsHapticFeedbackSwitch'),
+      findsOneWidget,
+    );
+    expect(find.text('Haptic feedback'), findsOneWidget);
     // The icon API is unavailable in the test environment, so the whole
     // section (header included) stays hidden.
     expect(find.text('App icon'), findsNothing);
@@ -147,6 +156,62 @@ void main() {
     expect(settingChangedEvents(), hasLength(1));
     expect(settingChangedEvents().single['properties'], {
       'key': 'snow_effect',
+      'value': 'on',
+      'previous': 'off',
+      'source': 'settings',
+    });
+  });
+
+  testWidgets(
+      'toggling haptic feedback updates state, persists, emits, and confirms on re-enable',
+      (tester) async {
+    final hapticCalls = <Object?>[];
+    AppHaptics.instance.platformOverrideForTesting = true;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') {
+        hapticCalls.add(call.arguments);
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await pumpPage(tester);
+    expect(AppHaptics.instance.isEnabled, isTrue);
+
+    // Turning OFF stays silent and persists false.
+    await tester.tap(
+      find.bySemanticsIdentifier('settingsHapticFeedbackSwitch'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(AppHaptics.instance.isEnabled, isFalse);
+    expect(hapticCalls, isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(AppHaptics.prefsKey), isFalse);
+    expect(settingChangedEvents(), hasLength(1));
+    expect(settingChangedEvents().single['properties'], {
+      'key': 'haptic_feedback',
+      'value': 'off',
+      'previous': 'on',
+      'source': 'settings',
+    });
+
+    // Turning ON fires one lightImpact confirmation beat.
+    await tester.tap(
+      find.bySemanticsIdentifier('settingsHapticFeedbackSwitch'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(AppHaptics.instance.isEnabled, isTrue);
+    expect(prefs.getBool(AppHaptics.prefsKey), isTrue);
+    expect(hapticCalls, ['HapticFeedbackType.lightImpact']);
+    expect(settingChangedEvents(), hasLength(2));
+    expect(settingChangedEvents().last['properties'], {
+      'key': 'haptic_feedback',
       'value': 'on',
       'previous': 'off',
       'source': 'settings',

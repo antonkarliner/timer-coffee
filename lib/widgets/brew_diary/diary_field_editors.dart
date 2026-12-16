@@ -1,4 +1,5 @@
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/services/haptics_service.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/visual/color_schemes.dart';
 import 'package:coffee_timer/utils/diary_tags.dart';
@@ -53,7 +54,11 @@ class DiaryTasteEditor extends StatelessWidget {
               index - 1,
               brightness,
             ).background,
-            onSelected: (_) => onChanged(index - 1),
+            onSelected: (_) {
+              final next = index - 1;
+              if (next != value) AppHaptics.tick();
+              onChanged(next);
+            },
           ),
       ],
     );

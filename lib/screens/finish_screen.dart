@@ -32,6 +32,7 @@ import '../services/advanced_features_service.dart';
 import '../services/engagement_budget_service.dart';
 import '../services/finish_slot_resolver.dart';
 import '../services/finish_support_prompt.dart';
+import '../services/haptics_service.dart';
 import '../services/layout_choice_prompt_service.dart';
 import '../services/onboarding_service.dart';
 import '../services/analytics_service.dart';
@@ -755,6 +756,13 @@ class _FinishScreenState extends State<FinishScreen> {
   /// stay separable in the data even when a user does both for one brew.
   Future<void> _tapRatingStar(double value) async {
     if (!_ratingRowReady) return;
+    if (value != _rating) {
+      if (value >= 5.0) {
+        AppHaptics.tap();
+      } else {
+        AppHaptics.tick();
+      }
+    }
     setState(() => _rating = value);
     final tap = ++_ratingTap;
     final provider = context.read<UserStatProvider>();

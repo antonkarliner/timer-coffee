@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
@@ -9,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/snow_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/analytics_service.dart';
+import '../../services/haptics_service.dart';
 import '../../services/settings_analytics.dart';
 import '../../theme/design_tokens.dart';
 import '../../widgets/base_buttons.dart';
@@ -36,6 +39,7 @@ class _SettingsAppearanceScreenState extends State<SettingsAppearanceScreen> {
     super.initState();
     _iconController = SettingsController();
     _iconController.initIconApi();
+    unawaited(AppHaptics.instance.load());
   }
 
   @override
@@ -63,6 +67,20 @@ class _SettingsAppearanceScreenState extends State<SettingsAppearanceScreen> {
     snowProvider.setSnowEffect(enabled);
     SettingsAnalytics.settingChanged(
       key: SettingKey.snowEffect,
+      value: SettingsAnalytics.onOff(enabled),
+      previous: SettingsAnalytics.onOff(previous),
+      source: SettingSource.settings,
+    );
+  }
+
+  void _setHapticFeedback(bool enabled) {
+    final previous = AppHaptics.instance.isEnabled;
+    unawaited(AppHaptics.instance.setEnabled(enabled));
+    if (enabled) {
+      AppHaptics.tap();
+    }
+    SettingsAnalytics.settingChanged(
+      key: SettingKey.hapticFeedback,
       value: SettingsAnalytics.onOff(enabled),
       previous: SettingsAnalytics.onOff(previous),
       source: SettingSource.settings,
@@ -172,6 +190,20 @@ class _SettingsAppearanceScreenState extends State<SettingsAppearanceScreen> {
               title: l10n.snow,
               value: snowProvider.isSnowing,
               onChanged: _setSnowEffect,
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: AppHaptics.instance.enabled,
+              builder: (context, hapticsEnabled, _) {
+                if (kIsWeb) return const SizedBox.shrink();
+                return SettingsSwitchRow(
+                  identifier: 'settingsHapticFeedbackSwitch',
+                  title: l10n.settingsHapticFeedback,
+                  subtitle: l10n.settingsHapticFeedbackSubtitle,
+                  value: hapticsEnabled,
+                  enableHaptics: false,
+                  onChanged: _setHapticFeedback,
+                );
+              },
             ),
           ],
         ),

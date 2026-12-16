@@ -1714,5 +1714,7 @@
   "supportReportRun": "Rapor hazırla",
   "supportReportCopy": "Raporu kopyala",
   "supportReportCopied": "Rapor kopyalandı",
-  "supportReportMailError": "E-posta açılamadı. Raporu kopyalayıp support@timer.coffee adresine gönderin."
+  "supportReportMailError": "E-posta açılamadı. Raporu kopyalayıp support@timer.coffee adresine gönderin.",
+  "settingsHapticFeedback": "Dokunsal geri bildirim",
+  "settingsHapticFeedbackSubtitle": "Dokunuşlar, kaydırıcılar ve demleme için hafif titreşim"
 }

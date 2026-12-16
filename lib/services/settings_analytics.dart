@@ -12,6 +12,7 @@ enum SettingKey {
   timeFormat('time_format'),
   appIcon('app_icon'),
   snowEffect('snow_effect'),
+  hapticFeedback('haptic_feedback'),
   brewAlerts('brew_alerts'),
   brewingMethodVisible('brewing_method_visible'),
   brewingMethodsReset('brewing_methods_reset'),

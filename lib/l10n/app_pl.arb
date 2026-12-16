@@ -1714,5 +1714,7 @@
   "supportReportRun": "Przygotuj raport",
   "supportReportCopy": "Kopiuj raport",
   "supportReportCopied": "Skopiowano raport",
-  "supportReportMailError": "Nie udało się otworzyć poczty. Skopiuj raport i wyślij go na support@timer.coffee."
+  "supportReportMailError": "Nie udało się otworzyć poczty. Skopiuj raport i wyślij go na support@timer.coffee.",
+  "settingsHapticFeedback": "Wibracje dotykowe",
+  "settingsHapticFeedbackSubtitle": "Subtelne wibracje przy stuknięciach, suwakach i parzeniu"
 }

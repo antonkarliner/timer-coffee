@@ -1714,5 +1714,7 @@
   "supportReportRun": "生成报告",
   "supportReportCopy": "复制报告",
   "supportReportCopied": "报告已复制",
-  "supportReportMailError": "无法打开邮件应用。请复制报告并发送至 support@timer.coffee。"
+  "supportReportMailError": "无法打开邮件应用。请复制报告并发送至 support@timer.coffee。",
+  "settingsHapticFeedback": "触感反馈",
+  "settingsHapticFeedbackSubtitle": "轻触、滑块和冲煮时的细腻振动"
 }

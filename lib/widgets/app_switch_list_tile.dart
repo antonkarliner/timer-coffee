@@ -1,5 +1,6 @@
 import 'package:animated_toggle_switch/animated_toggle_switch.dart';
 import 'package:flutter/material.dart';
+import '../services/haptics_service.dart';
 import '../theme/design_tokens.dart';
 
 /// App-standard replacement for [SwitchListTile].
@@ -12,6 +13,7 @@ class AppSwitchListTile extends StatelessWidget {
   final String? subtitle;
   final bool value;
   final ValueChanged<bool>? onChanged;
+  final bool enableHaptics;
 
   const AppSwitchListTile({
     super.key,
@@ -19,6 +21,7 @@ class AppSwitchListTile extends StatelessWidget {
     required this.value,
     this.subtitle,
     this.onChanged,
+    this.enableHaptics = true,
   });
 
   @override
@@ -44,8 +47,17 @@ class AppSwitchListTile extends StatelessWidget {
               ),
             )
           : null,
-      trailing: AppToggleSwitch(value: value, onChanged: onChanged),
-      onTap: onChanged != null ? () => onChanged!(!value) : null,
+      trailing: AppToggleSwitch(
+        value: value,
+        onChanged: onChanged,
+        enableHaptics: enableHaptics,
+      ),
+      onTap: onChanged != null
+          ? () {
+              if (enableHaptics) AppHaptics.tap();
+              onChanged!(!value);
+            }
+          : null,
     );
   }
 }
@@ -55,11 +67,13 @@ class AppSwitchListTile extends StatelessWidget {
 class AppToggleSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
+  final bool enableHaptics;
 
   const AppToggleSwitch({
     super.key,
     required this.value,
     required this.onChanged,
+    this.enableHaptics = true,
   });
 
   @override
@@ -89,7 +103,12 @@ class AppToggleSwitch extends StatelessWidget {
         borderRadius: BorderRadius.circular(trackHeight / 2),
         indicatorBorderRadius: BorderRadius.circular(indicatorSize.height / 2),
       ),
-      onChanged: onChanged != null ? (v) => onChanged!(v) : null,
+      onChanged: onChanged != null
+          ? (v) {
+              if (enableHaptics) AppHaptics.tap();
+              onChanged!(v);
+            }
+          : null,
     );
   }
 }

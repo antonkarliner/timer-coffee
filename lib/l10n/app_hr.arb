@@ -1828,5 +1828,7 @@
   "supportReportRun": "Pripremi izvješće",
   "supportReportCopy": "Kopiraj izvješće",
   "supportReportCopied": "Izvješće je kopirano",
-  "supportReportMailError": "Nije moguće otvoriti e-poštu. Kopirajte izvješće i pošaljite ga na support@timer.coffee."
+  "supportReportMailError": "Nije moguće otvoriti e-poštu. Kopirajte izvješće i pošaljite ga na support@timer.coffee.",
+  "settingsHapticFeedback": "Haptički odziv",
+  "settingsHapticFeedbackSubtitle": "Suptilna vibracija za dodire, klizače i pripremu kave"
 }

@@ -1828,5 +1828,7 @@
   "supportReportRun": "آماده‌سازی گزارش",
   "supportReportCopy": "کپی گزارش",
   "supportReportCopied": "گزارش کپی شد",
-  "supportReportMailError": "ایمیل باز نشد. گزارش را کپی کنید و به support@timer.coffee بفرستید."
+  "supportReportMailError": "ایمیل باز نشد. گزارش را کپی کنید و به support@timer.coffee بفرستید.",
+  "settingsHapticFeedback": "بازخورد لمسی",
+  "settingsHapticFeedbackSubtitle": "لرزش ملایم برای لمس‌ها، اسلایدرها و هنگام دم‌آوری"
 }

@@ -9,6 +9,7 @@ import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/controllers/stats_controller.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
+import 'package:coffee_timer/services/haptics_service.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 
 class StatsTimePeriodSelector extends StatelessWidget {
@@ -84,8 +85,10 @@ class StatsTimePeriodSelector extends StatelessWidget {
 
     void selectPeriod(TimePeriod value) {
       if (value == TimePeriod.custom) {
+        AppHaptics.tick();
         unawaited(_pickCustomRange(context, controller, userStatProvider));
       } else if (value != controller.selectedPeriod) {
+        AppHaptics.tick();
         controller.selectPeriod(userStatProvider, value);
         onChanged?.call();
       }

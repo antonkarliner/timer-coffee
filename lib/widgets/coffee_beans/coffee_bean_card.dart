@@ -7,6 +7,7 @@ import 'package:coffee_timer/theme/design_tokens.dart';
 
 import '../../app_router.gr.dart';
 import '../../providers/coffee_beans_provider.dart';
+import '../../services/haptics_service.dart';
 import '../../providers/database_provider.dart';
 import '../../models/coffee_beans_model.dart';
 import '../../models/ui_state/coffee_beans_sort_options.dart';
@@ -215,14 +216,21 @@ class CoffeeBeanCard extends StatelessWidget {
                                   : const Color(0xffc66564))
                             : null,
                       ),
-                      onPressed:
-                          onFavoriteToggle ??
-                          () async {
-                            await coffeeBeansProvider.toggleFavoriteStatus(
-                              bean.beansUuid,
-                              !bean.isFavorite,
-                            );
-                          },
+                      onPressed: () async {
+                        if (!bean.isFavorite) {
+                          AppHaptics.tap();
+                        } else {
+                          AppHaptics.tick();
+                        }
+                        if (onFavoriteToggle != null) {
+                          onFavoriteToggle!();
+                        } else {
+                          await coffeeBeansProvider.toggleFavoriteStatus(
+                            bean.beansUuid,
+                            !bean.isFavorite,
+                          );
+                        }
+                      },
                     ),
                   ],
                 ),

@@ -1714,5 +1714,7 @@
   "supportReportRun": "レポートを作成",
   "supportReportCopy": "レポートをコピー",
   "supportReportCopied": "レポートをコピーしました",
-  "supportReportMailError": "メールを開けませんでした。レポートをコピーして support@timer.coffee に送信してください。"
+  "supportReportMailError": "メールを開けませんでした。レポートをコピーして support@timer.coffee に送信してください。",
+  "settingsHapticFeedback": "触覚フィードバック",
+  "settingsHapticFeedbackSubtitle": "タップやスライダー、抽出時の繊細な振動"
 }

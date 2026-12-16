@@ -8,6 +8,7 @@ import 'package:coffee_timer/providers/user_stat_provider.dart';
 import 'package:coffee_timer/screens/extraction_calculator_screen.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/brew_markdown_export_service.dart';
+import 'package:coffee_timer/services/haptics_service.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/utils/diary_tags.dart';
 import 'package:coffee_timer/utils/grind_suggestions.dart';
@@ -1513,7 +1514,16 @@ class _RatingDialog extends StatelessWidget {
                 Icons.star,
                 color: Theme.of(context).colorScheme.primary,
               ),
-              onRatingUpdate: (rating) => onChanged(_NullableValue(rating)),
+              onRatingUpdate: (rating) {
+                if (rating != value.value) {
+                  if (rating >= 5.0) {
+                    AppHaptics.tap();
+                  } else {
+                    AppHaptics.tick();
+                  }
+                }
+                onChanged(_NullableValue(rating));
+              },
             ),
           ),
           const SizedBox(height: AppSpacing.sm),

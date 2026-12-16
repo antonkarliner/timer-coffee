@@ -140,6 +140,7 @@ void main() {
       'time_format',
       'app_icon',
       'snow_effect',
+      'haptic_feedback',
       'brew_alerts',
       'brewing_method_visible',
       'brewing_methods_reset',

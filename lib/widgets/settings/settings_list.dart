@@ -47,6 +47,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../services/haptics_service.dart';
 import '../../theme/design_tokens.dart';
 import '../app_bar_title.dart';
 import '../app_switch_list_tile.dart';
@@ -579,6 +580,7 @@ class SettingsSwitchRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.leading,
+    this.enableHaptics = true,
   });
 
   final String identifier;
@@ -587,6 +589,7 @@ class SettingsSwitchRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
   final Widget? leading;
+  final bool enableHaptics;
 
   @override
   Widget build(BuildContext context) {
@@ -598,8 +601,17 @@ class SettingsSwitchRow extends StatelessWidget {
         leading: leading,
         title: Text(title),
         subtitle: subtitle,
-        trailing: AppToggleSwitch(value: value, onChanged: onChanged),
-        onTap: onChanged == null ? null : () => onChanged!(!value),
+        trailing: AppToggleSwitch(
+          value: value,
+          onChanged: onChanged,
+          enableHaptics: enableHaptics,
+        ),
+        onTap: onChanged == null
+            ? null
+            : () {
+                if (enableHaptics) AppHaptics.tap();
+                onChanged!(!value);
+              },
         enabled: onChanged != null,
       ),
     );

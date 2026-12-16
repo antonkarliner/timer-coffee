@@ -1,12 +1,20 @@
 {
   "supportMilestoneTitle": "10 brews together",
-  "@supportMilestoneTitle": {"description": "Heading of the one-time Finish card at exactly ten recorded brews."},
+  "@supportMilestoneTitle": {
+    "description": "Heading of the one-time Finish card at exactly ten recorded brews."
+  },
   "supportMilestoneThanks": "It means a lot to me to be part of your coffee routine.\n— Anton",
-  "@supportMilestoneThanks": {"description": "A personal thank-you from Anton on the tenth brew."},
+  "@supportMilestoneThanks": {
+    "description": "A personal thank-you from Anton on the tenth brew."
+  },
   "supportMilestoneGive": "Donate once or monthly",
-  "@supportMilestoneGive": {"description": "Opens the donation screen with both options, without starting a payment."},
+  "@supportMilestoneGive": {
+    "description": "Opens the donation screen with both options, without starting a payment."
+  },
   "supportMilestoneAlready": "I already donate",
-  "@supportMilestoneAlready": {"description": "Dismisses Finish support prompts for people who already support the app, including elsewhere."},
+  "@supportMilestoneAlready": {
+    "description": "Dismisses Finish support prompts for people who already support the app, including elsewhere."
+  },
   "monthlySupport": "Monthly support",
   "oneTimeCoffee": "One-time coffee",
   "monthlySupportAeropress": "AeroPress Supporter",
@@ -33,7 +41,6 @@
   "scanUseAsCover": "Use as cover",
   "scanAddDate": "Add date",
   "scanNotNow": "Not now",
-
   "@@locale": "en",
   "beansStatsSectionTitle": "Bean stats",
   "totalBeansBrewedLabel": "Distinct coffees brewed",
@@ -45,7 +52,14 @@
   "topOriginsLabel": "Top origins",
   "topRegionsLabel": "Top regions",
   "lastrecipe": "Most Recently Used Recipe: {recipeName}",
-  "@lastrecipe": {"description": "Most recent recipe, used as the label, tooltip and accessible name.", "placeholders": {"recipeName": {"type": "String"}}},
+  "@lastrecipe": {
+    "description": "Most recent recipe, used as the label, tooltip and accessible name.",
+    "placeholders": {
+      "recipeName": {
+        "type": "String"
+      }
+    }
+  },
   "userRecipesTitle": "Your recipes",
   "userRecipesSectionCreated": "Created by you",
   "userRecipesSectionImported": "Imported by you",
@@ -85,7 +99,9 @@
   "lastGrindSuggestion": "Last time with this bean: {grind}",
   "@lastGrindSuggestion": {
     "placeholders": {
-      "grind": {"type": "String"}
+      "grind": {
+        "type": "String"
+      }
     }
   },
   "useGrindSuggestion": "Use",
@@ -98,9 +114,23 @@
   "brewingprocess": "Brewing Process",
   "step": "Step",
   "seconds": "{count, plural, =0{seconds} =1{second} other{seconds}}",
-  "@seconds": {"description": "Unit only. The caller supplies the number separately.", "placeholders": {"count": {"type": "int"}}},
+  "@seconds": {
+    "description": "Unit only. The caller supplies the number separately.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "finishmsg": "Thanks for brewing with Timer.Coffee! Enjoy your coffee.\nBrewing method: {method}",
-  "@finishmsg": {"description": "End of the brew. The method is a name such as V60 or French press.", "placeholders": {"method": {"type": "String"}}},
+  "@finishmsg": {
+    "description": "End of the brew. The method is a name such as V60 or French press.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
   "coffeefact": "Coffee Fact",
   "home": "Home",
   "appversion": "App Version",
@@ -123,9 +153,13 @@
   "settingsthemesystem": "Automatic",
   "settingslang": "Language",
   "settingsAppearanceTitle": "Appearance",
-  "@settingsAppearanceTitle": {"description": "Title of the Appearance settings page (theme, app icon and seasonal effects)."},
+  "@settingsAppearanceTitle": {
+    "description": "Title of the Appearance settings page (theme, app icon and seasonal effects)."
+  },
   "settingsLanguageRegionTitle": "Language & region",
-  "@settingsLanguageRegionTitle": {"description": "Title of the Language & region settings page (app language and date/time formats)."},
+  "@settingsLanguageRegionTitle": {
+    "description": "Title of the Language & region settings page (app language and date/time formats)."
+  },
   "settingsDateTimeFormat": "Date & time",
   "settingsDateFormatLabel": "Date format",
   "settingsTimeFormatLabel": "Time format",
@@ -199,7 +233,9 @@
   "@diaryOrphanedRecipeName": {
     "description": "Fallback title for a diary entry whose recipe row is missing; the brewing method is always known",
     "placeholders": {
-      "brewingMethod": {"type": "String"}
+      "brewingMethod": {
+        "type": "String"
+      }
     }
   },
   "pulseUserRecipe": "User recipe",
@@ -224,7 +260,14 @@
     }
   },
   "someoneJustBrewed": "Someone just brewed {recipeName}",
-  "@someoneJustBrewed": {"description": "Name of the recipe in the recent brew notification.", "placeholders": {"recipeName": {"type": "String"}}},
+  "@someoneJustBrewed": {
+    "description": "Name of the recipe in the recent brew notification.",
+    "placeholders": {
+      "recipeName": {
+        "type": "String"
+      }
+    }
+  },
   "pulseSomeoneBrewed": "Someone brewed {recipeName}",
   "@pulseSomeoneBrewed": {
     "description": "Feed card text for a brew event with recipe name placeholder",
@@ -384,7 +427,11 @@
   "roastDateConfirmPrompt": "Label shows “{rawText}” — please confirm",
   "@roastDateConfirmPrompt": {
     "description": "Inline hint under the roast date field when the scanned label printed an ambiguous date (e.g. no year). rawText is the date exactly as printed on the bag.",
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateNotFound": "Roast date wasn’t found. Want to add it?",
   "@roastDateNotFound": {
@@ -393,7 +440,11 @@
   "roastDateFromLabel": "From label: {rawText}",
   "@roastDateFromLabel": {
     "description": "Quiet caption under the roast date field showing the date exactly as printed on the scanned label",
-    "placeholders": { "rawText": { "type": "String" } }
+    "placeholders": {
+      "rawText": {
+        "type": "String"
+      }
+    }
   },
   "roastDateConfirmAction": "Confirm",
   "@roastDateConfirmAction": {
@@ -420,17 +471,29 @@
   "yes": "Yes",
   "selectedImages": "Selected Images",
   "aiScanPhotosTitle": "Photos for AI scan",
-  "@aiScanPhotosTitle": {"description": "Title of the unified photo review sheet before AI label analysis."},
+  "@aiScanPhotosTitle": {
+    "description": "Title of the unified photo review sheet before AI label analysis."
+  },
   "aiScanAddAnotherPhoto": "Add another photo",
-  "@aiScanAddAnotherPhoto": {"description": "Action that reopens the camera for an optional second coffee bag photo."},
+  "@aiScanAddAnotherPhoto": {
+    "description": "Action that reopens the camera for an optional second coffee bag photo."
+  },
   "aiScanPhotoGuidance": "Add another photo only if important coffee details are printed elsewhere on the bag.",
-  "@aiScanPhotoGuidance": {"description": "Guidance explaining when a second coffee bag photo is useful."},
+  "@aiScanPhotoGuidance": {
+    "description": "Guidance explaining when a second coffee bag photo is useful."
+  },
   "aiScanTokenNote": "Each photo uses 1 scan token.",
-  "@aiScanTokenNote": {"description": "Quota note shown before the user submits coffee bag photos for analysis."},
+  "@aiScanTokenNote": {
+    "description": "Quota note shown before the user submits coffee bag photos for analysis."
+  },
   "aiScanAnalyzePhoto": "Analyze photo",
-  "@aiScanAnalyzePhoto": {"description": "Primary action when one photo will be analyzed."},
+  "@aiScanAnalyzePhoto": {
+    "description": "Primary action when one photo will be analyzed."
+  },
   "aiScanAnalyzeTwoPhotos": "Analyze 2 photos",
-  "@aiScanAnalyzeTwoPhotos": {"description": "Primary action when two photos will be analyzed."},
+  "@aiScanAnalyzeTwoPhotos": {
+    "description": "Primary action when two photos will be analyzed."
+  },
   "aiScanKeepPhotosTitle": "Keep these photos in Photos",
   "aiScanKeepPhotosSubtitle": "Only camera photos from this scan will be copied.",
   "aiScanPhotosSaved": "{count, plural, =1{Photo saved to Photos.} other{{count} photos saved to Photos.}}",
@@ -1261,10 +1324,16 @@
   },
   "updatePictureError": "Failed to update profile picture.",
   "profilePhotoRejected": "This photo can’t be used as your profile picture. Choose another photo.",
-  "@profilePhotoRejected": {"description": "Photo rejected by moderation. Do not display the raw moderation result."},
+  "@profilePhotoRejected": {
+    "description": "Photo rejected by moderation. Do not display the raw moderation result."
+  },
   "webDescription": "Brew better coffee with Timer.Coffee.",
-  "@webDescription": {"description": "Page description for the web app."},
-  "@updatePictureError": {"description": "A profile picture update or removal failed."},
+  "@webDescription": {
+    "description": "Page description for the web app."
+  },
+  "@updatePictureError": {
+    "description": "A profile picture update or removal failed."
+  },
   "updatePictureSuccess": "Profile picture updated successfully!",
   "deletePictureTooltip": "Delete Picture",
   "account": "Account",
@@ -1349,7 +1418,9 @@
     "description": "Button text to make the recipe private"
   },
   "recipeUnpublishPending": "Making this recipe private is pending. Its link may still work until sync completes.",
-  "@recipeUnpublishPending": {"description": "Shown while making a public recipe private awaits server confirmation."},
+  "@recipeUnpublishPending": {
+    "description": "Shown while making a public recipe private awaits server confirmation."
+  },
   "recipeUnpublishSuccess": "Recipe unpublished successfully",
   "@recipeUnpublishSuccess": {
     "description": "Success message when a recipe is unpublished"
@@ -1370,27 +1441,81 @@
   "dateFieldClearButtonTooltip": "Clear date",
   "chipInputDuplicateError": "This tag is already added",
   "chipInputMaxTagsError": "Maximum number of tags reached ({maxChips})",
-  "@chipInputMaxTagsError": {"description": "Maximum number of tags allowed.", "placeholders": {"maxChips": {"type": "int", "format": "decimalPattern"}}},
+  "@chipInputMaxTagsError": {
+    "description": "Maximum number of tags allowed.",
+    "placeholders": {
+      "maxChips": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "chipInputHintText": "Add a tag...",
   "unitFieldRequiredError": "This field is required",
   "unitFieldInvalidNumberError": "Please enter a valid number",
   "unitFieldMinValueError": "Value must be at least {min}",
-  "@unitFieldMinValueError": {"description": "Lower limit for this field.", "placeholders": {"min": {"type": "num", "format": "decimalPattern"}}},
+  "@unitFieldMinValueError": {
+    "description": "Lower limit for this field.",
+    "placeholders": {
+      "min": {
+        "type": "num",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "unitFieldMaxValueError": "Value must be at most {max}",
-  "@unitFieldMaxValueError": {"description": "Upper limit for this field.", "placeholders": {"max": {"type": "num", "format": "decimalPattern"}}},
+  "@unitFieldMaxValueError": {
+    "description": "Upper limit for this field.",
+    "placeholders": {
+      "max": {
+        "type": "num",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "numericFieldRequiredError": "This field is required",
   "numericFieldInvalidNumberError": "Please enter a valid number",
   "numericFieldMinValueError": "Value must be at least {min}",
-  "@numericFieldMinValueError": {"description": "Lower limit for this field.", "placeholders": {"min": {"type": "num", "format": "decimalPattern"}}},
+  "@numericFieldMinValueError": {
+    "description": "Lower limit for this field.",
+    "placeholders": {
+      "min": {
+        "type": "num",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "numericFieldMaxValueError": "Value must be at most {max}",
-  "@numericFieldMaxValueError": {"description": "Upper limit for this field.", "placeholders": {"max": {"type": "num", "format": "decimalPattern"}}},
+  "@numericFieldMaxValueError": {
+    "description": "Upper limit for this field.",
+    "placeholders": {
+      "max": {
+        "type": "num",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "dropdownSearchHintText": "Type to search...",
   "dropdownSearchLoadingError": "Error loading suggestions: {error}",
-  "@dropdownSearchLoadingError": {"description": "Error while loading suggestions.", "placeholders": {"error": {"type": "String"}}},
+  "@dropdownSearchLoadingError": {
+    "description": "Error while loading suggestions.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "dropdownSearchNoResults": "No results found",
   "dropdownSearchLoading": "Searching...",
   "dropdownSearchUseCustomEntry": "Use \"{currentQuery}\"",
-  "@dropdownSearchUseCustomEntry": {"description": "Use the search text as a custom entry.", "placeholders": {"currentQuery": {"type": "String"}}},
+  "@dropdownSearchUseCustomEntry": {
+    "description": "Use the search text as a custom entry.",
+    "placeholders": {
+      "currentQuery": {
+        "type": "String"
+      }
+    }
+  },
   "requiredInfoSubtitle": "* Required",
   "inventoryWeightExample": "e.g., 250.5",
   "unsavedChangesTitle": "Unsaved Changes",
@@ -1498,7 +1623,15 @@
     }
   },
   "holidayGiftBoxEndsInDays": "{days, plural, =0{Ends today} =1{Ends tomorrow} other{Ends in {days} days}}",
-  "@holidayGiftBoxEndsInDays": {"description": "Relative expiry label for Gift Box offers (used when the offer ends within 7 days).", "placeholders": {"days": {"type": "int", "format": "decimalPattern"}}},
+  "@holidayGiftBoxEndsInDays": {
+    "description": "Relative expiry label for Gift Box offers (used when the offer ends within 7 days).",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "holidayGiftBoxValidWhileAvailable": "Valid while available",
   "holidayGiftBoxUpdated": "Updated {date}",
   "@holidayGiftBoxUpdated": {
@@ -1883,8 +2016,14 @@
   "@settingsMethodsShownCount": {
     "description": "Summary for the Settings root row: how many brewing methods are shown out of the total (e.g. 12 of 30 methods)",
     "placeholders": {
-      "shown": {"type": "int", "format": "decimalPattern"},
-      "total": {"type": "int", "format": "decimalPattern"}
+      "shown": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "settingsPrivacyDataTitle": "Privacy & data",
@@ -2093,7 +2232,9 @@
   },
   "moderationRulesBody": "Content you share on Timer.Coffee is automatically reviewed. Submissions may be rejected if they contain:\n\n- **Links or contact details** — URLs, phone numbers, email addresses, or any obfuscated versions\n- **Hateful or offensive content** — hate speech, harassment, or discrimination of any kind\n- **Explicit content** — sexually explicit material or graphic descriptions of violence\n- **Dangerous content** — promotion of self-harm or other dangerous activities\n\nThese rules apply when publishing a recipe (private recipes are not reviewed), to bean review text, your display name, and profile pictures. Ratings and other non-text fields are not affected.\n\nIf your submission is rejected, you'll see a reason and can edit and resubmit. There is no manual appeal process — if you believe the rejection was a mistake, try rephrasing your content.",
   "originalRecipeByPrefix": "Original recipe by ",
-  "@originalRecipeByPrefix": {"description": "Attribution for the original author of a recipe adaptation. Followed by the author name."},
+  "@originalRecipeByPrefix": {
+    "description": "Attribution for the original author of a recipe adaptation. Followed by the author name."
+  },
   "recipeByPrefix": "Recipe by ",
   "@recipeByPrefix": {
     "description": "Prefix shown before the roaster name attribution on recipe detail. Trailing space is intentional."
@@ -2837,20 +2978,38 @@
   "diaryMethods": "Methods",
   "diaryBeans": "Beans",
   "diaryAnyBean": "Any bean",
-  "@diaryAnyBean": {"description": "Summary shown when the Brew Diary bean filter has no selected beans."},
+  "@diaryAnyBean": {
+    "description": "Summary shown when the Brew Diary bean filter has no selected beans."
+  },
   "diarySelectedBeanCount": "{count, plural, one{{count} coffee selected} other{{count} coffees selected}}",
   "@diarySelectedBeanCount": {
     "description": "Summary of the number of beans selected in the Brew Diary filter.",
-    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "3"}}
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      }
+    }
   },
   "diaryChooseBeans": "Choose beans",
-  "@diaryChooseBeans": {"description": "Title of the Brew Diary bean filter chooser."},
+  "@diaryChooseBeans": {
+    "description": "Title of the Brew Diary bean filter chooser."
+  },
   "diaryBeanSearch": "Search beans and roasters",
-  "@diaryBeanSearch": {"description": "Label for searching beans and roasters in the Brew Diary filter."},
+  "@diaryBeanSearch": {
+    "description": "Label for searching beans and roasters in the Brew Diary filter."
+  },
   "diaryBeanCount": "{count, plural, one{{count} coffee} other{{count} coffees}}",
   "@diaryBeanCount": {
     "description": "Number of beans available for a roaster in the Brew Diary filter.",
-    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "12"}}
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "12"
+      }
+    }
   },
   "diaryOrigins": "Origins",
   "diaryRating": "Rating",
@@ -2860,13 +3019,21 @@
   "diaryHasExtraction": "Has extraction",
   "diaryNoMatches": "No brews match these filters.",
   "diaryLoadError": "We couldn't load your Brew Diary.",
-  "@diaryLoadError": {"description": "Generic message shown when Brew Diary entries fail to load."},
+  "@diaryLoadError": {
+    "description": "Generic message shown when Brew Diary entries fail to load."
+  },
   "diaryAxisTimeline": "Timeline",
-  "@diaryAxisTimeline": {"description": "Axis control option that shows individual brews chronologically."},
-      "diaryGroupByBean": "By bean",
-  "@diaryGroupByBean": {"description": "Groups brew diary entries by coffee bean."},
+  "@diaryAxisTimeline": {
+    "description": "Axis control option that shows individual brews chronologically."
+  },
+  "diaryGroupByBean": "By bean",
+  "@diaryGroupByBean": {
+    "description": "Groups brew diary entries by coffee bean."
+  },
   "beanJourneyTitle": "Bean Journey",
-  "@beanJourneyTitle": {"description": "Title of the shortcut and screen showing the Brew Diary journey for one linked coffee-bean record."},
+  "@beanJourneyTitle": {
+    "description": "Title of the shortcut and screen showing the Brew Diary journey for one linked coffee-bean record."
+  },
   "beanJourneyLastBrewed": "Last brewed {date}",
   "@beanJourneyLastBrewed": {
     "description": "Last-brewed date shown in the bean-record Journey shortcut.",
@@ -2878,75 +3045,146 @@
     }
   },
   "beanJourneyNoBrews": "No linked brews found for these beans.",
-  "@beanJourneyNoBrews": {"description": "Empty state for a direct bean Journey route when the bean no longer has linked brews."},
-          "diaryGroupDialedIn": "Dialed in",
-  "@diaryGroupDialedIn": {"description": "Status for a brew group whose latest brew is balanced or highly rated."},
+  "@beanJourneyNoBrews": {
+    "description": "Empty state for a direct bean Journey route when the bean no longer has linked brews."
+  },
+  "diaryGroupDialedIn": "Dialed in",
+  "@diaryGroupDialedIn": {
+    "description": "Status for a brew group whose latest brew is balanced or highly rated."
+  },
   "diaryGroupDialingIn": "Dialing in",
-  "@diaryGroupDialingIn": {"description": "Status for a brew group still being adjusted."},
+  "@diaryGroupDialingIn": {
+    "description": "Status for a brew group still being adjusted."
+  },
   "diaryGroupBrewCount": "{count, plural, =1{1 brew} other{{count} brews}}",
   "@diaryGroupBrewCount": {
     "description": "Number of brews in a diary group.",
-    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "12"}}
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "12"
+      }
+    }
   },
   "diaryMonthBrews": "{count, plural, =1{1 brew} other{{count} brews}}",
   "@diaryMonthBrews": {
     "description": "Compact brew count in the monthly diary almanac.",
-    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "18"}}
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "18"
+      }
+    }
   },
   "diaryMonthStreakDays": "{count, plural, =1{1 day 🔥} other{{count} days 🔥}}",
   "@diaryMonthStreakDays": {
     "description": "Celebratory longest daily brewing streak in a month.",
-    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "6"}}
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "6"
+      }
+    }
   },
   "diaryMonthActiveDays": "{count, plural, =1{1 active day} other{{count} active days}}",
   "@diaryMonthActiveDays": {
     "description": "Number of distinct days with a brew in the displayed month.",
-    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "12"}}
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "12"
+      }
+    }
   },
   "diaryFullStats": "Full stats",
-  "@diaryFullStats": {"description": "Action opening the full statistics screen from the monthly diary almanac."},
+  "@diaryFullStats": {
+    "description": "Action opening the full statistics screen from the monthly diary almanac."
+  },
   "diaryMonthStripExpand": "Expand monthly almanac",
-  "@diaryMonthStripExpand": {"description": "Accessibility label for expanding the monthly diary almanac."},
+  "@diaryMonthStripExpand": {
+    "description": "Accessibility label for expanding the monthly diary almanac."
+  },
   "diaryMonthStripCollapse": "Collapse monthly almanac",
-  "@diaryMonthStripCollapse": {"description": "Accessibility label for collapsing the monthly diary almanac."},
+  "@diaryMonthStripCollapse": {
+    "description": "Accessibility label for collapsing the monthly diary almanac."
+  },
   "diaryPreviousMonth": "Previous month",
-  "@diaryPreviousMonth": {"description": "Tooltip for showing the previous diary month."},
+  "@diaryPreviousMonth": {
+    "description": "Tooltip for showing the previous diary month."
+  },
   "diaryNextMonth": "Next month",
   "diaryBackToCalendar": "Back to calendar",
-  "@diaryBackToCalendar": {"description": "Tooltip and accessible label for returning to the Brew Diary calendar."},
-  "@diaryNextMonth": {"description": "Tooltip for showing the next diary month."},
+  "@diaryBackToCalendar": {
+    "description": "Tooltip and accessible label for returning to the Brew Diary calendar."
+  },
+  "@diaryNextMonth": {
+    "description": "Tooltip for showing the next diary month."
+  },
   "diaryOnThisDayTitle": "{years, plural, =1{On this day · 1 year ago} other{On this day · {years} years ago}}",
   "@diaryOnThisDayTitle": {
     "description": "Title for a diary memory from the same calendar date in a previous year.",
-    "placeholders": {"years": {"type": "int", "format": "decimalPattern", "example": "2"}}
+    "placeholders": {
+      "years": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "2"
+      }
+    }
   },
   "diaryOnThisDaySubtitle": "{label} · {method}",
   "@diaryOnThisDaySubtitle": {
     "description": "Bean or recipe and brewing method shown on an on-this-day memory card.",
     "placeholders": {
-      "label": {"type": "String", "example": "Ethiopia Guji"},
-      "method": {"type": "String", "example": "V60"}
+      "label": {
+        "type": "String",
+        "example": "Ethiopia Guji"
+      },
+      "method": {
+        "type": "String",
+        "example": "V60"
+      }
     }
   },
   "diaryWeekOf": "Week of {date}",
   "@diaryWeekOf": {
     "description": "Title for a weekly diary digest, followed by the Monday starting date.",
-    "placeholders": {"date": {"type": "String", "example": "Jul 13, 2026"}}
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Jul 13, 2026"
+      }
+    }
   },
   "diaryWeekBest": "best: {label} ★{rating}",
   "@diaryWeekBest": {
     "description": "Best-rated cup in a compact weekly diary digest.",
     "placeholders": {
-      "label": {"type": "String", "example": "Ethiopia Guji"},
-      "rating": {"type": "String", "example": "4.5"}
+      "label": {
+        "type": "String",
+        "example": "Ethiopia Guji"
+      },
+      "rating": {
+        "type": "String",
+        "example": "4.5"
+      }
     }
   },
   "diaryDialedIn": "Dialed in {bean} on {method}",
   "@diaryDialedIn": {
     "description": "Celebratory weekly digest fact for a bean successfully dialed in with a brewing method.",
     "placeholders": {
-      "bean": {"type": "String", "example": "Ethiopia Guji"},
-      "method": {"type": "String", "example": "V60"}
+      "bean": {
+        "type": "String",
+        "example": "Ethiopia Guji"
+      },
+      "method": {
+        "type": "String",
+        "example": "V60"
+      }
     }
   },
   "brewAgain": "Brew again",
@@ -2954,374 +3192,951 @@
     "description": "Action that starts a new brew using the values from a logged brew."
   },
   "diaryBrewNotFound": "This brew could not be found.",
-  "@diaryBrewNotFound": {"description": "Feedback shown when a brew diary deep-link target no longer exists."},
+  "@diaryBrewNotFound": {
+    "description": "Feedback shown when a brew diary deep-link target no longer exists."
+  },
   "diaryFiltersClearedForDay": "Filters were cleared to show this day.",
-  "@diaryFiltersClearedForDay": {"description": "Feedback shown when diary filters are cleared so a heatmap day can be displayed."},
-      "journeyHeld": "{field} held",
-  "@journeyHeld": {"description": "Delta chip indicating that a brew value was unchanged.", "placeholders": {"field": {"type": "String", "example": "Grind size"}}},
-      "journeyCompare": "Compare",
-  "@journeyCompare": {"description": "Action to compare two brew attempts."},
+  "@diaryFiltersClearedForDay": {
+    "description": "Feedback shown when diary filters are cleared so a heatmap day can be displayed."
+  },
+  "journeyHeld": "{field} held",
+  "@journeyHeld": {
+    "description": "Delta chip indicating that a brew value was unchanged.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Grind size"
+      }
+    }
+  },
+  "journeyCompare": "Compare",
+  "@journeyCompare": {
+    "description": "Action to compare two brew attempts."
+  },
   "journeyCompareTitle": "Compare brews",
-  "@journeyCompareTitle": {"description": "Title of the brew attempt comparison sheet."},
+  "@journeyCompareTitle": {
+    "description": "Title of the brew attempt comparison sheet."
+  },
   "journeySelectTwo": "Select two brews",
-  "@journeySelectTwo": {"description": "Instruction in the brew attempt comparison sheet."},
+  "@journeySelectTwo": {
+    "description": "Instruction in the brew attempt comparison sheet."
+  },
   "journeyBestCup": "Best cup",
-  "@journeyBestCup": {"description": "Pin shown on the highest-rated brew in a journey."},
-      "journeyRatioDelta": "Ratio change {delta}",
-  "@journeyRatioDelta": {"description": "Signed change in brew ratio between consecutive attempts.", "placeholders": {"delta": {"type": "String", "example": "+0.5"}}},
+  "@journeyBestCup": {
+    "description": "Pin shown on the highest-rated brew in a journey."
+  },
+  "journeyRatioDelta": "Ratio change {delta}",
+  "@journeyRatioDelta": {
+    "description": "Signed change in brew ratio between consecutive attempts.",
+    "placeholders": {
+      "delta": {
+        "type": "String",
+        "example": "+0.5"
+      }
+    }
+  },
   "journeyProgress": "Progress",
-  "@journeyProgress": {"description": "Title of the method-specific progress section in a bean journey."},
+  "@journeyProgress": {
+    "description": "Title of the method-specific progress section in a bean journey."
+  },
   "journeyEvaluatedCount": "{evaluated} of {total} evaluated",
   "@journeyEvaluatedCount": {
     "description": "Summary of evaluated brews out of all brews in a bean journey.",
     "placeholders": {
-      "evaluated": {"type": "int", "format": "decimalPattern", "example": "4"},
-      "total": {"type": "int", "format": "decimalPattern", "example": "12"}
+      "evaluated": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "4"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "12"
+      }
     }
   },
   "journeyEvaluatedBrewCount": "{count, plural, =0{Not evaluated} =1{1 evaluated} other{{count} evaluated}}",
   "@journeyEvaluatedBrewCount": {
     "description": "Evaluated-brew count or unrated state shown for a brewing method.",
-    "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "3"}}
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      }
+    }
   },
   "journeyEvaluateLatest": "Evaluate latest",
-  "@journeyEvaluateLatest": {"description": "Action to rate the latest brew made with the selected method."},
+  "@journeyEvaluateLatest": {
+    "description": "Action to rate the latest brew made with the selected method."
+  },
   "journeyEditLatestRating": "Edit latest rating",
-  "@journeyEditLatestRating": {"description": "Action to edit the rating of the latest brew made with the selected method."},
+  "@journeyEditLatestRating": {
+    "description": "Action to edit the rating of the latest brew made with the selected method."
+  },
   "journeyChanged": "{field} changed",
-  "@journeyChanged": {"description": "Accessibility description for a changed field in a brew comparison.", "placeholders": {"field": {"type": "String", "example": "Grind size"}}},
+  "@journeyChanged": {
+    "description": "Accessibility description for a changed field in a brew comparison.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Grind size"
+      }
+    }
+  },
   "journeyBetterTaste": "Better taste result",
-  "@journeyBetterTaste": {"description": "Accessibility label for the preferable taste result when Balanced is compared with Sour or Bitter."},
+  "@journeyBetterTaste": {
+    "description": "Accessibility label for the preferable taste result when Balanced is compared with Sour or Bitter."
+  },
   "journeyMethodSelectorLabel": "Show progress for",
-  "@journeyMethodSelectorLabel": {"description": "Visible label and accessibility label for the brewing-method selector that scopes only journey progress."},
+  "@journeyMethodSelectorLabel": {
+    "description": "Visible label and accessibility label for the brewing-method selector that scopes only journey progress."
+  },
   "journeyProgressChartLabel": "{method} progress. Brews rated: {evaluated} of {total}.",
   "@journeyProgressChartLabel": {
     "description": "Accessibility summary for a method-specific brew progress chart.",
     "placeholders": {
-      "method": {"type": "String", "example": "V60"},
-      "evaluated": {"type": "int", "format": "decimalPattern", "example": "3"},
-      "total": {"type": "int", "format": "decimalPattern", "example": "6"}
+      "method": {
+        "type": "String",
+        "example": "V60"
+      },
+      "evaluated": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "6"
+      }
     }
   },
   "brewDiaryEditAmounts": "Edit dose and water",
-  "@brewDiaryEditAmounts": {"description": "Title and accessible action for editing a diary entry dose and water together."},
+  "@brewDiaryEditAmounts": {
+    "description": "Title and accessible action for editing a diary entry dose and water together."
+  },
   "brewDiaryEditGrind": "Edit grind size",
-  "@brewDiaryEditGrind": {"description": "Title and accessible action for editing a diary entry grind size."},
+  "@brewDiaryEditGrind": {
+    "description": "Title and accessible action for editing a diary entry grind size."
+  },
   "brewDiaryEditTemperature": "Edit water temperature",
-  "@brewDiaryEditTemperature": {"description": "Title and accessible action for editing a diary entry water temperature."},
+  "@brewDiaryEditTemperature": {
+    "description": "Title and accessible action for editing a diary entry water temperature."
+  },
   "brewDiaryEditTaste": "Edit taste",
-  "@brewDiaryEditTaste": {"description": "Title and accessible action for editing a diary entry taste balance."},
+  "@brewDiaryEditTaste": {
+    "description": "Title and accessible action for editing a diary entry taste balance."
+  },
   "brewDiaryEditNotes": "Edit notes",
-  "@brewDiaryEditNotes": {"description": "Title and accessible action for editing diary notes."},
+  "@brewDiaryEditNotes": {
+    "description": "Title and accessible action for editing diary notes."
+  },
   "brewDiaryRateThisBrew": "Rate this brew",
-  "@brewDiaryRateThisBrew": {"description": "Title for the focused diary rating dialog."},
+  "@brewDiaryRateThisBrew": {
+    "description": "Title for the focused diary rating dialog."
+  },
   "brewDiaryNotRated": "Not rated",
-  "@brewDiaryNotRated": {"description": "Label for a diary entry without a rating."},
+  "@brewDiaryNotRated": {
+    "description": "Label for a diary entry without a rating."
+  },
   "brewDiarySaveFailed": "Could not save changes. Try again.",
-  "@brewDiarySaveFailed": {"description": "Generic inline error shown when a focused diary edit cannot be saved."},
+  "@brewDiarySaveFailed": {
+    "description": "Generic inline error shown when a focused diary edit cannot be saved."
+  },
   "brewDiaryEditTags": "Edit tags",
-  "@brewDiaryEditTags": {"description": "Title and accessible action for editing diary entry tags."},
+  "@brewDiaryEditTags": {
+    "description": "Title and accessible action for editing diary entry tags."
+  },
   "diaryTags": "Tags",
-  "@diaryTags": {"description": "Label for the custom tags field on a brew diary entry."},
+  "@diaryTags": {
+    "description": "Label for the custom tags field on a brew diary entry."
+  },
   "diaryTagsHint": "Add a tag",
-  "@diaryTagsHint": {"description": "Hint text for the diary entry tag input field."},
+  "@diaryTagsHint": {
+    "description": "Hint text for the diary entry tag input field."
+  },
   "finishEvalSheetTitle": "Rate this brew",
-  "@finishEvalSheetTitle": {"description": "Title of the compact brew-evaluation sheet opened from the finish screen's star row."},
+  "@finishEvalSheetTitle": {
+    "description": "Title of the compact brew-evaluation sheet opened from the finish screen's star row."
+  },
   "finishEvalSheetRateBeansSection": "Rate the beans",
-  "@finishEvalSheetRateBeansSection": {"description": "Section header for the optional bean-review step shown inside the brew-evaluation sheet (plan 039, Item B2), above the reused bean-review nudge title/subtitle."},
+  "@finishEvalSheetRateBeansSection": {
+    "description": "Section header for the optional bean-review step shown inside the brew-evaluation sheet (plan 039, Item B2), above the reused bean-review nudge title/subtitle."
+  },
   "failedToLoadData": "Failed to load data.",
-  "@failedToLoadData": {"description": "Generic message shown when a reusable data-backed input cannot load its options."},
+  "@failedToLoadData": {
+    "description": "Generic message shown when a reusable data-backed input cannot load its options."
+  },
   "tagAlreadyAdded": "“{tag}” is already added.",
-  "@tagAlreadyAdded": {"description": "Feedback shown when a user tries to add a duplicate tag.", "placeholders": {"tag": {"type": "String", "example": "fruity"}}},
+  "@tagAlreadyAdded": {
+    "description": "Feedback shown when a user tries to add a duplicate tag.",
+    "placeholders": {
+      "tag": {
+        "type": "String",
+        "example": "fruity"
+      }
+    }
+  },
   "favoriteRecipeRemoved": "Recipe removed from favorites.",
-  "@favoriteRecipeRemoved": {"description": "Undo snackbar after a recipe is removed from favorites."},
+  "@favoriteRecipeRemoved": {
+    "description": "Undo snackbar after a recipe is removed from favorites."
+  },
   "favoriteRecipesLoadFailed": "Could not load favorite recipes.",
-  "@favoriteRecipesLoadFailed": {"description": "Error shown when the favorite-recipes screen cannot load its recipes."},
+  "@favoriteRecipesLoadFailed": {
+    "description": "Error shown when the favorite-recipes screen cannot load its recipes."
+  },
   "invalidEmailFormat": "Enter a valid email address.",
-  "@invalidEmailFormat": {"description": "Validation feedback shown for an invalid email address."},
+  "@invalidEmailFormat": {
+    "description": "Validation feedback shown for an invalid email address."
+  },
   "iconChangeFailed": "Could not change the app icon to {iconName}.",
-  "@iconChangeFailed": {"description": "Feedback shown when selecting an alternate app icon fails.", "placeholders": {"iconName": {"type": "String", "example": "Legacy"}}},
+  "@iconChangeFailed": {
+    "description": "Feedback shown when selecting an alternate app icon fails.",
+    "placeholders": {
+      "iconName": {
+        "type": "String",
+        "example": "Legacy"
+      }
+    }
+  },
   "coffeeBeansSaveFailed": "Could not save the coffee beans. Try again.",
-  "@coffeeBeansSaveFailed": {"description": "Feedback shown when a new coffee-bean record cannot be saved."},
+  "@coffeeBeansSaveFailed": {
+    "description": "Feedback shown when a new coffee-bean record cannot be saved."
+  },
   "brewEntrySaveFailed": "Could not save the brew entry. Try again.",
-  "@brewEntrySaveFailed": {"description": "Feedback shown when a manual brew entry cannot be saved."},
+  "@brewEntrySaveFailed": {
+    "description": "Feedback shown when a manual brew entry cannot be saved."
+  },
   "privacyPolicyTitle": "Privacy policy",
-  "@privacyPolicyTitle": {"description": "Title of the privacy policy row in Settings › Privacy & data and of the policy section on the About screen."},
+  "@privacyPolicyTitle": {
+    "description": "Title of the privacy policy row in Settings › Privacy & data and of the policy section on the About screen."
+  },
   "privacyPolicyLoadFailed": "Could not load the Privacy Policy.",
-  "@privacyPolicyLoadFailed": {"description": "Error shown when the bundled Privacy Policy document cannot be loaded."},
+  "@privacyPolicyLoadFailed": {
+    "description": "Error shown when the bundled Privacy Policy document cannot be loaded."
+  },
   "userNotFound": "User not found.",
-  "@userNotFound": {"description": "Error shown when an account profile cannot be resolved for a user ID."},
+  "@userNotFound": {
+    "description": "Error shown when an account profile cannot be resolved for a user ID."
+  },
   "profileLoadCached": "Could not refresh the profile. Showing saved data.",
-  "@profileLoadCached": {"description": "Feedback shown when profile refresh fails but saved profile data is available."},
+  "@profileLoadCached": {
+    "description": "Feedback shown when profile refresh fails but saved profile data is available."
+  },
   "userRecipeUnpublishTooltip": "Make recipe private",
-  "@userRecipeUnpublishTooltip": {"description": "Tooltip for removing a user recipe from public visibility."},
+  "@userRecipeUnpublishTooltip": {
+    "description": "Tooltip for removing a user recipe from public visibility."
+  },
   "userRecipeDeleteTooltip": "Delete recipe",
-  "@userRecipeDeleteTooltip": {"description": "Tooltip for permanently deleting a user recipe."},
+  "@userRecipeDeleteTooltip": {
+    "description": "Tooltip for permanently deleting a user recipe."
+  },
   "unknownProduct": "Unknown product",
-  "@unknownProduct": {"description": "Fallback label for an in-app purchase product whose title is unavailable."},
+  "@unknownProduct": {
+    "description": "Fallback label for an in-app purchase product whose title is unavailable."
+  },
   "roasterLogoSemantic": "Logo for {roaster}",
-  "@roasterLogoSemantic": {"description": "Accessibility label for a roaster logo.", "placeholders": {"roaster": {"type": "String", "example": "Coffee Collective"}}},
+  "@roasterLogoSemantic": {
+    "description": "Accessibility label for a roaster logo.",
+    "placeholders": {
+      "roaster": {
+        "type": "String",
+        "example": "Coffee Collective"
+      }
+    }
+  },
   "coffeeBeanNameSemantic": "Coffee bean: {name}",
-  "@coffeeBeanNameSemantic": {"description": "Accessibility label for the name of a coffee-bean record.", "placeholders": {"name": {"type": "String", "example": "Ethiopia Guji"}}},
+  "@coffeeBeanNameSemantic": {
+    "description": "Accessibility label for the name of a coffee-bean record.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ethiopia Guji"
+      }
+    }
+  },
   "roasterNameSemantic": "Roaster: {roaster}",
-  "@roasterNameSemantic": {"description": "Accessibility label for the roaster on a coffee-bean record.", "placeholders": {"roaster": {"type": "String", "example": "Coffee Collective"}}},
+  "@roasterNameSemantic": {
+    "description": "Accessibility label for the roaster on a coffee-bean record.",
+    "placeholders": {
+      "roaster": {
+        "type": "String",
+        "example": "Coffee Collective"
+      }
+    }
+  },
   "beanOriginSemantic": "Origin: {origin}",
-  "@beanOriginSemantic": {"description": "Accessibility label for the origin on a coffee-bean record.", "placeholders": {"origin": {"type": "String", "example": "Ethiopia"}}},
+  "@beanOriginSemantic": {
+    "description": "Accessibility label for the origin on a coffee-bean record.",
+    "placeholders": {
+      "origin": {
+        "type": "String",
+        "example": "Ethiopia"
+      }
+    }
+  },
   "quickStatisticsSemantic": "Quick statistics",
-  "@quickStatisticsSemantic": {"description": "Accessibility label for the quick-statistics section on a coffee-bean record."},
+  "@quickStatisticsSemantic": {
+    "description": "Accessibility label for the quick-statistics section on a coffee-bean record."
+  },
   "notificationChannelGeneralName": "General",
-  "@notificationChannelGeneralName": {"description": "Name of the Android notification channel for general app notifications."},
+  "@notificationChannelGeneralName": {
+    "description": "Name of the Android notification channel for general app notifications."
+  },
   "notificationChannelGeneralDescription": "General app notifications",
-  "@notificationChannelGeneralDescription": {"description": "Description of the Android notification channel for general app notifications."},
+  "@notificationChannelGeneralDescription": {
+    "description": "Description of the Android notification channel for general app notifications."
+  },
   "notificationChannelBrewingName": "Brewing timer",
-  "@notificationChannelBrewingName": {"description": "Name of the Android notification channel for an active brewing timer."},
+  "@notificationChannelBrewingName": {
+    "description": "Name of the Android notification channel for an active brewing timer."
+  },
   "notificationChannelBrewingDescription": "Shows brewing progress during an active brew",
-  "@notificationChannelBrewingDescription": {"description": "Description of the Android notification channel for an active brewing timer."},
+  "@notificationChannelBrewingDescription": {
+    "description": "Description of the Android notification channel for an active brewing timer."
+  },
   "liveActivityPaused": "Paused",
-  "@liveActivityPaused": {"description": "Paused state shown in the iOS brewing Live Activity."},
+  "@liveActivityPaused": {
+    "description": "Paused state shown in the iOS brewing Live Activity."
+  },
   "liveActivityStepProgress": "Step {current} of {total}",
-  "@liveActivityStepProgress": {"description": "Compact current-step progress shown in the iOS brewing Live Activity.", "placeholders": {"current": {"type": "int", "format": "decimalPattern", "example": "2"}, "total": {"type": "int", "format": "decimalPattern", "example": "5"}}},
+  "@liveActivityStepProgress": {
+    "description": "Compact current-step progress shown in the iOS brewing Live Activity.",
+    "placeholders": {
+      "current": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "2"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      }
+    }
+  },
   "liveUpdateStepDescription": "Step {current} of {total} · {description}",
-  "@liveUpdateStepDescription": {"description": "Current-step summary shown in an Android brewing Live Update.", "placeholders": {"current": {"type": "int", "format": "decimalPattern", "example": "2"}, "total": {"type": "int", "format": "decimalPattern", "example": "5"}, "description": {"type": "String", "example": "Pour slowly"}}},
+  "@liveUpdateStepDescription": {
+    "description": "Current-step summary shown in an Android brewing Live Update.",
+    "placeholders": {
+      "current": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "2"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      },
+      "description": {
+        "type": "String",
+        "example": "Pour slowly"
+      }
+    }
+  },
   "dataExportTileTitle": "Export your data",
-  "@dataExportTileTitle": {"description": "Settings row title for the self-serve data export flow."},
+  "@dataExportTileTitle": {
+    "description": "Settings row title for the self-serve data export flow."
+  },
   "dataExportTileSubtitle": "Emails you a copy of your brews, beans, and recipes",
-  "@dataExportTileSubtitle": {"description": "Short explainer subtitle under the data export settings row."},
+  "@dataExportTileSubtitle": {
+    "description": "Short explainer subtitle under the data export settings row."
+  },
   "dataExportEmailDialogTitle": "Confirm export destination",
-  "@dataExportEmailDialogTitle": {"description": "Title of the first data-export dialog, where the user enters the email to send the export to."},
+  "@dataExportEmailDialogTitle": {
+    "description": "Title of the first data-export dialog, where the user enters the email to send the export to."
+  },
   "dataExportEmailDialogBody": "We'll email a confirmation code to this address before sending your data. This does not sign you in or change your account.",
-  "@dataExportEmailDialogBody": {"description": "Explainer body in the data-export email dialog, clarifying this is not a sign-in flow."},
+  "@dataExportEmailDialogBody": {
+    "description": "Explainer body in the data-export email dialog, clarifying this is not a sign-in flow."
+  },
   "dataExportEmailFieldLabel": "Destination email",
-  "@dataExportEmailFieldLabel": {"description": "Label for the email field in the data-export destination dialog."},
+  "@dataExportEmailFieldLabel": {
+    "description": "Label for the email field in the data-export destination dialog."
+  },
   "dataExportEmailFieldHint": "you@example.com",
-  "@dataExportEmailFieldHint": {"description": "Hint text for the email field in the data-export destination dialog."},
+  "@dataExportEmailFieldHint": {
+    "description": "Hint text for the email field in the data-export destination dialog."
+  },
   "dataExportSendCodeButton": "Send code",
-  "@dataExportSendCodeButton": {"description": "Button label to request a data-export confirmation code."},
+  "@dataExportSendCodeButton": {
+    "description": "Button label to request a data-export confirmation code."
+  },
   "dataExportCodeDialogTitle": "Enter confirmation code",
-  "@dataExportCodeDialogTitle": {"description": "Title of the second data-export dialog, where the user enters the emailed confirmation code."},
+  "@dataExportCodeDialogTitle": {
+    "description": "Title of the second data-export dialog, where the user enters the emailed confirmation code."
+  },
   "dataExportCodeDialogBody": "Enter the 6-digit code we sent to {email} to confirm this is where your export should go.",
-  "@dataExportCodeDialogBody": {"description": "Explainer body in the data-export code dialog, naming the destination email the code was sent to.", "placeholders": {"email": {"type": "String", "example": "you@example.com"}}},
+  "@dataExportCodeDialogBody": {
+    "description": "Explainer body in the data-export code dialog, naming the destination email the code was sent to.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "you@example.com"
+      }
+    }
+  },
   "dataExportCodeFieldLabel": "Confirmation code",
-  "@dataExportCodeFieldLabel": {"description": "Label for the 6-digit code field in the data-export confirmation dialog."},
+  "@dataExportCodeFieldLabel": {
+    "description": "Label for the 6-digit code field in the data-export confirmation dialog."
+  },
   "dataExportCodeFieldHint": "123456",
-  "@dataExportCodeFieldHint": {"description": "Hint text for the 6-digit code field in the data-export confirmation dialog."},
+  "@dataExportCodeFieldHint": {
+    "description": "Hint text for the 6-digit code field in the data-export confirmation dialog."
+  },
   "dataExportConfirmButton": "Confirm & send",
-  "@dataExportConfirmButton": {"description": "Button label to confirm the data-export code and trigger the export."},
+  "@dataExportConfirmButton": {
+    "description": "Button label to confirm the data-export code and trigger the export."
+  },
   "dataExportSuccessTitle": "Export on its way",
-  "@dataExportSuccessTitle": {"description": "Title of the confirmation dialog shown after a data export is successfully triggered."},
+  "@dataExportSuccessTitle": {
+    "description": "Title of the confirmation dialog shown after a data export is successfully triggered."
+  },
   "dataExportSuccessMessage": "We've emailed a download link to {email}. It expires in 1 hour.",
-  "@dataExportSuccessMessage": {"description": "Confirmation message shown after a data export is successfully triggered, naming the destination email.", "placeholders": {"email": {"type": "String", "example": "you@example.com"}}},
+  "@dataExportSuccessMessage": {
+    "description": "Confirmation message shown after a data export is successfully triggered, naming the destination email.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "you@example.com"
+      }
+    }
+  },
   "dataExportInvalidEmail": "Please enter a valid email address.",
-  "@dataExportInvalidEmail": {"description": "Error shown when the entered data-export destination email fails validation."},
+  "@dataExportInvalidEmail": {
+    "description": "Error shown when the entered data-export destination email fails validation."
+  },
   "dataExportRateLimited": "Too many attempts. Please try again later.",
-  "@dataExportRateLimited": {"description": "Error shown when the data-export request or confirm step is rate-limited by the backend."},
+  "@dataExportRateLimited": {
+    "description": "Error shown when the data-export request or confirm step is rate-limited by the backend."
+  },
   "dataExportIncorrectCode": "That code is incorrect. Please check it and try again.",
-  "@dataExportIncorrectCode": {"description": "Error shown when the entered data-export confirmation code is wrong and the backend did not report a remaining-attempts count."},
+  "@dataExportIncorrectCode": {
+    "description": "Error shown when the entered data-export confirmation code is wrong and the backend did not report a remaining-attempts count."
+  },
   "dataExportIncorrectCodeAttempts": "{count, plural, =0{That code is incorrect. No attempts remaining.} =1{That code is incorrect. 1 attempt remaining.} other{That code is incorrect. {count} attempts remaining.}}",
-  "@dataExportIncorrectCodeAttempts": {"description": "Error shown when the entered data-export confirmation code is wrong, including how many attempts remain.", "placeholders": {"count": {"type": "int", "format": "decimalPattern", "example": "3"}}},
+  "@dataExportIncorrectCodeAttempts": {
+    "description": "Error shown when the entered data-export confirmation code is wrong, including how many attempts remain.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      }
+    }
+  },
   "dataExportExpiredOrNoRequest": "This code has expired or no export request is active. Please request a new code.",
-  "@dataExportExpiredOrNoRequest": {"description": "Error shown when confirming a data-export code that is expired, already used, or was never requested."},
+  "@dataExportExpiredOrNoRequest": {
+    "description": "Error shown when confirming a data-export code that is expired, already used, or was never requested."
+  },
   "dataExportPayloadTooLarge": "Your local data is too large to export right now. Please contact support.",
-  "@dataExportPayloadTooLarge": {"description": "Error shown when the assembled local data export payload exceeds the backend's size limit."},
+  "@dataExportPayloadTooLarge": {
+    "description": "Error shown when the assembled local data export payload exceeds the backend's size limit."
+  },
   "dataExportNetworkError": "Network error. Please check your connection and try again.",
-  "@dataExportNetworkError": {"description": "Error shown when a data-export request or confirm call fails due to a network/timeout issue."},
+  "@dataExportNetworkError": {
+    "description": "Error shown when a data-export request or confirm call fails due to a network/timeout issue."
+  },
   "dataExportUnknownError": "Something went wrong. Please try again.",
-  "@dataExportUnknownError": {"description": "Fallback error shown when a data-export request or confirm call fails in an unrecognized way."},
+  "@dataExportUnknownError": {
+    "description": "Fallback error shown when a data-export request or confirm call fails in an unrecognized way."
+  },
   "brewExportDocumentTitle": "Timer.Coffee Brew Diary",
-  "@brewExportDocumentTitle": {"description": "Document title (H1) for a whole-diary brew markdown export."},
+  "@brewExportDocumentTitle": {
+    "description": "Document title (H1) for a whole-diary brew markdown export."
+  },
   "brewExportExportedOn": "Exported",
-  "@brewExportExportedOn": {"description": "Prefix before the export timestamp on a whole-diary brew markdown export, e.g. \"Exported Jul 20, 2026 · 3:45 PM\"."},
+  "@brewExportExportedOn": {
+    "description": "Prefix before the export timestamp on a whole-diary brew markdown export, e.g. \"Exported Jul 20, 2026 · 3:45 PM\"."
+  },
   "brewExportDateLabel": "Date",
-  "@brewExportDateLabel": {"description": "Field label for a brew's date/time in a single-brew markdown export."},
+  "@brewExportDateLabel": {
+    "description": "Field label for a brew's date/time in a single-brew markdown export."
+  },
   "brewExportTdsLabel": "TDS",
-  "@brewExportTdsLabel": {"description": "Field label for the TDS reading in a brew markdown export."},
+  "@brewExportTdsLabel": {
+    "description": "Field label for the TDS reading in a brew markdown export."
+  },
   "brewExportNoBeanGroup": "Other brews",
-  "@brewExportNoBeanGroup": {"description": "Heading for brews with no linked bean or roaster on record in a by-bean markdown export."},
+  "@brewExportNoBeanGroup": {
+    "description": "Heading for brews with no linked bean or roaster on record in a by-bean markdown export."
+  },
   "campaignSupportCta": "Support Timer.Coffee",
-  "@campaignSupportCta": {"description": "Label of the donate call-to-action button on a campaign support block shown inside the launch popup."},
+  "@campaignSupportCta": {
+    "description": "Label of the donate call-to-action button on a campaign support block shown inside the launch popup."
+  },
   "campaignGoalProgress": "{raised} of {goal}",
   "@campaignGoalProgress": {
     "description": "Goal progress label on a campaign support block, e.g. \"$425 of $1,000\". {raised} is the amount raised so far, {goal} is the campaign goal; both are whole-dollar amounts.",
     "placeholders": {
-      "raised": {"type": "String"},
-      "goal": {"type": "String"}
+      "raised": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
     }
   },
   "campaignGoalReached": "{raised} raised — goal reached. Thank you!",
   "@campaignGoalReached": {
     "description": "Goal-reached label on a campaign support block, shown once the raised amount meets or passes the goal, e.g. \"$1,500 raised — goal reached. Thank you!\". {raised} is a whole-dollar formatted amount.",
     "placeholders": {
-      "raised": {"type": "String"}
+      "raised": {
+        "type": "String"
+      }
     }
   },
   "layoutSwitchBackPrompt": "What didn’t work?",
-  "@layoutSwitchBackPrompt": {"description": "Prompt above the one-tap reason chips shown when the user switches the brewing screen back from the immersive layout to the classic one (plan 067)."},
+  "@layoutSwitchBackPrompt": {
+    "description": "Prompt above the one-tap reason chips shown when the user switches the brewing screen back from the immersive layout to the classic one (plan 067)."
+  },
   "layoutSwitchBackHardToRead": "Hard to read",
-  "@layoutSwitchBackHardToRead": {"description": "Reason chip: the immersive layout was hard to read."},
+  "@layoutSwitchBackHardToRead": {
+    "description": "Reason chip: the immersive layout was hard to read."
+  },
   "layoutSwitchBackTooDistracting": "Too distracting",
-  "@layoutSwitchBackTooDistracting": {"description": "Reason chip: the immersive layout was too distracting."},
+  "@layoutSwitchBackTooDistracting": {
+    "description": "Reason chip: the immersive layout was too distracting."
+  },
   "layoutSwitchBackPreferClassic": "I prefer the classic timer",
-  "@layoutSwitchBackPreferClassic": {"description": "Reason chip: the user simply prefers the classic timer."},
+  "@layoutSwitchBackPreferClassic": {
+    "description": "Reason chip: the user simply prefers the classic timer."
+  },
   "layoutSwitchBackSomethingBroke": "Something didn’t work",
-  "@layoutSwitchBackSomethingBroke": {"description": "Reason chip: something in the immersive layout did not work."},
+  "@layoutSwitchBackSomethingBroke": {
+    "description": "Reason chip: something in the immersive layout did not work."
+  },
   "layoutSwitchBackThanks": "Thanks — that helps.",
-  "@layoutSwitchBackThanks": {"description": "Confirmation shown in place of the reason chips after the user taps one."},
+  "@layoutSwitchBackThanks": {
+    "description": "Confirmation shown in place of the reason chips after the user taps one."
+  },
   "layoutSwitchBackReportLink": "Tell us what happened",
-  "@layoutSwitchBackReportLink": {"description": "Link under the thanks note, shown only when the tapped reason was “something broke”; opens the mail app with a pre-filled report to support."},
+  "@layoutSwitchBackReportLink": {
+    "description": "Link under the thanks note, shown only when the tapped reason was “something broke”; opens the mail app with a pre-filled report to support."
+  },
   "accountSignInChange": "Change",
-  "@accountSignInChange": {"description": "Button label for starting an account email change."},
+  "@accountSignInChange": {
+    "description": "Button label for starting an account email change."
+  },
   "accountSignInContinue": "Continue",
-  "@accountSignInContinue": {"description": "Button label for resuming a pending account email change."},
+  "@accountSignInContinue": {
+    "description": "Button label for resuming a pending account email change."
+  },
   "accountSignInPendingEmail": "Pending change to {email}",
-  "@accountSignInPendingEmail": {"description": "Subtitle under the current email when a change to another email is awaiting verification.", "placeholders": {"email": {"type": "String", "example": "new@example.com"}}},
+  "@accountSignInPendingEmail": {
+    "description": "Subtitle under the current email when a change to another email is awaiting verification.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "new@example.com"
+      }
+    }
+  },
   "accountEmailChangeTitle": "Change email",
-  "@accountEmailChangeTitle": {"description": "Title of the modal sheet for changing the account email."},
+  "@accountEmailChangeTitle": {
+    "description": "Title of the modal sheet for changing the account email."
+  },
   "accountEmailNewAddressLabel": "New email address",
-  "@accountEmailNewAddressLabel": {"description": "Label above the new account email address field."},
+  "@accountEmailNewAddressLabel": {
+    "description": "Label above the new account email address field."
+  },
   "accountEmailSendCodes": "Send codes",
-  "@accountEmailSendCodes": {"description": "Primary button label that requests secure email-change codes."},
+  "@accountEmailSendCodes": {
+    "description": "Primary button label that requests secure email-change codes."
+  },
   "accountEmailInvalid": "Enter a valid email address.",
-  "@accountEmailInvalid": {"description": "Error shown when a proposed account email address is invalid."},
+  "@accountEmailInvalid": {
+    "description": "Error shown when a proposed account email address is invalid."
+  },
   "accountEmailSameAsCurrent": "That’s already your account email.",
-  "@accountEmailSameAsCurrent": {"description": "Error shown when the proposed account email matches the current address."},
+  "@accountEmailSameAsCurrent": {
+    "description": "Error shown when the proposed account email matches the current address."
+  },
   "accountEmailTaken": "That email is already used by another Timer.Coffee account",
-  "@accountEmailTaken": {"description": "Error shown when the proposed account email belongs to another Timer.Coffee account."},
+  "@accountEmailTaken": {
+    "description": "Error shown when the proposed account email belongs to another Timer.Coffee account."
+  },
   "accountEmailRateLimited": "Too many attempts. Try again in a few minutes.",
-  "@accountEmailRateLimited": {"description": "Error shown when account email-change emails are temporarily rate limited."},
+  "@accountEmailRateLimited": {
+    "description": "Error shown when account email-change emails are temporarily rate limited."
+  },
   "accountEmailGenericError": "Something went wrong. Try again.",
-  "@accountEmailGenericError": {"description": "Generic error shown when an account email-change operation fails."},
+  "@accountEmailGenericError": {
+    "description": "Generic error shown when an account email-change operation fails."
+  },
   "accountEmailCodesExplanation": "We sent a code to each email address. Enter both codes to confirm the change.",
-  "@accountEmailCodesExplanation": {"description": "Explanation that secure email change requires separate codes from both addresses."},
+  "@accountEmailCodesExplanation": {
+    "description": "Explanation that secure email change requires separate codes from both addresses."
+  },
   "accountEmailCodeSentTo": "Code sent to {email}",
-  "@accountEmailCodeSentTo": {"description": "Label above an email-change code field naming its destination address.", "placeholders": {"email": {"type": "String", "example": "you@example.com"}}},
+  "@accountEmailCodeSentTo": {
+    "description": "Label above an email-change code field naming its destination address.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "you@example.com"
+      }
+    }
+  },
   "accountEmailConfirmed": "Confirmed",
-  "@accountEmailConfirmed": {"description": "Status shown after one email-change code has been accepted."},
+  "@accountEmailConfirmed": {
+    "description": "Status shown after one email-change code has been accepted."
+  },
   "accountEmailCodeInvalid": "That code is wrong or has expired",
-  "@accountEmailCodeInvalid": {"description": "Error shown when an email-change verification code is invalid or expired."},
+  "@accountEmailCodeInvalid": {
+    "description": "Error shown when an email-change verification code is invalid or expired."
+  },
   "accountEmailResendCodes": "Resend codes",
-  "@accountEmailResendCodes": {"description": "Button label for requesting fresh codes at both email addresses."},
+  "@accountEmailResendCodes": {
+    "description": "Button label for requesting fresh codes at both email addresses."
+  },
   "accountEmailResendCountdown": "Resend codes in {seconds}s",
-  "@accountEmailResendCountdown": {"description": "Disabled resend label showing how many seconds remain in the cooldown.", "placeholders": {"seconds": {"type": "int", "format": "decimalPattern", "example": "42"}}},
+  "@accountEmailResendCountdown": {
+    "description": "Disabled resend label showing how many seconds remain in the cooldown.",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "42"
+      }
+    }
+  },
   "accountEmailCantAccess": "Can’t access {email}?",
-  "@accountEmailCantAccess": {"description": "Support link shown when the user cannot access the old account email.", "placeholders": {"email": {"type": "String", "example": "old@example.com"}}},
+  "@accountEmailCantAccess": {
+    "description": "Support link shown when the user cannot access the old account email.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "old@example.com"
+      }
+    }
+  },
   "accountEmailSupportSubject": "Help changing my account email",
-  "@accountEmailSupportSubject": {"description": "Prefilled subject for the account email-change support message."},
+  "@accountEmailSupportSubject": {
+    "description": "Prefilled subject for the account email-change support message."
+  },
   "accountEmailDoneMessage": "Your account email is now {email}. Use it the next time you sign in.",
-  "@accountEmailDoneMessage": {"description": "Completion message after an account email change succeeds.", "placeholders": {"email": {"type": "String", "example": "new@example.com"}}},
+  "@accountEmailDoneMessage": {
+    "description": "Completion message after an account email change succeeds.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "new@example.com"
+      }
+    }
+  },
   "accountEmailDone": "Done",
-  "@accountEmailDone": {"description": "Button label that closes the completed account email-change sheet."},
+  "@accountEmailDone": {
+    "description": "Button label that closes the completed account email-change sheet."
+  },
   "accountIdentityLinkedStatus": "Linked",
-  "@accountIdentityLinkedStatus": {"description": "Fallback subtitle for a linked sign-in provider when it does not expose an email address."},
+  "@accountIdentityLinkedStatus": {
+    "description": "Fallback subtitle for a linked sign-in provider when it does not expose an email address."
+  },
   "accountIdentityLink": "Link",
-  "@accountIdentityLink": {"description": "Button label for linking a sign-in provider to the current account."},
+  "@accountIdentityLink": {
+    "description": "Button label for linking a sign-in provider to the current account."
+  },
   "accountIdentityUnlink": "Unlink",
-  "@accountIdentityUnlink": {"description": "Menu item and confirmation button label for unlinking a sign-in provider from the current account."},
+  "@accountIdentityUnlink": {
+    "description": "Menu item and confirmation button label for unlinking a sign-in provider from the current account."
+  },
   "accountIdentityLinkedMessage": "{provider} linked. You can now sign in with it.",
-  "@accountIdentityLinkedMessage": {"description": "Confirmation shown after a sign-in provider is linked to the current account.", "placeholders": {"provider": {"type": "String", "example": "Google"}}},
+  "@accountIdentityLinkedMessage": {
+    "description": "Confirmation shown after a sign-in provider is linked to the current account.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
   "accountIdentityAlreadyUsedTitle": "{provider} is already in use",
-  "@accountIdentityAlreadyUsedTitle": {"description": "Title of the dialog shown when a sign-in provider belongs to another Timer.Coffee account.", "placeholders": {"provider": {"type": "String", "example": "Google"}}},
+  "@accountIdentityAlreadyUsedTitle": {
+    "description": "Title of the dialog shown when a sign-in provider belongs to another Timer.Coffee account.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
   "accountIdentityAlreadyUsedContent": "This {provider} account already has its own Timer.Coffee account. To link it here, sign in with {provider}, delete that account (Account → Delete account), then sign back in with your email and link again. Or contact support.",
-  "@accountIdentityAlreadyUsedContent": {"description": "Instructions shown when a sign-in provider already belongs to another Timer.Coffee account.", "placeholders": {"provider": {"type": "String", "example": "Google"}}},
+  "@accountIdentityAlreadyUsedContent": {
+    "description": "Instructions shown when a sign-in provider already belongs to another Timer.Coffee account.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
   "accountIdentityContactSupport": "Contact support",
-  "@accountIdentityContactSupport": {"description": "Button label for contacting support about linking a sign-in provider."},
+  "@accountIdentityContactSupport": {
+    "description": "Button label for contacting support about linking a sign-in provider."
+  },
   "accountIdentitySupportSubject": "Help linking a sign-in method",
-  "@accountIdentitySupportSubject": {"description": "Prefilled subject for a support message about linking a sign-in provider."},
+  "@accountIdentitySupportSubject": {
+    "description": "Prefilled subject for a support message about linking a sign-in provider."
+  },
   "accountIdentityLinkingDisabled": "Linking isn’t available right now.",
-  "@accountIdentityLinkingDisabled": {"description": "Message shown when account identity linking is disabled by the authentication service."},
+  "@accountIdentityLinkingDisabled": {
+    "description": "Message shown when account identity linking is disabled by the authentication service."
+  },
   "accountIdentityUnlinkTitle": "Unlink {provider}?",
-  "@accountIdentityUnlinkTitle": {"description": "Title of the confirmation dialog for unlinking a sign-in provider.", "placeholders": {"provider": {"type": "String", "example": "Google"}}},
+  "@accountIdentityUnlinkTitle": {
+    "description": "Title of the confirmation dialog for unlinking a sign-in provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
   "accountIdentityUnlinkContent": "You won’t be able to sign in with {provider} anymore.",
-  "@accountIdentityUnlinkContent": {"description": "Warning shown before unlinking a sign-in provider.", "placeholders": {"provider": {"type": "String", "example": "Google"}}},
+  "@accountIdentityUnlinkContent": {
+    "description": "Warning shown before unlinking a sign-in provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
   "accountIdentityUnlinkEmailChange": "Your account email will change to {email}.",
-  "@accountIdentityUnlinkEmailChange": {"description": "Additional warning shown when unlinking a sign-in provider will change the account email.", "placeholders": {"email": {"type": "String", "example": "new@example.com"}}},
+  "@accountIdentityUnlinkEmailChange": {
+    "description": "Additional warning shown when unlinking a sign-in provider will change the account email.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "new@example.com"
+      }
+    }
+  },
   "accountIdentityUnlinkedMessage": "{provider} unlinked",
-  "@accountIdentityUnlinkedMessage": {"description": "Confirmation shown after a sign-in provider is unlinked from the current account.", "placeholders": {"provider": {"type": "String", "example": "Google"}}},
+  "@accountIdentityUnlinkedMessage": {
+    "description": "Confirmation shown after a sign-in provider is unlinked from the current account.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Google"
+      }
+    }
+  },
   "settingsNotificationsSummaryOff": "Off",
-  "@settingsNotificationsSummaryOff": {"description": "Value on the Settings root's Notifications row when the notifications master switch is off."},
+  "@settingsNotificationsSummaryOff": {
+    "description": "Value on the Settings root's Notifications row when the notifications master switch is off."
+  },
   "settingsAppearanceSummaryDefaultIcon": "{theme} · Default icon",
-  "@settingsAppearanceSummaryDefaultIcon": {"description": "Value on the Settings root's Appearance row when the default app icon is chosen: the theme name, then the icon written as a natural phrase, e.g. 'Dark · Default icon'.", "placeholders": {"theme": {"type": "String", "example": "Dark"}}},
+  "@settingsAppearanceSummaryDefaultIcon": {
+    "description": "Value on the Settings root's Appearance row when the default app icon is chosen: the theme name, then the icon written as a natural phrase, e.g. 'Dark · Default icon'.",
+    "placeholders": {
+      "theme": {
+        "type": "String",
+        "example": "Dark"
+      }
+    }
+  },
   "settingsAppearanceSummaryLegacyIcon": "{theme} · Legacy icon",
-  "@settingsAppearanceSummaryLegacyIcon": {"description": "Value on the Settings root's Appearance row when the legacy app icon is chosen: the theme name, then the icon written as a natural phrase, e.g. 'Dark · Legacy icon'.", "placeholders": {"theme": {"type": "String", "example": "Dark"}}},
+  "@settingsAppearanceSummaryLegacyIcon": {
+    "description": "Value on the Settings root's Appearance row when the legacy app icon is chosen: the theme name, then the icon written as a natural phrase, e.g. 'Dark · Legacy icon'.",
+    "placeholders": {
+      "theme": {
+        "type": "String",
+        "example": "Dark"
+      }
+    }
+  },
   "settingsAutoMatchesDevice": "Matches your device",
-  "@settingsAutoMatchesDevice": {"description": "Option subtitle under 'Automatic' in the theme and time-format pickers: the setting follows the device."},
+  "@settingsAutoMatchesDevice": {
+    "description": "Option subtitle under 'Automatic' in the theme and time-format pickers: the setting follows the device."
+  },
   "settingsAutoMatchesLanguage": "Matches your language",
-  "@settingsAutoMatchesLanguage": {"description": "Option subtitle under 'Automatic' in the date-format picker: the format follows the app language. Followed by today's date in that format."},
+  "@settingsAutoMatchesLanguage": {
+    "description": "Option subtitle under 'Automatic' in the date-format picker: the format follows the app language. Followed by today's date in that format."
+  },
   "settingsDateTimeToday": "Today: {date}, {time}",
-  "@settingsDateTimeToday": {"description": "Footer under the Date & time section showing today's date and the current time in the chosen formats.", "placeholders": {"date": {"type": "String", "example": "Oct 1, 2026"}, "time": {"type": "String", "example": "12:20 PM"}}},
+  "@settingsDateTimeToday": {
+    "description": "Footer under the Date & time section showing today's date and the current time in the chosen formats.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Oct 1, 2026"
+      },
+      "time": {
+        "type": "String",
+        "example": "12:20 PM"
+      }
+    }
+  },
   "settingsAnalyticsBrewsSubtitle": "Covers brews you start, finish, or log, and brew diary use",
-  "@settingsAnalyticsBrewsSubtitle": {"description": "Description under the 'Share brewing analytics' switch: which anonymous events it controls (brew and brew diary events)."},
+  "@settingsAnalyticsBrewsSubtitle": {
+    "description": "Description under the 'Share brewing analytics' switch: which anonymous events it controls (brew and brew diary events)."
+  },
   "settingsAnalyticsBeansSubtitle": "Covers beans you add or remove, and bean reviews",
-  "@settingsAnalyticsBeansSubtitle": {"description": "Description under the 'Share bean analytics' switch: which anonymous events it controls (bean and review events)."},
+  "@settingsAnalyticsBeansSubtitle": {
+    "description": "Description under the 'Share bean analytics' switch: which anonymous events it controls (bean and review events)."
+  },
   "settingsAnalyticsGeneralSubtitle": "Covers screens, settings, and the rest of the app",
-  "@settingsAnalyticsGeneralSubtitle": {"description": "Description under the 'Share general usage analytics' switch: every other anonymous event."},
+  "@settingsAnalyticsGeneralSubtitle": {
+    "description": "Description under the 'Share general usage analytics' switch: every other anonymous event."
+  },
   "settingsUsageAnalyticsFooter": "Anonymous: never your name, email, or account ID",
-  "@settingsUsageAnalyticsFooter": {"description": "Footer under the Usage analytics section; restates the privacy policy's promise about analytics events."},
+  "@settingsUsageAnalyticsFooter": {
+    "description": "Footer under the Usage analytics section; restates the privacy policy's promise about analytics events."
+  },
   "settingsResetBrewingMethodsSubtitle": "Shows only the methods you have recipes for",
-  "@settingsResetBrewingMethodsSubtitle": {"description": "Description under the 'Reset to default' row on the Home screen settings page."},
+  "@settingsResetBrewingMethodsSubtitle": {
+    "description": "Description under the 'Reset to default' row on the Home screen settings page."
+  },
   "settingsLayoutPreviewStep": "Bloom with 50 g of water",
-  "@settingsLayoutPreviewStep": {"description": "Sample current brewing step in the brewing-screen layout previews, shown before the user has brewed anything."},
+  "@settingsLayoutPreviewStep": {
+    "description": "Sample current brewing step in the brewing-screen layout previews, shown before the user has brewed anything."
+  },
   "settingsLayoutPreviewNextStep": "Pour to 150 g",
-  "@settingsLayoutPreviewNextStep": {"description": "Sample next brewing step in the brewing-screen layout previews."},
+  "@settingsLayoutPreviewNextStep": {
+    "description": "Sample next brewing step in the brewing-screen layout previews."
+  },
   "settingsAppIconRestartTitle": "Change the app icon?",
-  "@settingsAppIconRestartTitle": {"description": "Android-only confirmation dialog title before switching the app icon, which closes the app."},
+  "@settingsAppIconRestartTitle": {
+    "description": "Android-only confirmation dialog title before switching the app icon, which closes the app."
+  },
   "settingsAppIconRestartBody": "Timer.Coffee will close to apply it. Open it again from your home screen.",
-  "@settingsAppIconRestartBody": {"description": "Android-only confirmation dialog body before switching the app icon. 'Home screen' is the phone's launcher."},
+  "@settingsAppIconRestartBody": {
+    "description": "Android-only confirmation dialog body before switching the app icon. 'Home screen' is the phone's launcher."
+  },
   "settingsAppIconRestartConfirm": "Change icon",
-  "@settingsAppIconRestartConfirm": {"description": "Confirm button of the Android-only app icon confirmation dialog."},
+  "@settingsAppIconRestartConfirm": {
+    "description": "Confirm button of the Android-only app icon confirmation dialog."
+  },
   "summarySeparator": " · ",
-  "@summarySeparator": {"description": "Separator between the parts of a one-line summary, e.g. \"Classic · Silent\" or \"12 brews · 5 active days\". Keep the spaces. Persian uses \"، \" because its zero (۰) is a dot, so a middle dot next to a Persian digit reads as part of the number."},
+  "@summarySeparator": {
+    "description": "Separator between the parts of a one-line summary, e.g. \"Classic · Silent\" or \"12 brews · 5 active days\". Keep the spaces. Persian uses \"، \" because its zero (۰) is a dot, so a middle dot next to a Persian digit reads as part of the number."
+  },
   "brewLaterLink": "Brew later",
-  "@brewLaterLink": {"description": "label of a low-weight link on the recipe and preparation screens, shown to people who are not brewing right now; tapping it opens a sheet to set a one-time reminder for this recipe. It sits next to the button that starts brewing now, so it should read as the 'later' alternative."},
+  "@brewLaterLink": {
+    "description": "label of a low-weight link on the recipe and preparation screens, shown to people who are not brewing right now; tapping it opens a sheet to set a one-time reminder for this recipe. It sits next to the button that starts brewing now, so it should read as the 'later' alternative."
+  },
   "brewLaterLinkSet": "Reminder at {time}",
-  "@brewLaterLinkSet": {"description": "Label of the link while a brew-later reminder is pending for this recipe; {time} is the formatted fire time, e.g. '8:30 AM'.", "placeholders": {"time": {"type": "String", "example": "8:30 AM"}}},
+  "@brewLaterLinkSet": {
+    "description": "Label of the link while a brew-later reminder is pending for this recipe; {time} is the formatted fire time, e.g. '8:30 AM'.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "8:30 AM"
+      }
+    }
+  },
   "brewLaterSheetTitle": "Remind me at coffee time",
-  "@brewLaterSheetTitle": {"description": "Heading of the brew-later reminder bottom sheet."},
+  "@brewLaterSheetTitle": {
+    "description": "Heading of the brew-later reminder bottom sheet."
+  },
   "brewLaterSheetBody": "We’ll send a reminder with this recipe ready to go.",
-  "@brewLaterSheetBody": {"description": "Body text of the brew-later reminder bottom sheet, above the time picker row."},
+  "@brewLaterSheetBody": {
+    "description": "Body text of the brew-later reminder bottom sheet, above the time picker row."
+  },
   "brewLaterTimeLabel": "Time",
-  "@brewLaterTimeLabel": {"description": "Label of the tappable time row in the brew-later reminder sheet."},
+  "@brewLaterTimeLabel": {
+    "description": "Label of the tappable time row in the brew-later reminder sheet."
+  },
   "brewLaterToday": "Today at {time}",
-  "@brewLaterToday": {"description": "Resolved reminder moment shown when it falls on today; {time} is the formatted time, e.g. '8:30 AM'.", "placeholders": {"time": {"type": "String", "example": "8:30 AM"}}},
+  "@brewLaterToday": {
+    "description": "Resolved reminder moment shown when it falls on today; {time} is the formatted time, e.g. '8:30 AM'.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "8:30 AM"
+      }
+    }
+  },
   "brewLaterTomorrow": "Tomorrow at {time}",
-  "@brewLaterTomorrow": {"description": "Resolved reminder moment shown when it falls on tomorrow; {time} is the formatted time, e.g. '8:30 AM'.", "placeholders": {"time": {"type": "String", "example": "8:30 AM"}}},
+  "@brewLaterTomorrow": {
+    "description": "Resolved reminder moment shown when it falls on tomorrow; {time} is the formatted time, e.g. '8:30 AM'.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "8:30 AM"
+      }
+    }
+  },
   "brewLaterConfirm": "Set reminder",
-  "@brewLaterConfirm": {"description": "Confirm button of the brew-later reminder sheet; also triggers the OS notification permission prompt if needed."},
+  "@brewLaterConfirm": {
+    "description": "Confirm button of the brew-later reminder sheet; also triggers the OS notification permission prompt if needed."
+  },
   "brewLaterCancel": "Cancel reminder",
-  "@brewLaterCancel": {"description": "Button in the brew-later sheet that cancels the pending reminder."},
+  "@brewLaterCancel": {
+    "description": "Button in the brew-later sheet that cancels the pending reminder."
+  },
   "brewLaterDenied": "Notifications are off, so we can’t remind you.",
-  "@brewLaterDenied": {"description": "Message shown in the brew-later sheet when notifications could not be enabled."},
+  "@brewLaterDenied": {
+    "description": "Message shown in the brew-later sheet when notifications could not be enabled."
+  },
   "brewLaterOpenSettings": "Open Settings",
-  "@brewLaterOpenSettings": {"description": "Button in the brew-later sheet's denied state that opens the system notification settings."},
+  "@brewLaterOpenSettings": {
+    "description": "Button in the brew-later sheet's denied state that opens the system notification settings."
+  },
   "forYouTitle": "For you",
-  "@forYouTitle": {"description": "Title of the More tab's 'For you' card showing in-stock beans picked for the user."},
+  "@forYouTitle": {
+    "description": "Title of the More tab's 'For you' card showing in-stock beans picked for the user."
+  },
   "forYouSubtitle": "In stock now, picked from what you brew",
-  "@forYouSubtitle": {"description": "One-line caption under the 'For you' card title: the picks are in stock and chosen based on the user's brews."},
+  "@forYouSubtitle": {
+    "description": "One-line caption under the 'For you' card title: the picks are in stock and chosen based on the user's brews."
+  },
   "forYouYourRoaster": "Your roaster",
-  "@forYouYourRoaster": {"description": "Marker appended after a roaster name in a 'For you' pick when the bean comes from a roaster the user already buys from."},
+  "@forYouYourRoaster": {
+    "description": "Marker appended after a roaster name in a 'For you' pick when the bean comes from a roaster the user already buys from."
+  },
   "forYouViewAtRoaster": "View at roaster",
-  "@forYouViewAtRoaster": {"description": "Button on a 'For you' pick that opens the bean's product page in the roaster's online shop."},
+  "@forYouViewAtRoaster": {
+    "description": "Button on a 'For you' pick that opens the bean's product page in the roaster's online shop."
+  },
   "forYouNotForMe": "Not for me",
-  "@forYouNotForMe": {"description": "Button on a 'For you' pick that hides the suggestion and tells the recommendations the user is not interested."},
+  "@forYouNotForMe": {
+    "description": "Button on a 'For you' pick that hides the suggestion and tells the recommendations the user is not interested."
+  },
   "forYouSettingTitle": "Bean suggestions",
-  "@forYouSettingTitle": {"description": "Title of the Settings switch that turns the 'For you' bean suggestions on or off."},
+  "@forYouSettingTitle": {
+    "description": "Title of the Settings switch that turns the 'For you' bean suggestions on or off."
+  },
   "beansSeeAll": "See all",
-  "@beansSeeAll": {"description": "Opens all items in an Explore section, either roasters or suggested coffees."},
+  "@beansSeeAll": {
+    "description": "Opens all items in an Explore section, either roasters or suggested coffees."
+  },
   "savedCoffees": "Saved coffees",
-  "@savedCoffees": {"description": "Heading for the coffee listings bookmarked on this device."},
+  "@savedCoffees": {
+    "description": "Heading for the coffee listings bookmarked on this device."
+  },
   "saveCoffee": "Save coffee",
-  "@saveCoffee": {"description": "Bookmark a coffee listing, separate from adding a bag to inventory."},
+  "@saveCoffee": {
+    "description": "Bookmark a coffee listing, separate from adding a bag to inventory."
+  },
   "removeSavedCoffee": "Remove from saved",
-  "@removeSavedCoffee": {"description": "Remove a coffee listing from bookmarks."},
+  "@removeSavedCoffee": {
+    "description": "Remove a coffee listing from bookmarks."
+  },
   "noSavedCoffees": "No saved coffees yet",
-  "@noSavedCoffees": {"description": "Empty state in Saved coffees."},
+  "@noSavedCoffees": {
+    "description": "Empty state in Saved coffees."
+  },
   "savedCoffeeError": "Couldn’t update saved coffees",
-  "@savedCoffeeError": {"description": "Could not save a change to coffee bookmarks."},
+  "@savedCoffeeError": {
+    "description": "Could not save a change to coffee bookmarks."
+  },
   "forYouSettingSubtitle": "Show in-stock beans picked for you",
-  "@forYouSettingSubtitle": {"description": "Description under the 'Bean suggestions' Settings switch: what it shows."},
+  "@forYouSettingSubtitle": {
+    "description": "Description under the 'Bean suggestions' Settings switch: what it shows."
+  },
   "forYouHiddenMessage": "Bean suggestions are off. You can turn them back on in Settings.",
-  "@forYouHiddenMessage": {"description": "Snackbar shown when the ‘For you’ card’s hide control turns bean suggestions off; its Undo action turns them back on and reloads the card."},
+  "@forYouHiddenMessage": {
+    "description": "Snackbar shown when the ‘For you’ card’s hide control turns bean suggestions off; its Undo action turns them back on and reloads the card."
+  },
   "forYouTeaserTitle": "Picked for you",
-  "@forYouTeaserTitle": {"description": "Short title on the card in the Beans tab that opens the For you bean suggestions sheet."},
+  "@forYouTeaserTitle": {
+    "description": "Short title on the card in the Beans tab that opens the For you bean suggestions sheet."
+  },
   "forYouMoreInStock": "{count, plural, one{+{count} more in stock} other{+{count} more in stock}}",
   "@forYouMoreInStock": {
     "description": "Subtitle on the suggestions card in the Beans tab when more than one pick is available. {count} is the number of additional in-stock picks beyond the featured bean.",
@@ -3334,11 +4149,17 @@
     }
   },
   "forYouTurnOff": "Turn off",
-  "@forYouTurnOff": {"description": "Button in the For you suggestions sheet header that turns off bean suggestions (with an Undo snackbar)."},
+  "@forYouTurnOff": {
+    "description": "Button in the For you suggestions sheet header that turns off bean suggestions (with an Undo snackbar)."
+  },
   "roasterStockTitle": "In stock now",
-  "@roasterStockTitle": {"description": "Section title on a roaster's profile page: the coffee they currently sell."},
+  "@roasterStockTitle": {
+    "description": "Section title on a roaster's profile page: the coffee they currently sell."
+  },
   "roasterStockDecaf": "Decaf",
-  "@roasterStockDecaf": {"description": "Short marker appended to a stock item's summary line for decaffeinated coffee."},
+  "@roasterStockDecaf": {
+    "description": "Short marker appended to a stock item's summary line for decaffeinated coffee."
+  },
   "stockProcessWashed": "Washed",
   "@stockProcessWashed": {
     "description": "Label for a coffee processing method shown on a roaster’s in-stock bean card; coffee-trade term — use the term roasters use in that language."
@@ -3688,5 +4509,13 @@
   },
   "@supportReportMailError": {
     "description": "Android support report — MailError"
+  },
+  "settingsHapticFeedback": "Haptic feedback",
+  "settingsHapticFeedbackSubtitle": "Subtle touch feedback for taps, sliders, and brewing",
+  "@settingsHapticFeedback": {
+    "description": "Switch row title in Appearance settings for app-wide haptic feedback."
+  },
+  "@settingsHapticFeedbackSubtitle": {
+    "description": "Switch row subtitle in Appearance settings explaining what haptic feedback covers."
   }
 }

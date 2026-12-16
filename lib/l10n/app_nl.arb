@@ -1714,5 +1714,7 @@
   "supportReportRun": "Rapport opstellen",
   "supportReportCopy": "Rapport kopiëren",
   "supportReportCopied": "Rapport gekopieerd",
-  "supportReportMailError": "E-mail openen is mislukt. Kopieer het rapport en mail het naar support@timer.coffee."
+  "supportReportMailError": "E-mail openen is mislukt. Kopieer het rapport en mail het naar support@timer.coffee.",
+  "settingsHapticFeedback": "Haptische feedback",
+  "settingsHapticFeedbackSubtitle": "Subtiele trilling bij tikken, schuifregelaars en zetten"
 }

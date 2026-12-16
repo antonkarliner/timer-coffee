@@ -1828,5 +1828,7 @@
   "supportReportRun": "보고서 작성",
   "supportReportCopy": "보고서 복사",
   "supportReportCopied": "보고서를 복사했어요",
-  "supportReportMailError": "이메일 앱을 열 수 없습니다. 보고서를 복사해 support@timer.coffee로 보내 주세요."
+  "supportReportMailError": "이메일 앱을 열 수 없습니다. 보고서를 복사해 support@timer.coffee로 보내 주세요.",
+  "settingsHapticFeedback": "햅틱 피드백",
+  "settingsHapticFeedbackSubtitle": "탭, 슬라이더 및 추출 시 부드러운 진동"
 }

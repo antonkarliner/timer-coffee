@@ -1714,5 +1714,7 @@
   "supportReportRun": "إعداد التقرير",
   "supportReportCopy": "نسخ التقرير",
   "supportReportCopied": "تم نسخ التقرير",
-  "supportReportMailError": "تعذّر فتح البريد. انسخ التقرير وأرسله إلى support@timer.coffee."
+  "supportReportMailError": "تعذّر فتح البريد. انسخ التقرير وأرسله إلى support@timer.coffee.",
+  "settingsHapticFeedback": "الاستجابة اللمسية",
+  "settingsHapticFeedbackSubtitle": "اهتزاز خفيف عند اللمس وأشرطة التمرير وأثناء التحضير"
 }

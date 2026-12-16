@@ -1714,5 +1714,7 @@
   "supportReportRun": "Bericht erstellen",
   "supportReportCopy": "Bericht kopieren",
   "supportReportCopied": "Bericht kopiert",
-  "supportReportMailError": "Die E-Mail-App konnte nicht geöffnet werden. Kopiere den Bericht und sende ihn an support@timer.coffee."
+  "supportReportMailError": "Die E-Mail-App konnte nicht geöffnet werden. Kopiere den Bericht und sende ihn an support@timer.coffee.",
+  "settingsHapticFeedback": "Haptisches Feedback",
+  "settingsHapticFeedbackSubtitle": "Dezentes Tastfeedback für Tipps, Regler und beim Brühen"
 }

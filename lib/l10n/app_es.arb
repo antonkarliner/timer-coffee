@@ -1714,5 +1714,7 @@
   "supportReportRun": "Preparar informe",
   "supportReportCopy": "Copiar informe",
   "supportReportCopied": "Informe copiado",
-  "supportReportMailError": "No se pudo abrir el correo. Copia el informe y envíalo a support@timer.coffee."
+  "supportReportMailError": "No se pudo abrir el correo. Copia el informe y envíalo a support@timer.coffee.",
+  "settingsHapticFeedback": "Respuesta háptica",
+  "settingsHapticFeedbackSubtitle": "Vibración sutil al tocar, mover controles y preparar café"
 }
