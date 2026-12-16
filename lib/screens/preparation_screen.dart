@@ -33,12 +33,14 @@ import '../widgets/settings/settings_list.dart';
 
 class PreparationScreen extends StatefulWidget {
   final RecipeModel recipe;
+  final String? discoverySource;
   final String brewingMethodName;
   final int? coffeeChroniclerSliderPosition;
 
   const PreparationScreen({
     super.key,
     required this.recipe,
+    this.discoverySource,
     required this.brewingMethodName,
     this.coffeeChroniclerSliderPosition,
   });
@@ -222,6 +224,7 @@ class _PreparationScreenState extends State<PreparationScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => BrewingProcessScreen(
+          discoverySource: widget.discoverySource,
           recipe: widget.recipe,
           coffeeAmount: widget.recipe.coffeeAmount,
           waterAmount: widget.recipe.waterAmount,

@@ -8,7 +8,7 @@ import 'package:quick_actions/quick_actions.dart';
 /// finding S08-20. A thin wrapper over `package:quick_actions` so the app
 /// deals in route paths only: [initialize] registers the launch handler and
 /// hands it the route path a tapped shortcut stands for, and [setShortcuts]
-/// publishes the three items. No-op everywhere but Android and iOS — the
+/// publishes the available items. No-op everywhere but Android and iOS — the
 /// plugin has no web implementation, so nothing here may be reached on the
 /// web (the app state never constructs the service there).
 class AppShortcutsService {
@@ -60,6 +60,8 @@ class AppShortcutsService {
   static const String shortcutStartBrewing = 'start_brewing';
   static const String shortcutLastRecipe = 'last_recipe';
   static const String shortcutMyBeans = 'my_beans';
+  static const String shortcutDiary = 'brew_diary';
+  static const String shortcutBrewAgain = 'brew_again';
 
   /// Registers [onLaunch] with the plugin. Must run as early as possible:
   /// on Android a cold-start action is delivered as the result of
@@ -93,7 +95,7 @@ class AppShortcutsService {
     }
   }
 
-  /// Publishes the three shortcuts in their fixed order. When the most
+  /// Publishes launcher shortcuts in their fixed order. When the most
   /// recent brew has no usable recipe, [lastRecipeRoutePath] is null and the
   /// last-recipe item is omitted entirely ([lastRecipeSubtitle] carries the
   /// recipe name shown under the title on iOS; Android has no subtitles and
@@ -104,19 +106,32 @@ class AppShortcutsService {
     required String myBeansTitle,
     String? lastRecipeRoutePath,
     String? lastRecipeSubtitle,
+    int limit = 4,
+    String? diaryTitle,
+    String? brewAgainTitle,
   }) async {
     if (!isPlatformSupported) return;
-    final items = <ShortcutItem>[
-      ShortcutItem(type: shortcutStartBrewing, localizedTitle: startBrewingTitle),
-      if (lastRecipeRoutePath != null)
+    ShortcutItem item(String type, String title, {String? subtitle}) =>
         ShortcutItem(
-          type: shortcutLastRecipe,
-          localizedTitle: lastRecipeTitle,
-          localizedSubtitle: lastRecipeSubtitle,
-        ),
-      ShortcutItem(type: shortcutMyBeans, localizedTitle: myBeansTitle),
+          type: type,
+          localizedTitle: title,
+          localizedSubtitle: subtitle,
+          icon: defaultTargetPlatform == TargetPlatform.android
+              ? 'ic_shortcut_$type'
+              : null,
+        );
+
+    final items = <ShortcutItem>[
+      item(shortcutStartBrewing, startBrewingTitle),
+      if (lastRecipeRoutePath != null)
+        item(shortcutLastRecipe, lastRecipeTitle, subtitle: lastRecipeSubtitle),
+      item(shortcutMyBeans, myBeansTitle),
+      if (brewAgainTitle != null) item(shortcutBrewAgain, brewAgainTitle),
+      if (diaryTitle != null) item(shortcutDiary, diaryTitle),
     ];
-    await _quickActions.setShortcutItems(items);
+    await _quickActions.setShortcutItems(
+      items.take(limit.clamp(0, items.length)).toList(),
+    );
   }
 
   /// Removes every shortcut from the launcher. No-op on unsupported
@@ -135,6 +150,10 @@ class AppShortcutsService {
       path = '/';
     } else if (type == shortcutMyBeans) {
       path = '/beans';
+    } else if (type == shortcutDiary) {
+      path = '/brewdiary';
+    } else if (type == shortcutBrewAgain) {
+      path = shortcutBrewAgain;
     } else if (type == shortcutLastRecipe) {
       path = await _resolveLastRecipePath?.call();
     } else {

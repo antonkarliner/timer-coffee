@@ -88,6 +88,10 @@ flutter {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    implementation 'androidx.appsearch:appsearch:1.1.0'
+    implementation 'com.google.guava:guava:33.0.0-android'
+    implementation 'androidx.appsearch:appsearch-platform-storage:1.1.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
     implementation 'androidx.multidex:multidex:2.0.1'
     implementation 'com.google.android.play:review:2.0.1'
@@ -98,4 +102,30 @@ dependencies {
     
     // Add Firebase Messaging dependency
     implementation 'com.google.firebase:firebase-messaging'
+}
+
+// Explicit debug-only Android 16 experiment. Compile against the platform API,
+// keeping the current shipping Flutter/AGP toolchain and release manifest intact.
+if (providers.gradleProperty('catalogAppFunctions').orNull == 'true') {
+    android.defaultConfig.testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    android.sourceSets.androidTest.java.srcDir 'src/catalogAppFunctions/androidTest'
+    dependencies.add('androidTestImplementation', 'androidx.test:runner:1.3.0')
+    // Only the official metadata schema is used, never Jetpack runtime bytecode.
+    configurations.create('functionMetadata')
+    dependencies.add('functionMetadata', 'androidx.appfunctions:appfunctions:1.0.0-rc01@aar')
+    def schemaDir = layout.buildDirectory.dir('generated/catalogAppFunctions')
+    def schema = tasks.register('extractFunctionSchema', Copy) {
+        from({ zipTree(configurations.functionMetadata.singleFile) }) {
+            include 'assets/app_functions_schema.xsd'
+        }
+        into schemaDir
+    }
+    android.sourceSets.debug {
+        java.srcDir 'src/catalogAppFunctions/kotlin'
+        res.srcDir 'src/catalogAppFunctions/res'
+        assets.srcDir 'src/catalogAppFunctions/assets'
+        assets.srcDir schemaDir.map { it.dir('assets') }
+        manifest.srcFile 'src/catalogAppFunctions/AndroidManifest.xml'
+    }
+    tasks.named('preBuild').configure { dependsOn schema }
 }

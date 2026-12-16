@@ -1707,5 +1707,13 @@
   "supportReportRun": "Rapor hazırla",
   "supportReportCopy": "Raporu kopyala",
   "supportReportCopied": "Rapor kopyalandı",
-  "supportReportMailError": "E-posta açılamadı. Raporu kopyalayıp support@timer.coffee adresine gönderin."
+  "supportReportMailError": "E-posta açılamadı. Raporu kopyalayıp support@timer.coffee adresine gönderin.",
+  "discoveryPinRecipe": "Tarifi ana ekrana ekle",
+  "discoveryPinFailed": "Bu tarif ana ekrana eklenemedi.",
+  "discoveryUnavailable": "Bu öğe artık kullanılamıyor.",
+  "discoveryNoBrew": "Önceki demleme kaydı yok. Başlamak için bir demleme yöntemi seçin.",
+  "settingsPersonalRecipeDiscovery": "Kişisel tarifler",
+  "settingsPersonalRecipeDiscoveryIos": "Oluşturduğunuz veya içe aktardığınız tarifleri bu cihazda Siri, Spotlight ve Kestirmeler’de gösterir",
+  "settingsPersonalRecipeDiscoveryAndroid": "Oluşturduğunuz veya içe aktardığınız tarifleri bu cihazda Android aramasında gösterir",
+  "settingsPersonalRecipeDiscoveryFailed": "Sistem araması güncellenemedi. Tekrar deneyin."
 }

@@ -1707,5 +1707,13 @@
   "supportReportRun": "Подготовить отчёт",
   "supportReportCopy": "Скопировать отчёт",
   "supportReportCopied": "Отчёт скопирован",
-  "supportReportMailError": "Не удалось открыть почту. Скопируйте отчёт и отправьте его на support@timer.coffee."
+  "supportReportMailError": "Не удалось открыть почту. Скопируйте отчёт и отправьте его на support@timer.coffee.",
+  "discoveryPinRecipe": "Добавить рецепт на главный экран",
+  "discoveryPinFailed": "Не удалось добавить рецепт на главный экран.",
+  "discoveryUnavailable": "Этот элемент больше недоступен.",
+  "discoveryNoBrew": "Нет данных о предыдущих завариваниях. Чтобы начать, выберите способ заваривания.",
+  "settingsPersonalRecipeDiscovery": "Личные рецепты",
+  "settingsPersonalRecipeDiscoveryIos": "Показывать созданные и импортированные вами рецепты в Siri, Spotlight и «Командах» на этом устройстве",
+  "settingsPersonalRecipeDiscoveryAndroid": "Показывать созданные и импортированные вами рецепты в поиске Android на этом устройстве",
+  "settingsPersonalRecipeDiscoveryFailed": "Не удалось обновить системный поиск. Попробуйте ещё раз."
 }

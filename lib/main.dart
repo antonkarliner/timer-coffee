@@ -63,6 +63,10 @@ import 'services/authentication_service.dart';
 import 'services/local_notification_scheduler_service.dart';
 import 'services/date_time_format_service.dart';
 import 'services/app_shortcuts_service.dart';
+import 'services/discovery_destinations.dart';
+import 'services/discovery_catalog.dart';
+import 'services/personal_recipe_discovery.dart';
+import 'services/system_discovery.dart';
 import 'services/advanced_features_service.dart';
 import 'services/collection_new_badge_service.dart';
 import 'services/collections_preferences_service.dart';
@@ -424,6 +428,7 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
     buildNumber: buildNumber,
     fetchTimeout: NetworkTimeouts.handshake,
   );
+  final discovery = PersonalRecipeDiscovery.load(prefs);
   final refreshFlags = featureFlagsRepository.refresh();
   await AnalyticsService.initialize(
     prefs,
@@ -435,9 +440,12 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
   );
 
   runApp(
-    _AccountPartitionApp(
-      store: accountDataStore,
-      featureFlags: featureFlagsRepository,
+    ChangeNotifierProvider.value(
+      value: await discovery,
+      child: _AccountPartitionApp(
+        store: accountDataStore,
+        featureFlags: featureFlagsRepository,
+      ),
     ),
   );
 }
@@ -505,7 +513,9 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   }
 
   void _libraryChanged() {
-    if (mounted && _owner != widget.store.localOwnerId) setState(_prepare);
+    if (!mounted || _owner == widget.store.localOwnerId) return;
+    unawaited(context.read<PersonalRecipeDiscovery>().clear());
+    setState(_prepare);
   }
 
   @override
@@ -802,6 +812,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   StreamSubscription<AuthState>? _authStateSubscription;
   StreamSubscription<bool>? _notificationMilestoneSubscription;
   AppShortcutsService? _appShortcuts;
+  SystemDiscovery? _discovery;
+  DiscoveryCatalog? _catalog;
+  RecipeProvider? _discoveryRecipes;
 
   /// Counts shortcut refreshes: a run that was superseded, or whose state
   /// was disposed while it read the database, must not publish.
@@ -845,9 +858,23 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // to that page.
       whenRouterHasNavigator(widget.appRouter, () {
         if (!mounted) return;
+        final navigator = widget.appRouter.navigatorKey.currentContext;
+        if (navigator != null) {
+          _discoveryRecipes = navigator.read<RecipeProvider>();
+          _discoveryRecipes!.hiddenBrewingMethodIds.addListener(
+            _onAppShortcutsRefreshTick,
+          );
+        }
+        _catalog = DiscoveryCatalog(
+          widget.database,
+          SystemDiscovery.setCatalog,
+          personal: context.read<PersonalRecipeDiscovery>(),
+        );
+        _discovery = SystemDiscovery(_handleDiscovery);
+        unawaited(_discovery!.start());
         _appShortcuts?.routerReady();
         _onAppShortcutsRefreshTick();
-      });
+      }, stillWaiting: () => mounted);
     }
     unawaited(
       _syncNotificationMilestone(
@@ -908,6 +935,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     widget.userStatProvider.removeListener(_onAppShortcutsRefreshTick);
     ResolvedAppLocale.languageCode.removeListener(_onAppShortcutsRefreshTick);
     widget.onboardingService.removeListener(_onAppShortcutsRefreshTick);
+    _discoveryRecipes?.hiddenBrewingMethodIds.removeListener(
+      _onAppShortcutsRefreshTick,
+    );
+    _catalog?.dispose();
+    _discovery?.dispose();
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
     _notificationMilestoneSubscription?.cancel();
@@ -979,7 +1011,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
 
   /// Any brew history change moves "Last recipe", a locale change moves the
   /// titles, and onboarding completing publishes the shortcuts at all; every
-  /// tick simply republishes all three, once per frame however many fired in
+  /// tick simply republishes the set, once per frame however many fired in
   /// it.
   void _onAppShortcutsRefreshTick() {
     if (_appShortcuts == null || _appShortcutsRefreshScheduled) return;
@@ -991,15 +1023,93 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  Future<void> _handleDiscovery(DiscoveryLaunch launch) async {
+    if (!mounted ||
+        widget.database.accountScope?.isLocalLibraryActive == false) {
+      return;
+    }
+    void record(String result) {
+      widget.analyticsService.track(
+        'discovery_launch',
+        properties: {
+          'source': launch.source,
+          'action': launch.action.name,
+          'result': result,
+        },
+      );
+    }
+
+    final router = widget.appRouter;
+    if (!widget.onboardingService.onboardingComplete) {
+      record('blocked');
+      _handleShortcutLaunch('/');
+      return;
+    }
+    final context = router.navigatorKey.currentContext;
+    if (context == null || !context.mounted || router.hasPagelessTopRoute) {
+      record('blocked');
+      return;
+    }
+    final provider = context.read<RecipeProvider>();
+    PageRouteInfo? destination;
+    try {
+      await provider.ensureDataReady();
+      if (!mounted || !context.mounted) return;
+      destination = await DiscoveryDestinations(
+        widget.database,
+        personal: context.read<PersonalRecipeDiscovery>(),
+      ).resolve(launch, hiddenMethods: provider.hiddenBrewingMethodIds.value);
+    } catch (_) {
+      AppLogger.warning('System shortcut lookup failed');
+    }
+    if (!mounted ||
+        !context.mounted ||
+        router.hasPagelessTopRoute ||
+        widget.database.accountScope?.isLocalLibraryActive == false) {
+      return;
+    }
+    if (destination == null) {
+      record('unavailable');
+      final loc = AppLocalizations.of(context)!;
+      final again = launch.action == DiscoveryAction.again;
+      if (again) _handleShortcutLaunch('/');
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(again ? loc.discoveryNoBrew : loc.discoveryUnavailable),
+        ),
+      );
+      return;
+    }
+    if (launch.action == DiscoveryAction.beans &&
+        await showHomeTabForShortcut(router, '/beans')) {
+      if (mounted) record('handled');
+      return;
+    }
+    if (!mounted || !context.mounted ||
+        widget.database.accountScope?.isLocalLibraryActive == false) {
+      return;
+    }
+    if (router.hasPagelessTopRoute) {
+      record('blocked');
+      return;
+    }
+    unawaited(router.push(destination));
+    record('handled');
+  }
+
+  bool get _canOpenShortcut =>
+      mounted &&
+      widget.database.accountScope?.isLocalLibraryActive != false &&
+      !widget.appRouter.hasPagelessTopRoute;
+
   /// Opens a tapped home-screen shortcut, following the notification
   /// deep-link machinery below. "Start brewing" and "My beans" are Home
   /// tabs: the pages above the topmost Home are closed the way the Back
   /// button closes them and its tab is switched to in place — pushing Home
   /// over Home would double the stack. A page that refuses to close ends
-  /// the launch as Back would, its own unsaved-changes dialog up. When a
-  /// pageless route (a dialog, the brewing screen) is on top once the
-  /// closing stops, the tab is not switched and the path is navigated to
-  /// as any other route, which opens a second Home above it.
+  /// the launch as Back would, its own unsaved-changes dialog up. Leave
+  /// preparation, active brews and dialogs in place, even when returning
+  /// to Home uncovers one of them.
   ///
   /// The shortcuts are hidden until onboarding is complete. Should one still
   /// be tapped (an entry left on the launcher by an older build), the tap
@@ -1007,7 +1117,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// a side effect of a launcher tap, which is what the deep-link gate does
   /// for every page but `/`.
   void _handleShortcutLaunch(String routePath) {
-    if (!mounted) return;
+    if (!_canOpenShortcut) return;
     if (!widget.onboardingService.onboardingComplete) {
       // Onboarding is already up on a cold start; over anything else it is
       // pushed, as `_navigateToRoute` does for `/`.
@@ -1015,6 +1125,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       if (topRoute != OnboardingRoute.name) {
         unawaited(widget.appRouter.push(const OnboardingRoute()));
       }
+      return;
+    }
+    if (routePath == '/brewdiary') {
+      unawaited(_handleDiscovery(const DiscoveryLaunch.launcherDiary()));
+      return;
+    }
+    if (routePath == AppShortcutsService.shortcutBrewAgain) {
+      unawaited(_handleDiscovery(const DiscoveryLaunch.launcherBrewAgain()));
       return;
     }
     unawaited(_showShortcutHomeTabOrNavigate(routePath));
@@ -1026,11 +1144,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// `void Function(String)`, so the await lives here.
   Future<void> _showShortcutHomeTabOrNavigate(String routePath) async {
     if (await showHomeTabForShortcut(widget.appRouter, routePath)) return;
-    if (!mounted) return;
+    if (!_canOpenShortcut) return;
     await _navigateToRoute(routePath);
   }
 
-  /// Republishes the three shortcuts with the current titles and last-recipe
+  /// Republishes the shortcuts with the current titles and last-recipe
   /// target. Needs the navigator's context for the locale, so it runs from
   /// the router's first page onward only. Until onboarding is complete the
   /// shortcuts stay hidden: an entry on the launcher would let a new user
@@ -1043,18 +1161,29 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     final generation = ++_appShortcutsRefreshGeneration;
     try {
       if (!widget.onboardingService.onboardingComplete) {
+        _catalog?.suspend();
+        unawaited(context.read<PersonalRecipeDiscovery>().clear());
         await shortcuts.clear();
         return;
       }
       // The locale RecipeProvider holds, not the one the widget tree shows:
       // after a language change the tree is rebuilt only once the recipes
       // have reloaded, and this republishes before that.
-      final locale = Provider.of<RecipeProvider>(
-        context,
-        listen: false,
-      ).currentLocale;
+      final provider = context.read<RecipeProvider>();
+      await provider.ensureDataReady();
+      if (!mounted || generation != _appShortcutsRefreshGeneration) return;
+      final locale = provider.currentLocale;
+      _catalog?.configure(
+        locale.languageCode,
+        provider.hiddenBrewingMethodIds.value,
+      );
       final loc = await AppLocalizations.delegate.load(locale);
+      final android = defaultTargetPlatform == TargetPlatform.android;
       final lastRecipe = await _lastRecipeShortcut();
+      final limit = await SystemDiscovery.shortcutLimit();
+      final canRepeat =
+          android &&
+          await DiscoveryDestinations(widget.database).lastBrew() != null;
       // A newer refresh, or this state's disposal, makes this run obsolete:
       // it carries an older last recipe, or one read from the database of
       // the account that was just switched away from.
@@ -1063,9 +1192,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         startBrewingTitle: loc.shortcutStartBrewing,
         lastRecipeTitle: loc.shortcutLastRecipe,
         myBeansTitle: loc.myBeans,
+        diaryTitle: loc.brewdiary,
+        limit: limit,
+        brewAgainTitle: canRepeat ? loc.brewAgain : null,
         lastRecipeRoutePath: lastRecipe?.path,
-        lastRecipeSubtitle:
-            lastRecipe == null || lastRecipe.name.isEmpty
+        lastRecipeSubtitle: lastRecipe == null || lastRecipe.name.isEmpty
             ? null
             : lastRecipe.name,
       );
@@ -1097,7 +1228,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // The route needs the recipe's own method id, not the one of the brew.
       return (
         path: '/recipes/${recipe.brewingMethodId}/${recipe.id}',
-        name: recipe.name,
+        name: SystemDiscovery.isCatalogRecipe(recipe) ? recipe.name : '',
       );
     } catch (e) {
       // The plugin calls this without awaiting it, and a shortcut is never

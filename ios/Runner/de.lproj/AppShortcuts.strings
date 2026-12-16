@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "Brühe erneut mit ${applicationName}";
+"Browse by method in ${applicationName}" = "Suche nach Brühmethode in ${applicationName}";
+"Open ${target} in ${applicationName}" = "Öffne ${target} in ${applicationName}";
+"Open a recipe in ${applicationName}" = "Öffne ein Rezept in ${applicationName}";
+"Open my brew diary in ${applicationName}" = "Öffne mein Brühtagebuch in ${applicationName}";
+"Show ${target} recipes in ${applicationName}" = "Zeige Rezepte für ${target} in ${applicationName}";
+"Show my coffee beans in ${applicationName}" = "Zeige meine Kaffeebohnen in ${applicationName}";

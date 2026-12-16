@@ -50,9 +50,13 @@ class BeanSelection {
 class BeanSelectionService {
   const BeanSelectionService();
 
-  /// Loads the current selection from SharedPreferences and enriches with
-  /// bean name and cached roaster logo URLs (if available).
-  Future<BeanSelection> loadSelectedBean(BuildContext context) async {
+  /// A brew review can read a specific bag without changing the remembered
+  /// selection. A missing source bag must never fall back to another bag.
+  Future<BeanSelection> loadSelectedBean(
+    BuildContext context, {
+    String? sourceUuid,
+    bool clearMissing = true,
+  }) async {
     final coffeeBeansProvider = Provider.of<CoffeeBeansProvider>(
       context,
       listen: false,
@@ -62,14 +66,15 @@ class BeanSelectionService {
       listen: false,
     );
     final prefs = await SharedPreferences.getInstance();
-    final uuid = prefs.getString('selectedBeanUuid');
+    final uuid = sourceUuid ?? prefs.getString('selectedBeanUuid');
     if (uuid == null) return BeanSelection.empty;
 
     final bean = await coffeeBeansProvider.fetchCoffeeBeansByUuid(uuid);
 
     if (bean == null) {
-      // Bean no longer exists, clear persisted selection.
-      await prefs.remove('selectedBeanUuid');
+      if (sourceUuid == null && clearMissing) {
+        await prefs.remove('selectedBeanUuid');
+      }
       return BeanSelection.empty;
     }
 
@@ -105,8 +110,7 @@ class BeanSelectionService {
       context,
       listen: false,
     );
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('selectedBeanUuid', uuid);
+    await persistSelection(uuid);
 
     final bean = await coffeeBeansProvider.fetchCoffeeBeansByUuid(uuid);
 
@@ -132,8 +136,17 @@ class BeanSelectionService {
 
   /// Clears the current selection from SharedPreferences and returns empty.
   Future<BeanSelection> clearSelectedBean(BuildContext context) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('selectedBeanUuid');
+    await persistSelection(null);
     return BeanSelection.empty;
+  }
+
+  /// Finish reads the selection from preferences when recording the brew.
+  Future<void> persistSelection(String? uuid) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (uuid == null) {
+      await prefs.remove('selectedBeanUuid');
+    } else {
+      await prefs.setString('selectedBeanUuid', uuid);
+    }
   }
 }

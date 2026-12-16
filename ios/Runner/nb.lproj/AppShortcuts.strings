@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "Brygg igjen med ${applicationName}";
+"Browse by method in ${applicationName}" = "Bla etter bryggemetode i ${applicationName}";
+"Open ${target} in ${applicationName}" = "Åpne ${target} i ${applicationName}";
+"Open a recipe in ${applicationName}" = "Åpne en oppskrift i ${applicationName}";
+"Open my brew diary in ${applicationName}" = "Åpne bryggdagboken min i ${applicationName}";
+"Show ${target} recipes in ${applicationName}" = "Vis oppskrifter for ${target} i ${applicationName}";
+"Show my coffee beans in ${applicationName}" = "Vis kaffebønnene mine i ${applicationName}";

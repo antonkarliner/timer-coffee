@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "با ${applicationName} دوباره قهوه دم کن";
+"Browse by method in ${applicationName}" = "در ${applicationName} بر اساس روش دم‌آوری جستجو کن";
+"Open ${target} in ${applicationName}" = "${target} را در ${applicationName} باز کن";
+"Open a recipe in ${applicationName}" = "یک دستور تهیه در ${applicationName} باز کن";
+"Open my brew diary in ${applicationName}" = "دفترچه دم‌آوری را در ${applicationName} باز کن";
+"Show ${target} recipes in ${applicationName}" = "دستورهای ${target} را در ${applicationName} نشان بده";
+"Show my coffee beans in ${applicationName}" = "دانه‌های قهوه‌ام را در ${applicationName} نشان بده";

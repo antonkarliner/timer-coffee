@@ -1,0 +1,3 @@
+<!-- quick_actions resolves these icons by name at runtime. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_shortcut_*" />

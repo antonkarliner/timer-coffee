@@ -10,6 +10,7 @@ import '../../models/bean_recommendation_model.dart';
 import '../../providers/recommendation_provider.dart';
 import '../../services/analytics_service.dart';
 import '../../services/feature_flags/feature_flags_repository.dart';
+import '../../services/personal_recipe_discovery.dart';
 import '../../services/settings_analytics.dart';
 import '../../theme/design_tokens.dart';
 import '../../widgets/app_bar_title.dart';
@@ -19,8 +20,8 @@ import '../../widgets/settings/settings_list.dart';
 import '../../widgets/smart_back_button.dart';
 
 /// Privacy & data settings page (Settings → Privacy & data): the three
-/// usage-analytics switches, the self-serve data export entry point and the
-/// bundled privacy policy.
+/// usage-analytics switches, data export, personal recipe discovery and
+/// the bundled privacy policy.
 @RoutePage()
 class SettingsPrivacyDataScreen extends StatelessWidget {
   const SettingsPrivacyDataScreen({super.key});
@@ -86,10 +87,35 @@ class SettingsPrivacyDataScreen extends StatelessWidget {
     await analytics.setGeneralEnabled(value);
   }
 
+  Future<void> _setDiscovery(
+    BuildContext context,
+    PersonalRecipeDiscovery discovery,
+    bool value,
+  ) async {
+    if (await discovery.setEnabled(value) || !context.mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    final current = discovery.enabled;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.settingsPersonalRecipeDiscoveryFailed),
+        action: SnackBarAction(
+          label: l10n.retry,
+          onPressed: () {
+            // Retry removal directly without toggling personal results on.
+            if (context.mounted && discovery.enabled == current) {
+              _setDiscovery(context, discovery, value);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final analytics = context.watch<AnalyticsService>();
+    final discovery = context.watch<PersonalRecipeDiscovery?>();
     final flags = context.watch<Map<String, bool>?>();
     final suggestionsAvailable =
         _forYouDebug || (flags?[FeatureFlagKeys.beanRecommendations] ?? false);
@@ -176,6 +202,16 @@ class SettingsPrivacyDataScreen extends StatelessWidget {
               : null,
           children: [
             const DataExportSection(),
+            if (discovery != null && discovery.supported)
+              SettingsSwitchRow(
+                identifier: 'settingsPersonalRecipeDiscoverySwitch',
+                title: l10n.settingsPersonalRecipeDiscovery,
+                subtitle: defaultTargetPlatform == TargetPlatform.iOS
+                    ? l10n.settingsPersonalRecipeDiscoveryIos
+                    : l10n.settingsPersonalRecipeDiscoveryAndroid,
+                value: discovery.enabled,
+                onChanged: (value) => _setDiscovery(context, discovery, value),
+              ),
             SettingsNavRow(
               identifier: 'settingsPrivacyPolicyRow',
               title: l10n.privacyPolicyTitle,

@@ -8,6 +8,7 @@ import 'package:coffee_timer/screens/settings/settings_privacy_data_screen.dart'
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/clients/bean_recommendation_client.dart';
 import 'package:coffee_timer/services/feature_flags/feature_flags_repository.dart';
+import 'package:coffee_timer/services/personal_recipe_discovery.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/settings/data_export_section.dart';
 import 'package:coffee_timer/widgets/settings/settings_list.dart';
@@ -105,12 +106,15 @@ void main() {
     Locale locale = const Locale('en'),
     Map<String, bool> flags = const {},
     RecommendationProvider? recommendations,
+    PersonalRecipeDiscovery? discovery,
   }) => MultiProvider(
     providers: [
       ChangeNotifierProvider<AnalyticsService>.value(
         value: AnalyticsService.instance,
       ),
       Provider<Map<String, bool>>.value(value: flags),
+      if (discovery != null)
+        ChangeNotifierProvider<PersonalRecipeDiscovery>.value(value: discovery),
       if (recommendations != null)
         ChangeNotifierProvider<RecommendationProvider>.value(
           value: recommendations,
@@ -128,6 +132,105 @@ void main() {
     await tester.pumpWidget(app());
     expect(find.byType(LibraryCheckHeading), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  void mockDiscoveryChannel({bool fail = false}) {
+    const channel = MethodChannel('com.coffee.timer/system_discovery');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'clearPersonal');
+      if (fail) throw PlatformException(code: 'clear_failed');
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+
+  Finder discoveryRow() => find.byWidgetPredicate(
+    (widget) =>
+        widget is SettingsSwitchRow &&
+        widget.identifier == 'settingsPersonalRecipeDiscoverySwitch',
+  );
+
+  testWidgets('personal recipes switch is hidden on unsupported devices', (
+    tester,
+  ) async {
+    final discovery = PersonalRecipeDiscovery(
+      await SharedPreferences.getInstance(),
+      supported: false,
+    );
+    addTearDown(discovery.dispose);
+    await tester.pumpWidget(app(discovery: discovery));
+    await tester.pumpAndSettle();
+    expect(discoveryRow(), findsNothing);
+    expect(find.byType(DataExportSection), findsOneWidget);
+  });
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets(
+      'personal recipes switch on ${platform.name} toggles without analytics',
+      (tester) async {
+        final prefs = await SharedPreferences.getInstance();
+        final discovery = PersonalRecipeDiscovery(prefs, supported: true);
+        addTearDown(discovery.dispose);
+        mockDiscoveryChannel();
+        await tester.pumpWidget(app(discovery: discovery));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(discoveryRow());
+        final row = tester.widget<SettingsSwitchRow>(discoveryRow());
+        expect(row.title, 'Personal recipes');
+        expect(row.value, isTrue);
+        expect(
+          row.subtitle,
+          contains(
+            platform == TargetPlatform.iOS
+                ? 'Siri, Spotlight and Shortcuts'
+                : 'Android search',
+          ),
+        );
+
+        for (final enabled in [false, true]) {
+          await tester.tap(find.text(row.title));
+          await tester.pumpAndSettle();
+          expect(discovery.enabled, enabled);
+          expect(
+            tester.widget<SettingsSwitchRow>(discoveryRow()).value,
+            enabled,
+          );
+          expect(find.byType(SnackBar), findsNothing);
+        }
+        expect(allEvents(), isEmpty);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  testWidgets('failed search removal warns while keeping discovery off', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final discovery = PersonalRecipeDiscovery(prefs, supported: true);
+    addTearDown(discovery.dispose);
+    mockDiscoveryChannel(fail: true);
+    await tester.pumpWidget(
+      app(locale: const Locale('fr'), discovery: discovery),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(discoveryRow());
+    final l10n = AppLocalizations.of(tester.element(discoveryRow()))!;
+    await tester.tap(find.text(l10n.settingsPersonalRecipeDiscovery));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsSwitchRow>(discoveryRow()).value, isFalse);
+    expect(
+      find.text(l10n.settingsPersonalRecipeDiscoveryFailed),
+      findsOneWidget,
+    );
+    mockDiscoveryChannel();
+    await tester.tap(find.text(l10n.retry));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.settingsPersonalRecipeDiscoveryFailed), findsNothing);
+    expect(tester.widget<SettingsSwitchRow>(discoveryRow()).value, isFalse);
+    expect(allEvents(), isEmpty);
+  });
 
   Finder suggestionsRow() => find.byWidgetPredicate(
     (widget) =>

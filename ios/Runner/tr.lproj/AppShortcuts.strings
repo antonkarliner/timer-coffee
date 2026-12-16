@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "${applicationName} ile yeniden demle";
+"Browse by method in ${applicationName}" = "${applicationName} uygulamasında yönteme göre ara";
+"Open ${target} in ${applicationName}" = "${applicationName} uygulamasında ${target} aç";
+"Open a recipe in ${applicationName}" = "${applicationName} uygulamasında bir tarif aç";
+"Open my brew diary in ${applicationName}" = "${applicationName} uygulamasında demleme günlüğümü aç";
+"Show ${target} recipes in ${applicationName}" = "${applicationName} uygulamasında ${target} tariflerini göster";
+"Show my coffee beans in ${applicationName}" = "${applicationName} uygulamasında kahve çekirdeklerimi göster";

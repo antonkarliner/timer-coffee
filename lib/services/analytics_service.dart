@@ -139,6 +139,7 @@ class AnalyticsService extends ChangeNotifier {
     // General
     'app_opened': 'general',
     'screen_viewed': 'general',
+    'discovery_launch': 'general',
     'account_email_change_requested': 'general',
     'account_email_changed': 'general',
     'account_email_change_failed': 'general',
@@ -458,7 +459,16 @@ class AnalyticsService extends ChangeNotifier {
   /// Toggles the **general** analytics category.
   Future<void> setGeneralEnabled(bool enabled) async {
     _generalEnabled = enabled;
-    if (!enabled) _removeDisabledEvents();
+    if (!enabled) {
+      _removeDisabledEvents();
+      // Retain independently permitted brew events, stripping attribution
+      // before a queued batch can be retried.
+      for (final event in _buffer) {
+        final properties = event['properties'] as Map<String, dynamic>?;
+        properties?.remove('discovery_source');
+        if (properties?.isEmpty == true) event.remove('properties');
+      }
+    }
     await _prefs.setBool(_keyGeneralEnabled, enabled);
     notifyListeners();
   }
@@ -515,10 +525,27 @@ class AnalyticsService extends ChangeNotifier {
     'coffee_beans_detail',
   };
 
+  static const _discoverySources = {
+    'launcher',
+    'app_intent',
+    'android_pin',
+    'android_search',
+  };
+
   Map<String, dynamic> _sanitizeProperties(
     String eventName,
     Map<String, dynamic> properties,
   ) {
+    if (eventName == 'discovery_launch') {
+      const actions = {'diary', 'beans', 'favorites', 'again', 'method', 'recipe'};
+      const results = {'handled', 'blocked', 'unavailable'};
+      return {
+        if (_discoverySources.contains(properties['source']))
+          'source': properties['source'],
+        if (actions.contains(properties['action'])) 'action': properties['action'],
+        if (results.contains(properties['result'])) 'result': properties['result'],
+      };
+    }
     // Keep reminder routing and review record identifiers out of these events
     // even if another caller passes a local payload to track().
     final fields = switch (eventName) {
@@ -570,7 +597,13 @@ class AnalyticsService extends ChangeNotifier {
     final sanitized = <String, dynamic>{};
     for (final MapEntry(:key, :value) in properties.entries) {
       if (fields != null && !fields.contains(key)) continue;
-      if (key == 'recipe_id') {
+      if (key == 'discovery_source') {
+        if (_generalEnabled &&
+            _eventCategory[eventName] == 'brews' &&
+            _discoverySources.contains(value)) {
+          sanitized[key] = value;
+        }
+      } else if (key == 'recipe_id') {
         // Only known catalog IDs may cross this boundary. Imports, copies, and
         // recipes with unfamiliar identifier formats receive a coarse marker.
         if (value is String) {

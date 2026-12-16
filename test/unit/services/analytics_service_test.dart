@@ -42,6 +42,56 @@ void main() {
       service = await AnalyticsService.initialize(prefs);
     });
 
+    test('discovery uses fixed categories and never records queries', () async {
+      final sent = <Map<String, dynamic>>[];
+      AnalyticsService.sendOverride = (events) async => sent.addAll(events);
+      service.track('discovery_launch', properties: {
+        'source': 'android_pin',
+        'action': 'recipe',
+        'result': 'handled',
+        'query': 'personal roast',
+        'recipe_id': '123',
+        'dose': 16,
+      });
+      service.track('discovery_launch', properties: {
+        'source': 100,
+        'action': 'user recipe',
+        'result': true,
+      });
+      service.track('brew_started', properties: {'discovery_source': 'launcher'});
+      service.track('brew_completed', properties: {'discovery_source': 'secret'});
+      await service.flushNow();
+      expect(sent.first['properties'], {
+        'source': 'android_pin',
+        'action': 'recipe',
+        'result': 'handled',
+      });
+      expect(sent[1]['properties'], isNull);
+      expect(sent[2]['properties'], {'discovery_source': 'launcher'});
+      expect(sent[3]['properties'], isNull);
+    });
+
+    test('attribution requires both general and brew analytics', () async {
+      final sent = <Map<String, dynamic>>[];
+      AnalyticsService.sendOverride = (events) async => sent.addAll(events);
+      service.track('discovery_launch');
+      service.track('brew_started', properties: {
+        'discovery_source': 'app_intent',
+        'duration': 42,
+      });
+      await service.setGeneralEnabled(false);
+      service.track('brew_finished', properties: {'discovery_source': 'android_pin'});
+      await service.setGeneralEnabled(true);
+      await service.flushNow();
+      expect(sent, hasLength(2));
+      expect(sent.first['properties'], {'duration': 42});
+      expect(sent.last['properties'], isNull);
+      await service.setBrewsEnabled(false);
+      service.track('brew_completed', properties: {'discovery_source': 'launcher'});
+      await service.flushNow();
+      expect(sent, hasLength(2));
+    });
+
     test('serializes sends and flushes events tracked during a send', () async {
       final firstSend = Completer<void>();
       final batches = <List<Map<String, dynamic>>>[];

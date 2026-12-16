@@ -1971,5 +1971,13 @@
   "supportReportRun": "Δημιουργία αναφοράς",
   "supportReportCopy": "Αντιγραφή αναφοράς",
   "supportReportCopied": "Η αναφορά αντιγράφηκε",
-  "supportReportMailError": "Δεν ήταν δυνατό το άνοιγμα του email. Αντιγράψτε την αναφορά και στείλτε τη στο support@timer.coffee."
+  "supportReportMailError": "Δεν ήταν δυνατό το άνοιγμα του email. Αντιγράψτε την αναφορά και στείλτε τη στο support@timer.coffee.",
+  "discoveryPinRecipe": "Προσθήκη συνταγής στην αρχική οθόνη",
+  "discoveryPinFailed": "Δεν ήταν δυνατή η προσθήκη της συνταγής στην αρχική οθόνη.",
+  "discoveryUnavailable": "Αυτό το στοιχείο δεν είναι πλέον διαθέσιμο.",
+  "discoveryNoBrew": "Δεν υπάρχει προηγούμενη παρασκευή. Επιλέξτε μέθοδο παρασκευής για να ξεκινήσετε.",
+  "settingsPersonalRecipeDiscovery": "Προσωπικές συνταγές",
+  "settingsPersonalRecipeDiscoveryIos": "Εμφάνιση των συνταγών που δημιουργείς ή εισάγεις στο Siri, στο Spotlight και στις Συντομεύσεις σε αυτή τη συσκευή",
+  "settingsPersonalRecipeDiscoveryAndroid": "Εμφάνιση των συνταγών που δημιουργείς ή εισάγεις στην αναζήτηση Android σε αυτή τη συσκευή",
+  "settingsPersonalRecipeDiscoveryFailed": "Δεν ήταν δυνατή η ενημέρωση της αναζήτησης συστήματος. Δοκίμασε ξανά."
 }

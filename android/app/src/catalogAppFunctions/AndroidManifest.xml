@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <property android:name="android.app.appfunctions.schema"
+            android:value="app_functions_schema.xsd" />
+        <service
+            android:name=".CatalogAppFunctions"
+            android:enabled="@bool/catalog_app_functions_enabled"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            android:exported="true">
+            <property android:name="android.app.appfunctions"
+                android:value="catalog_functions_v1.xml" />
+            <property android:name="android.app.appfunctions.v2"
+                android:value="catalog_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

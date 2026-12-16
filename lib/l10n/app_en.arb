@@ -3674,5 +3674,37 @@
   },
   "@supportReportMailError": {
     "description": "Android support report — MailError"
+  },
+  "discoveryPinRecipe": "Pin recipe to Home screen",
+  "discoveryPinFailed": "Couldn’t add this recipe to your Home screen.",
+  "discoveryUnavailable": "This item is no longer available.",
+  "discoveryNoBrew": "No previous brew is available. Choose a brewing method to get started.",
+  "@discoveryPinRecipe": {
+    "description": "Android action to request a recipe shortcut on the device Home screen."
+  },
+  "@discoveryPinFailed": {
+    "description": "Shown when the launcher cannot accept a pin request."
+  },
+  "@discoveryUnavailable": {
+    "description": "A shortcut points to an item that is no longer available."
+  },
+  "@discoveryNoBrew": {
+    "description": "Brew again fallback when there is no previous brew."
+  },
+  "settingsPersonalRecipeDiscovery": "Personal recipes",
+  "settingsPersonalRecipeDiscoveryIos": "Show recipes you create or import in Siri, Spotlight and Shortcuts on this device",
+  "settingsPersonalRecipeDiscoveryAndroid": "Show recipes you create or import in Android search on this device",
+  "settingsPersonalRecipeDiscoveryFailed": "Couldn’t update system search. Try again.",
+  "@settingsPersonalRecipeDiscovery": {
+    "description": "Privacy switch for discovery of personal recipes on this device."
+  },
+  "@settingsPersonalRecipeDiscoveryIos": {
+    "description": "iOS description of the personal recipe discovery switch."
+  },
+  "@settingsPersonalRecipeDiscoveryAndroid": {
+    "description": "Android description of the personal recipe discovery switch."
+  },
+  "@settingsPersonalRecipeDiscoveryFailed": {
+    "description": "Saving the discovery setting or updating the system index failed."
   }
 }

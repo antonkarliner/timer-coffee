@@ -1931,5 +1931,13 @@
   "supportReportRun": "Lag rapport",
   "supportReportCopy": "Kopier rapport",
   "supportReportCopied": "Rapporten er kopiert",
-  "supportReportMailError": "Kunne ikke åpne e-postappen. Kopier rapporten og send den til support@timer.coffee."
+  "supportReportMailError": "Kunne ikke åpne e-postappen. Kopier rapporten og send den til support@timer.coffee.",
+  "discoveryPinRecipe": "Legg til oppskriften på startskjermen",
+  "discoveryPinFailed": "Kunne ikke legge til denne oppskriften på startskjermen.",
+  "discoveryUnavailable": "Dette elementet er ikke lenger tilgjengelig.",
+  "discoveryNoBrew": "Ingen tidligere brygg er tilgjengelige. Velg en bryggemetode for å komme i gang.",
+  "settingsPersonalRecipeDiscovery": "Egne oppskrifter",
+  "settingsPersonalRecipeDiscoveryIos": "Viser oppskrifter du lager eller importerer, i Siri, Spotlight og Snarveier på denne enheten",
+  "settingsPersonalRecipeDiscoveryAndroid": "Viser oppskrifter du lager eller importerer, i Android-søk på denne enheten",
+  "settingsPersonalRecipeDiscoveryFailed": "Kunne ikke oppdatere systemsøket. Prøv igjen."
 }

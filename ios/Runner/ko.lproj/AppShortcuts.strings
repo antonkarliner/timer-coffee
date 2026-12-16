@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "${applicationName}로 커피 다시 내려 줘";
+"Browse by method in ${applicationName}" = "${applicationName}에서 추출 방법별로 찾아 줘";
+"Open ${target} in ${applicationName}" = "${applicationName}에서 ${target} 열어 줘";
+"Open a recipe in ${applicationName}" = "${applicationName}에서 레시피 열어 줘";
+"Open my brew diary in ${applicationName}" = "${applicationName}에서 내 브루잉 일지 열어 줘";
+"Show ${target} recipes in ${applicationName}" = "${applicationName}에서 ${target} 레시피 보여 줘";
+"Show my coffee beans in ${applicationName}" = "${applicationName}에서 내 커피 원두 보여 줘";

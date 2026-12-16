@@ -42,6 +42,7 @@ import '../widgets/brewing/pour_surface.dart';
 
 class BrewingProcessScreen extends StatefulWidget {
   final RecipeModel recipe;
+  final String? discoverySource;
   final double coffeeAmount;
   final double waterAmount;
   final NotificationMode notificationMode;
@@ -53,6 +54,7 @@ class BrewingProcessScreen extends StatefulWidget {
   const BrewingProcessScreen({
     super.key,
     required this.recipe,
+    this.discoverySource,
     required this.coffeeAmount,
     required this.waterAmount,
     required this.notificationMode,
@@ -266,6 +268,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     AnalyticsService.instance.track(
       'brew_started',
       properties: {
+        'discovery_source': ?widget.discoverySource,
         'recipe_id': widget.recipe.id,
         'brewing_method_id': widget.recipe.brewingMethodId,
         'coffee_amount': widget.coffeeAmount,
@@ -599,6 +602,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
             ? Duration.zero
             : const Duration(milliseconds: 350),
         pageBuilder: (_, _, _) => FinishScreen(
+          discoverySource: widget.discoverySource,
           brewingMethodName: widget.brewingMethodName,
           recipe: widget.recipe,
           waterAmount: widget.waterAmount,
@@ -622,6 +626,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     AnalyticsService.instance.track(
       'brew_finished',
       properties: {
+        'discovery_source': ?widget.discoverySource,
         'recipe_id': widget.recipe.id,
         'total_steps': brewingSteps.length,
         'completion_path': completionPath,

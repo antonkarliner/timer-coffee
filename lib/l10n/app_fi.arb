@@ -1568,5 +1568,13 @@
   "supportReportRun": "Luo raportti",
   "supportReportCopy": "Kopioi raportti",
   "supportReportCopied": "Raportti kopioitu",
-  "supportReportMailError": "Sähköpostia ei voitu avata. Kopioi raportti ja lähetä se osoitteeseen support@timer.coffee."
+  "supportReportMailError": "Sähköpostia ei voitu avata. Kopioi raportti ja lähetä se osoitteeseen support@timer.coffee.",
+  "discoveryPinRecipe": "Lisää resepti aloitusnäyttöön",
+  "discoveryPinFailed": "Reseptin lisääminen aloitusnäyttöön epäonnistui.",
+  "discoveryUnavailable": "Tämä kohde ei ole enää saatavilla.",
+  "discoveryNoBrew": "Aiemman valmistuksen tietoja ei ole saatavilla. Aloita valitsemalla valmistusmenetelmä.",
+  "settingsPersonalRecipeDiscovery": "Omat reseptit",
+  "settingsPersonalRecipeDiscoveryIos": "Näyttää luomasi ja tuomasi reseptit tämän laitteen Sirissä, Spotlightissa ja Pikakomennoissa",
+  "settingsPersonalRecipeDiscoveryAndroid": "Näyttää luomasi ja tuomasi reseptit tämän laitteen Android-haussa",
+  "settingsPersonalRecipeDiscoveryFailed": "Järjestelmähaun päivitys epäonnistui. Yritä uudelleen."
 }

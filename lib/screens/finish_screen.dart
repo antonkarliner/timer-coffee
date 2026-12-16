@@ -138,6 +138,7 @@ Future<void> writeFinishScreenStarRating({
 class FinishScreen extends StatefulWidget {
   final String brewingMethodName;
   final RecipeModel recipe;
+  final String? discoverySource;
   final double waterAmount;
   final double coffeeAmount;
   final int sweetnessSliderPosition;
@@ -147,6 +148,7 @@ class FinishScreen extends StatefulWidget {
     super.key,
     required this.brewingMethodName,
     required this.recipe,
+    this.discoverySource,
     required this.waterAmount,
     required this.coffeeAmount,
     required this.sweetnessSliderPosition,
@@ -260,6 +262,7 @@ class _FinishScreenState extends State<FinishScreen> {
     AnalyticsService.instance.track(
       'brew_completed',
       properties: {
+        'discovery_source': ?widget.discoverySource,
         'recipe_id': widget.recipe.id,
         'brewing_method_id': widget.recipe.brewingMethodId,
         'coffee_amount': widget.coffeeAmount,

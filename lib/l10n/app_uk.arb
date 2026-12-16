@@ -1707,5 +1707,13 @@
   "supportReportRun": "Підготувати звіт",
   "supportReportCopy": "Скопіювати звіт",
   "supportReportCopied": "Звіт скопійовано",
-  "supportReportMailError": "Не вдалося відкрити пошту. Скопіюйте звіт і надішліть на support@timer.coffee."
+  "supportReportMailError": "Не вдалося відкрити пошту. Скопіюйте звіт і надішліть на support@timer.coffee.",
+  "discoveryPinRecipe": "Додати рецепт на головний екран",
+  "discoveryPinFailed": "Не вдалося додати рецепт на головний екран.",
+  "discoveryUnavailable": "Цей елемент більше недоступний.",
+  "discoveryNoBrew": "Немає даних про попередні заварювання. Щоб почати, виберіть спосіб заварювання.",
+  "settingsPersonalRecipeDiscovery": "Особисті рецепти",
+  "settingsPersonalRecipeDiscoveryIos": "Показувати створені й імпортовані вами рецепти в Siri, Spotlight і «Швидких командах» на цьому пристрої",
+  "settingsPersonalRecipeDiscoveryAndroid": "Показувати створені й імпортовані вами рецепти в пошуку Android на цьому пристрої",
+  "settingsPersonalRecipeDiscoveryFailed": "Не вдалося оновити системний пошук. Спробуйте ще раз."
 }

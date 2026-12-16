@@ -1707,5 +1707,13 @@
   "supportReportRun": "إعداد التقرير",
   "supportReportCopy": "نسخ التقرير",
   "supportReportCopied": "تم نسخ التقرير",
-  "supportReportMailError": "تعذّر فتح البريد. انسخ التقرير وأرسله إلى support@timer.coffee."
+  "supportReportMailError": "تعذّر فتح البريد. انسخ التقرير وأرسله إلى support@timer.coffee.",
+  "discoveryPinRecipe": "تثبيت الوصفة على الشاشة الرئيسية",
+  "discoveryPinFailed": "تعذّرت إضافة هذه الوصفة إلى الشاشة الرئيسية.",
+  "discoveryUnavailable": "لم يعد هذا العنصر متاحًا.",
+  "discoveryNoBrew": "لا توجد تحضيرات سابقة. اختر طريقة التحضير للبدء.",
+  "settingsPersonalRecipeDiscovery": "الوصفات الشخصية",
+  "settingsPersonalRecipeDiscoveryIos": "عرض الوصفات التي تنشئها أو تستوردها في Siri وSpotlight و«الاختصارات» على هذا الجهاز",
+  "settingsPersonalRecipeDiscoveryAndroid": "عرض الوصفات التي تنشئها أو تستوردها في بحث Android على هذا الجهاز",
+  "settingsPersonalRecipeDiscoveryFailed": "تعذّر تحديث بحث النظام. حاول مرة أخرى."
 }

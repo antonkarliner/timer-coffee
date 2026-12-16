@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "Φτιάξε ξανά καφέ με το ${applicationName}";
+"Browse by method in ${applicationName}" = "Αναζήτησε ανά μέθοδο στο ${applicationName}";
+"Open ${target} in ${applicationName}" = "Άνοιξε ${target} στο ${applicationName}";
+"Open a recipe in ${applicationName}" = "Άνοιξε μια συνταγή στο ${applicationName}";
+"Open my brew diary in ${applicationName}" = "Άνοιξε το ημερολόγιο παρασκευών στο ${applicationName}";
+"Show ${target} recipes in ${applicationName}" = "Δείξε συνταγές για ${target} στο ${applicationName}";
+"Show my coffee beans in ${applicationName}" = "Δείξε τους κόκκους καφέ μου στο ${applicationName}";

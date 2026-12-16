@@ -1821,5 +1821,13 @@
   "supportReportRun": "보고서 작성",
   "supportReportCopy": "보고서 복사",
   "supportReportCopied": "보고서를 복사했어요",
-  "supportReportMailError": "이메일 앱을 열 수 없습니다. 보고서를 복사해 support@timer.coffee로 보내 주세요."
+  "supportReportMailError": "이메일 앱을 열 수 없습니다. 보고서를 복사해 support@timer.coffee로 보내 주세요.",
+  "discoveryPinRecipe": "홈 화면에 레시피 추가",
+  "discoveryPinFailed": "홈 화면에 이 레시피를 추가할 수 없습니다.",
+  "discoveryUnavailable": "더 이상 사용할 수 없는 항목입니다.",
+  "discoveryNoBrew": "이전 추출 기록이 없습니다. 추출 방법을 선택하여 시작하세요.",
+  "settingsPersonalRecipeDiscovery": "내 레시피",
+  "settingsPersonalRecipeDiscoveryIos": "직접 만들거나 가져온 레시피를 이 기기의 Siri, Spotlight 및 단축어에 표시해요",
+  "settingsPersonalRecipeDiscoveryAndroid": "직접 만들거나 가져온 레시피를 이 기기의 Android 검색에 표시해요",
+  "settingsPersonalRecipeDiscoveryFailed": "시스템 검색을 업데이트할 수 없어요. 다시 시도해 주세요."
 }

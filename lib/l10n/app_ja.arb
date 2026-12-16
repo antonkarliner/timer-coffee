@@ -1707,5 +1707,13 @@
   "supportReportRun": "レポートを作成",
   "supportReportCopy": "レポートをコピー",
   "supportReportCopied": "レポートをコピーしました",
-  "supportReportMailError": "メールを開けませんでした。レポートをコピーして support@timer.coffee に送信してください。"
+  "supportReportMailError": "メールを開けませんでした。レポートをコピーして support@timer.coffee に送信してください。",
+  "discoveryPinRecipe": "レシピをホーム画面に追加",
+  "discoveryPinFailed": "このレシピをホーム画面に追加できませんでした。",
+  "discoveryUnavailable": "この項目は現在利用できません。",
+  "discoveryNoBrew": "前回の抽出記録がありません。抽出方法を選んで始めましょう。",
+  "settingsPersonalRecipeDiscovery": "自分のレシピ",
+  "settingsPersonalRecipeDiscoveryIos": "作成またはインポートしたレシピをこのデバイスのSiri、Spotlight、ショートカットに表示",
+  "settingsPersonalRecipeDiscoveryAndroid": "作成またはインポートしたレシピをこのデバイスのAndroid検索に表示",
+  "settingsPersonalRecipeDiscoveryFailed": "システム検索を更新できませんでした。もう一度お試しください。"
 }

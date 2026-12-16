@@ -1707,5 +1707,13 @@
   "supportReportRun": "Rapport opstellen",
   "supportReportCopy": "Rapport kopiëren",
   "supportReportCopied": "Rapport gekopieerd",
-  "supportReportMailError": "E-mail openen is mislukt. Kopieer het rapport en mail het naar support@timer.coffee."
+  "supportReportMailError": "E-mail openen is mislukt. Kopieer het rapport en mail het naar support@timer.coffee.",
+  "discoveryPinRecipe": "Recept toevoegen aan startscherm",
+  "discoveryPinFailed": "Dit recept kon niet aan het startscherm worden toegevoegd.",
+  "discoveryUnavailable": "Dit item is niet meer beschikbaar.",
+  "discoveryNoBrew": "Er is geen eerdere bereiding beschikbaar. Kies een zetmethode om te beginnen.",
+  "settingsPersonalRecipeDiscovery": "Persoonlijke recepten",
+  "settingsPersonalRecipeDiscoveryIos": "Toont je eigen en geïmporteerde recepten in Siri, Spotlight en Opdrachten op dit apparaat",
+  "settingsPersonalRecipeDiscoveryAndroid": "Toont je eigen en geïmporteerde recepten in de Android-zoekfunctie op dit apparaat",
+  "settingsPersonalRecipeDiscoveryFailed": "De zoekfunctie van het systeem kon niet worden bijgewerkt. Probeer het opnieuw."
 }

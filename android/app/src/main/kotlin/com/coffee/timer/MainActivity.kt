@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.ContentValues
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.os.Build
@@ -27,6 +28,7 @@ class MainActivity: FlutterActivity() {
     // keeps its own constant private.
     private val SHORTCUT_ACTION_EXTRA = "some unique action key"
 
+    private val discovery = SystemDiscovery()
     private lateinit var brewingLiveUpdateService: BrewingLiveUpdateService
     private var pendingPhotoSaveRequest: PendingPhotoSaveRequest? = null
 
@@ -42,14 +44,26 @@ class MainActivity: FlutterActivity() {
         // again on every attach, so the old tap would be replayed. A recreated
         // activity has saved state; a launch has none, and a fresh tap that
         // reaches a destroyed activity comes in through onNewIntent instead.
-        if (savedInstanceState != null) {
+        discovery.capture(intent, restored = savedInstanceState != null)
+        if (savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
             intent.removeExtra(SHORTCUT_ACTION_EXTRA)
         }
         super.onCreate(savedInstanceState)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        discovery.capture(intent)
+        super.onNewIntent(intent)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        discovery.detach()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        discovery.attach(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
 
         brewingLiveUpdateService = BrewingLiveUpdateService(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ICON_CHANNEL).setMethodCallHandler { call, result ->
@@ -367,6 +381,8 @@ class MainActivity: FlutterActivity() {
                 else -> return false
             }
             
+            discovery.iconChanged(applicationContext)
+
             // Verify the change
             val newCurrentIcon = getCurrentActiveIcon()
             println("DEBUG NATIVE: After change, current icon is: $newCurrentIcon")

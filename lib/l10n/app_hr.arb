@@ -1821,5 +1821,13 @@
   "supportReportRun": "Pripremi izvješće",
   "supportReportCopy": "Kopiraj izvješće",
   "supportReportCopied": "Izvješće je kopirano",
-  "supportReportMailError": "Nije moguće otvoriti e-poštu. Kopirajte izvješće i pošaljite ga na support@timer.coffee."
+  "supportReportMailError": "Nije moguće otvoriti e-poštu. Kopirajte izvješće i pošaljite ga na support@timer.coffee.",
+  "discoveryPinRecipe": "Dodaj recept na početni zaslon",
+  "discoveryPinFailed": "Nije moguće dodati ovaj recept na početni zaslon.",
+  "discoveryUnavailable": "Ova stavka više nije dostupna.",
+  "discoveryNoBrew": "Nema prethodnih priprema. Za početak odaberite metodu pripreme.",
+  "settingsPersonalRecipeDiscovery": "Osobni recepti",
+  "settingsPersonalRecipeDiscoveryIos": "Na ovom uređaju prikazuje tvoje vlastite i uvezene recepte u aplikacijama Siri, Spotlight i Prečaci",
+  "settingsPersonalRecipeDiscoveryAndroid": "Na ovom uređaju prikazuje tvoje vlastite i uvezene recepte u pretraživanju Androida",
+  "settingsPersonalRecipeDiscoveryFailed": "Nije moguće ažurirati pretraživanje sustava. Pokušaj ponovno."
 }

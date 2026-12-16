@@ -74,6 +74,50 @@ void main() {
   });
 
   group('applyBrewAgainPrefill', () {
+    test('only valid 106 slider values override the loaded preferences', () {
+      controller.applyBrewAgainPrefill(
+        recipeId: '105',
+        sweetnessPosition: 0,
+        strengthPosition: 1,
+      );
+      expect(controller.sweetnessSliderPosition, 1);
+      expect(controller.strengthSliderPosition, 2);
+      controller.applyBrewAgainPrefill(
+        recipeId: '106',
+        sweetnessPosition: -1,
+        strengthPosition: 3,
+      );
+      expect(controller.sweetnessSliderPosition, 1);
+      expect(controller.strengthSliderPosition, 2);
+      controller.applyBrewAgainPrefill(
+        recipeId: '106',
+        sweetnessPosition: 2,
+        strengthPosition: 0,
+      );
+      expect(controller.sweetnessSliderPosition, 2);
+      expect(controller.strengthSliderPosition, 0);
+    });
+
+    test(
+      '1002 resolves the size without snapping the recorded dose to a preset',
+      () {
+        for (final (coffee, water, size) in [
+          (37.0, 592.0, 2),
+          (29.5, 475.0, 1),
+          (26.0, 416.0, 0),
+        ]) {
+          controller.applyBrewAgainPrefill(
+            recipeId: '1002',
+            coffeeAmount: coffee,
+            waterAmount: water,
+          );
+          expect(controller.coffeeChroniclerSliderPosition, size);
+          expect(controller.currentCoffeeAmount, coffee);
+          expect(controller.currentWaterAmount, water);
+        }
+      },
+    );
+
     test('applies brew values as manual overrides', () {
       controller.grindSizeFromBean = true;
       controller.setInitialWaterTemperature(93);

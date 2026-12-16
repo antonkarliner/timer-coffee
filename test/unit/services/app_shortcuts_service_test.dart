@@ -52,7 +52,8 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test('publishes the three shortcuts in order with localized titles', () async {
+  test('iOS preserves localized titles and the recipe subtitle', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     recordCalls();
     final service = AppShortcutsService();
     await service.setShortcuts(
@@ -125,6 +126,60 @@ void main() {
     await flushLaunchHandling();
 
     expect(delivered, ['/', '/recipes/v60/recipe-1', '/beans']);
+  });
+
+  test('brew again and diary preserve cold launch ordering and fit the launcher', () async {
+    recordCalls();
+    final service = AppShortcutsService();
+    final delivered = <String>[];
+    await service.initialize(delivered.add);
+    await simulateNativeLaunch('brew_again');
+    await simulateNativeLaunch('brew_diary');
+    expect(delivered, isEmpty);
+    service.routerReady();
+    expect(delivered, [AppShortcutsService.shortcutBrewAgain, '/brewdiary']);
+    for (final limit in [3, 4]) {
+      await service.setShortcuts(
+        startBrewingTitle: 'Start brewing',
+        lastRecipeTitle: 'Last recipe',
+        myBeansTitle: 'Beans',
+        diaryTitle: 'Diary',
+        brewAgainTitle: 'Brew again',
+        limit: limit,
+      );
+      final items = channelCalls.last.arguments as List<dynamic>;
+      expect(items.map((item) => item['type']), [
+        'start_brewing', 'my_beans', 'brew_again', if (limit == 4) 'brew_diary',
+      ]);
+    }
+  });
+
+  test('the original launcher actions keep their slots on Android', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    recordCalls();
+    final service = AppShortcutsService();
+    for (final limit in [3, 4, 5]) {
+      await service.setShortcuts(
+        startBrewingTitle: 'Start brewing',
+        lastRecipeTitle: 'Last recipe',
+        lastRecipeRoutePath: '/recipes/v60/105',
+        myBeansTitle: 'Beans',
+        diaryTitle: 'Diary',
+        brewAgainTitle: 'Brew again',
+        limit: limit,
+      );
+      final items = channelCalls.last.arguments as List<dynamic>;
+      expect(items.map((item) => item['type']), [
+        'start_brewing',
+        'last_recipe',
+        'my_beans',
+        if (limit >= 4) 'brew_again',
+        if (limit >= 5) 'brew_diary',
+      ]);
+      for (final item in items) {
+        expect(item['icon'], 'ic_shortcut_${item['type']}');
+      }
+    }
   });
 
   test('an unknown shortcut type is dropped', () async {

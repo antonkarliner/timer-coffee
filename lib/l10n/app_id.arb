@@ -1707,5 +1707,13 @@
   "supportReportRun": "Siapkan laporan",
   "supportReportCopy": "Salin laporan",
   "supportReportCopied": "Laporan disalin",
-  "supportReportMailError": "Email tidak dapat dibuka. Salin laporan dan kirim ke support@timer.coffee."
+  "supportReportMailError": "Email tidak dapat dibuka. Salin laporan dan kirim ke support@timer.coffee.",
+  "discoveryPinRecipe": "Tambahkan resep ke layar utama",
+  "discoveryPinFailed": "Resep ini tidak dapat ditambahkan ke layar utama.",
+  "discoveryUnavailable": "Item ini tidak lagi tersedia.",
+  "discoveryNoBrew": "Tidak ada seduhan sebelumnya. Pilih metode seduh untuk memulai.",
+  "settingsPersonalRecipeDiscovery": "Resep pribadi",
+  "settingsPersonalRecipeDiscoveryIos": "Menampilkan resep yang Anda buat atau impor di Siri, Spotlight, dan Pintasan pada perangkat ini",
+  "settingsPersonalRecipeDiscoveryAndroid": "Menampilkan resep yang Anda buat atau impor di penelusuran Android pada perangkat ini",
+  "settingsPersonalRecipeDiscoveryFailed": "Penelusuran sistem tidak dapat diperbarui. Coba lagi."
 }

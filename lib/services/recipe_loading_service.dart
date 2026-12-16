@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import '../database/database.dart';
 import '../models/recipe_model.dart';
 import '../providers/recipe_provider.dart';
 import '../controllers/recipe_detail_controller.dart';
@@ -162,6 +163,13 @@ class RecipeLoadingService {
   ) async {
     final result = await loadRecipeWithRetry(context, recipeIdToLoad);
 
+    if (!context.mounted) return result;
+    if (context.read<AppDatabase?>()?.accountScope?.isLocalLibraryActive ==
+        false) {
+      return RecipeLoadResult.error(
+        AppLocalizations.of(context)!.recipeLoadErrorGeneric,
+      );
+    }
     if (result.isSuccess && result.recipe != null) {
       initializeController(controller, result.recipe!);
     }

@@ -1707,5 +1707,13 @@
   "supportReportRun": "Prepara rapporto",
   "supportReportCopy": "Copia rapporto",
   "supportReportCopied": "Rapporto copiato",
-  "supportReportMailError": "Impossibile aprire la posta. Copia il rapporto e invialo a support@timer.coffee."
+  "supportReportMailError": "Impossibile aprire la posta. Copia il rapporto e invialo a support@timer.coffee.",
+  "discoveryPinRecipe": "Aggiungi ricetta alla schermata Home",
+  "discoveryPinFailed": "Impossibile aggiungere questa ricetta alla schermata Home.",
+  "discoveryUnavailable": "Questo elemento non è più disponibile.",
+  "discoveryNoBrew": "Non ci sono preparazioni precedenti. Scegli un metodo di preparazione per iniziare.",
+  "settingsPersonalRecipeDiscovery": "Ricette personali",
+  "settingsPersonalRecipeDiscoveryIos": "Mostra le ricette che crei o importi in Siri, Spotlight e Comandi Rapidi su questo dispositivo",
+  "settingsPersonalRecipeDiscoveryAndroid": "Mostra le ricette che crei o importi nella ricerca di Android su questo dispositivo",
+  "settingsPersonalRecipeDiscoveryFailed": "Impossibile aggiornare la ricerca di sistema. Riprova."
 }

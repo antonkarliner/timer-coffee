@@ -18,20 +18,31 @@ const int _navigatorWaitFrames = 30;
 /// comes from an async deep-link builder — so a queued shortcut launch
 /// delivered at that frame is pushed onto nothing and is lost to the first
 /// page. After [_navigatorWaitFrames] without a navigator the action runs
-/// anyway: a launch is delivered late rather than never.
+/// anyway unless [stillWaiting] is supplied. Native launch queues must wait
+/// for a real navigator, but stop polling if the account tree is disposed.
 void whenRouterHasNavigator(
   StackRouter router,
   VoidCallback action, {
   int framesLeft = _navigatorWaitFrames,
+  bool Function()? stillWaiting,
 }) {
-  if (router.navigatorKey.currentState != null || framesLeft == 0) {
+  if (stillWaiting?.call() == false) return;
+  if (router.navigatorKey.currentState != null ||
+      (framesLeft == 0 && stillWaiting == null)) {
     action();
     return;
   }
   WidgetsBinding.instance.addPostFrameCallback(
-    (_) => whenRouterHasNavigator(router, action, framesLeft: framesLeft - 1),
+    (_) => whenRouterHasNavigator(
+      router,
+      action,
+      framesLeft: framesLeft > 0 ? framesLeft - 1 : 0,
+      stillWaiting: stillWaiting,
+    ),
   );
-  WidgetsBinding.instance.ensureVisualUpdate();
+  // After the initial budget, just observe the next natural frame (when
+  // AutoRoute mounts its navigator). Avoid spinning during slow startup.
+  if (framesLeft > 0) WidgetsBinding.instance.ensureVisualUpdate();
 }
 
 /// Reports whether the launch is handled, so that the caller must not

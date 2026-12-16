@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import 'package:auto_route/auto_route.dart';
+import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/recipe_model.dart';
 import 'package:coffee_timer/controllers/recipe_detail_controller.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
+import 'package:coffee_timer/providers/recipe_provider.dart';
 import 'package:coffee_timer/providers/roaster_profile_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
 import 'package:coffee_timer/utils/grind_suggestions.dart';
@@ -23,6 +25,7 @@ import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:coffee_timer/utils/temperature_format.dart';
 
 import 'package:coffee_timer/services/recipe_publication.dart';
+import 'package:coffee_timer/services/system_discovery.dart';
 import 'package:coffee_timer/widgets/account/account_identity.dart';
 
 /// Widget that builds the main recipe content including all sections
@@ -470,8 +473,76 @@ class _RecipeContentBuilderState extends State<RecipeContentBuilder> {
             ),
           if (effectiveRecipeId != '106' && effectiveRecipeId != '1002')
             RecipeSummaryTile(recipe: recipe, controller: controller),
+          if (effectiveRecipeId == recipe.id &&
+              SystemDiscovery.isCatalogRecipe(recipe))
+            _PinRecipeButton(key: ObjectKey(recipe), recipe: recipe),
         ],
       ],
     );
   }
+}
+
+/// Keep the launcher check independent of edits to the brew fields.
+class _PinRecipeButton extends StatefulWidget {
+  const _PinRecipeButton({super.key, required this.recipe});
+
+  final RecipeModel recipe;
+
+  @override
+  State<_PinRecipeButton> createState() => _PinRecipeButtonState();
+}
+
+class _PinRecipeButtonState extends State<_PinRecipeButton> {
+  late final _available = _watchAvailability();
+  bool _requesting = false;
+
+  Stream<bool> _watchAvailability() async* {
+    if (!await SystemDiscovery.canPin(widget.recipe) || !mounted) return;
+    // Diary links can still display deleted recipes. Keep the action in
+    // sync if the recipe is removed or restored while the screen is open.
+    final db = context.read<AppDatabase>();
+    final query = db.select(db.recipes)
+      ..where((row) => row.id.equals(widget.recipe.id));
+    yield* query.watchSingleOrNull().map(
+      (row) => row != null && !row.isDeleted,
+    );
+  }
+
+  Future<void> _pin() async {
+    if (_requesting) return;
+    setState(() => _requesting = true);
+    final requested = await SystemDiscovery.pinRecipe(widget.recipe);
+    if (!mounted) return;
+    setState(() => _requesting = false);
+    // The launcher confirms whether the user added the shortcut.
+    if (!requested) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.discoveryPinFailed),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<bool>(
+    stream: _available,
+    builder: (context, snapshot) {
+      if (snapshot.data != true) return const SizedBox.shrink();
+      return ValueListenableBuilder(
+        valueListenable: context.read<RecipeProvider>().hiddenBrewingMethodIds,
+        builder: (context, hidden, _) {
+          if (hidden.contains(widget.recipe.brewingMethodId)) {
+            return const SizedBox.shrink();
+          }
+          return AppTextButton(
+            icon: Icons.add_to_home_screen_outlined,
+            label: AppLocalizations.of(context)!.discoveryPinRecipe,
+            onPressed: _pin,
+            isLoading: _requesting,
+          );
+        },
+      );
+    },
+  );
 }

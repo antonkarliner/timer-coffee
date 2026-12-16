@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "Valmista kahvi uudelleen sovelluksella ${applicationName}";
+"Browse by method in ${applicationName}" = "Selaa valmistusmenetelmiä sovelluksessa ${applicationName}";
+"Open ${target} in ${applicationName}" = "Avaa ${target} sovelluksessa ${applicationName}";
+"Open a recipe in ${applicationName}" = "Avaa resepti sovelluksessa ${applicationName}";
+"Open my brew diary in ${applicationName}" = "Avaa uuttopäiväkirjani sovelluksessa ${applicationName}";
+"Show ${target} recipes in ${applicationName}" = "Näytä menetelmän ${target} reseptit sovelluksessa ${applicationName}";
+"Show my coffee beans in ${applicationName}" = "Näytä kahvipapuni sovelluksessa ${applicationName}";

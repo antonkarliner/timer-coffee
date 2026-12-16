@@ -1707,5 +1707,13 @@
   "supportReportRun": "Bericht erstellen",
   "supportReportCopy": "Bericht kopieren",
   "supportReportCopied": "Bericht kopiert",
-  "supportReportMailError": "Die E-Mail-App konnte nicht geöffnet werden. Kopiere den Bericht und sende ihn an support@timer.coffee."
+  "supportReportMailError": "Die E-Mail-App konnte nicht geöffnet werden. Kopiere den Bericht und sende ihn an support@timer.coffee.",
+  "discoveryPinRecipe": "Rezept zum Startbildschirm hinzufügen",
+  "discoveryPinFailed": "Dieses Rezept konnte nicht zum Startbildschirm hinzugefügt werden.",
+  "discoveryUnavailable": "Dieser Eintrag ist nicht mehr verfügbar.",
+  "discoveryNoBrew": "Es ist kein früherer Brühvorgang verfügbar. Wähle eine Brühmethode, um loszulegen.",
+  "settingsPersonalRecipeDiscovery": "Persönliche Rezepte",
+  "settingsPersonalRecipeDiscoveryIos": "Zeigt auf diesem Gerät deine eigenen und importierten Rezepte in Siri, Spotlight und Kurzbefehle",
+  "settingsPersonalRecipeDiscoveryAndroid": "Zeigt auf diesem Gerät deine eigenen und importierten Rezepte in der Android-Suche",
+  "settingsPersonalRecipeDiscoveryFailed": "Die Systemsuche konnte nicht aktualisiert werden. Versuche es erneut."
 }

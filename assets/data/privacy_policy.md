@@ -1,12 +1,20 @@
 # Privacy Policy for Timer.Coffee
 
-Last Updated: 14.12.2026
+Last Updated: 15.12.2026
 
 1. INTRODUCTION
 
 Timer.Coffee respects your privacy and is committed to handling your data responsibly. This Privacy Policy explains what data we collect, how we use it, how long we keep it, and how you can request deletion when you use the Timer.Coffee mobile app and our website, including the roaster dashboard.
 
 2. DATA COLLECTION AND USAGE
+
+On iOS and Android, Timer.Coffee makes built-in recipes and brewing methods available to supported system search, shortcuts and assistant features. It keeps a local copy of public catalog details, including names, IDs, search aliases, amounts, temperatures and brewing times. Your device may display recipe names in search or on the home screen.
+
+By default, you can also find recipes you create and copies you import from the current library in Siri, Spotlight, Shortcuts and Android search on supported devices. This works even if you use the app as a guest. Timer.Coffee supplies recipe names, brewing methods, search terms and an identifier that does not contain your account ID. On iOS it also supplies coffee and water amounts, water temperature and brewing time for recipe actions. This does not publish your recipes to other Timer.Coffee users. Bags, notes and brew history are excluded from these indexes. Brew Again looks up your latest available brew inside the app on your device.
+
+To remove personal recipes from system discovery, turn off Personal recipes under Settings → Privacy & data. This setting applies to all accounts on that device. The app asks the system to remove personal results when you turn this off or change libraries. Built-in recipes remain available. Your device settings and the platform provider’s privacy policy govern how system services handle searches, voice requests and shortcuts you save.
+
+With general usage analytics enabled, the mobile app may record the type of shortcut, the requested action and whether the app handled it. If brewing analytics are also enabled, brew events may include the type of shortcut that led to the brew. These labels exclude voice and search text, recipe titles, doses and personal library identifiers.
 
 On iOS and Android, you can prepare a support report on your device. It includes the app version, device model and operating system version, app language, sign-in state, analytics settings, private recipe sync timestamp when available, and local library counts. For a guest session, the read-only preview compares the legacy and current guest libraries by record ID and reports counts of possible additions, overlaps and conflicts for recipes, preferences, bags and brews. If you choose Restore and merge, the app saves a private on-device backup of the current guest database and copies eligible missing records from the old library into the current guest library. The backup stays in app storage. You can optionally include your name, a description and a recipe title fragment to check. You can review the exact report before copying it or sending it to support@timer.coffee through your email app. Preparing the report does not send it.
 

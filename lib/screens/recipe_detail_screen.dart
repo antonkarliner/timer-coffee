@@ -112,6 +112,9 @@ class RecipeDetailScreen extends StatelessWidget {
   final String? prefillGrindSize;
   final double? prefillWaterTemp;
   final String? prefillCoffeeBeansUuid;
+  final int? prefillSweetnessSliderPosition;
+  final int? prefillStrengthSliderPosition;
+  final String? discoverySource;
 
   /// Non-path route arg: when true, the app bar's favorite heart gets a
   /// highlight treatment (halo + pulse) until first tapped. Set by the
@@ -127,6 +130,9 @@ class RecipeDetailScreen extends StatelessWidget {
     this.prefillGrindSize,
     this.prefillWaterTemp,
     this.prefillCoffeeBeansUuid,
+    this.prefillSweetnessSliderPosition,
+    this.prefillStrengthSliderPosition,
+    this.discoverySource,
     this.highlightFavorite = false,
   });
 
@@ -141,6 +147,9 @@ class RecipeDetailScreen extends StatelessWidget {
       prefillGrindSize: prefillGrindSize,
       prefillWaterTemp: prefillWaterTemp,
       prefillCoffeeBeansUuid: prefillCoffeeBeansUuid,
+      prefillSweetnessSliderPosition: prefillSweetnessSliderPosition,
+      prefillStrengthSliderPosition: prefillStrengthSliderPosition,
+      discoverySource: discoverySource,
       highlightFavorite: highlightFavorite,
     );
   }
@@ -155,6 +164,9 @@ class RecipeDetailBase extends StatefulWidget {
   final String? prefillGrindSize;
   final double? prefillWaterTemp;
   final String? prefillCoffeeBeansUuid;
+  final int? prefillSweetnessSliderPosition;
+  final int? prefillStrengthSliderPosition;
+  final String? discoverySource;
   final bool highlightFavorite;
 
   const RecipeDetailBase({
@@ -166,6 +178,9 @@ class RecipeDetailBase extends StatefulWidget {
     this.prefillGrindSize,
     this.prefillWaterTemp,
     this.prefillCoffeeBeansUuid,
+    this.prefillSweetnessSliderPosition,
+    this.prefillStrengthSliderPosition,
+    this.discoverySource,
     this.highlightFavorite = false,
   });
 
@@ -254,23 +269,49 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
 
   Future<void> _loadInitialRecipeAndBean() async {
     await _performInitialRecipeCheck();
-    if (!mounted || _isPreviewing) return;
-    final sourceBeanUuid = widget.prefillCoffeeBeansUuid?.trim();
-    if (sourceBeanUuid != null && sourceBeanUuid.isNotEmpty) {
-      await _updateSelectedBean(sourceBeanUuid);
-    } else {
-      await _loadSelectedBean();
+    if (!mounted) return;
+    if (!_isPreviewing && _updatedRecipe != null) {
+      try {
+        await _loadBeanAndPrefill();
+      } catch (_) {
+        if (!mounted) return;
+        _errorMessage = AppLocalizations.of(context)!.recipeLoadErrorGeneric;
+      }
     }
-    if (!mounted || _updatedRecipe == null || _brewAgainApplied) return;
+    if (!mounted) return;
+    // Keep Next unavailable until both the bag and brew values are resolved.
+    setState(() {
+      _isLoading = false;
+      _importCheckComplete = true;
+    });
+  }
 
+  Future<void> _loadBeanAndPrefill() async {
+    final sourceBeanUuid = widget.prefillCoffeeBeansUuid?.trim();
+    final hasSourceBean = sourceBeanUuid != null && sourceBeanUuid.isNotEmpty;
     final hasPrefill =
+        hasSourceBean ||
+        widget.prefillSweetnessSliderPosition != null ||
+        widget.prefillStrengthSliderPosition != null ||
         widget.prefillCoffeeAmount != null ||
         widget.prefillWaterAmount != null ||
         widget.prefillGrindSize != null ||
         widget.prefillWaterTemp != null;
-    if (!hasPrefill) return;
+    await _loadSelectedBean(
+      sourceUuid: hasSourceBean ? sourceBeanUuid : null,
+      clearMissing: !hasPrefill,
+    );
+    if (!mounted ||
+        _updatedRecipe == null ||
+        !hasPrefill ||
+        _brewAgainApplied) {
+      return;
+    }
 
     _controller.applyBrewAgainPrefill(
+      recipeId: _effectiveRecipeId,
+      sweetnessPosition: widget.prefillSweetnessSliderPosition,
+      strengthPosition: widget.prefillStrengthSliderPosition,
       coffeeAmount: widget.prefillCoffeeAmount,
       waterAmount: widget.prefillWaterAmount,
       grindSize: widget.prefillGrindSize,
@@ -315,12 +356,6 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
     } else {
       setState(() => _errorMessage = result.errorMessage);
     }
-
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _importCheckComplete = true;
-    });
   }
 
   Future<void> _confirmSharedRecipeImport() async {
@@ -414,11 +449,18 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
   }
 
   /// Loads selected bean using BeanSelectionService
-  Future<void> _loadSelectedBean() async {
+  Future<void> _loadSelectedBean({
+    required String? sourceUuid,
+    required bool clearMissing,
+  }) async {
     if (!mounted) return;
 
     const service = BeanSelectionService();
-    final result = await service.loadSelectedBean(context);
+    final result = await service.loadSelectedBean(
+      context,
+      sourceUuid: sourceUuid,
+      clearMissing: clearMissing,
+    );
 
     if (!mounted) return;
 
@@ -646,6 +688,8 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
     if (!context.mounted) return;
 
     final recipeProvider = Provider.of<RecipeProvider>(context, listen: false);
+    final scope = context.read<AppDatabase?>()?.accountScope;
+    if (scope?.isLocalLibraryActive == false) return;
     double customCoffeeAmount =
         double.tryParse(
           _controller.coffeeController.text.replaceAll(',', '.'),
@@ -676,6 +720,7 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
 
     if (grindSizeOverride.action == GrindSizeOverrideAction.clear) {
       await recipeProvider.clearCustomGrindSize(idToSave);
+      if (!context.mounted || scope?.isLocalLibraryActive == false) return;
     }
 
     await recipeProvider.saveCustomAmounts(
@@ -687,6 +732,14 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
           : null,
       customWaterTemp: waterTempToPersist,
     );
+
+    if (!context.mounted || scope?.isLocalLibraryActive == false) return;
+    if (_brewAgainApplied) {
+      await const BeanSelectionService().persistSelection(
+        _controller.selectedBeanUuid,
+      );
+      if (!context.mounted || scope?.isLocalLibraryActive == false) return;
+    }
 
     // Use effective ID for slider logic check
     if (idToSave == '106' || idToSave == '1002') {
@@ -702,6 +755,7 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
             ? _controller.coffeeChroniclerSliderPosition
             : null,
       );
+      if (!context.mounted || scope?.isLocalLibraryActive == false) return;
     }
 
     final updatedRecipeForNav = buildRuntimeRecipeForBrew(
@@ -722,13 +776,12 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
           : null,
     );
 
-    // Ensure context is valid before navigating
-    if (!context.mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => PreparationScreen(
           recipe: updatedRecipeForNav,
+          discoverySource: widget.discoverySource,
           brewingMethodName: _brewingMethodName,
           coffeeChroniclerSliderPosition:
               updatedRecipeForNav.coffeeChroniclerSliderPosition,

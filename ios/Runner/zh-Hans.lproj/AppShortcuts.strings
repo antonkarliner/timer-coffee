@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "用${applicationName}再次冲煮";
+"Browse by method in ${applicationName}" = "在${applicationName}中按冲煮方法浏览";
+"Open ${target} in ${applicationName}" = "在${applicationName}中打开${target}";
+"Open a recipe in ${applicationName}" = "在${applicationName}中打开配方";
+"Open my brew diary in ${applicationName}" = "在${applicationName}中打开我的冲煮日记";
+"Show ${target} recipes in ${applicationName}" = "在${applicationName}中显示${target}的配方";
+"Show my coffee beans in ${applicationName}" = "在${applicationName}中显示我的咖啡豆";

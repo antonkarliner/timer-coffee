@@ -1,0 +1,86 @@
+<appfunctions>
+    <appfunction>
+        <id>findCatalogRecipes</id>
+        <functionId>findCatalogRecipes</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <description>Find public Timer.Coffee recipes by name or brewing method. Ask which recipe to use if several match.</description>
+        <parameters>
+            <name>query</name>
+            <isRequired>false</isRequired>
+            <dataTypeMetadata><type>8</type><isNullable>true</isNullable></dataTypeMetadata>
+        </parameters>
+        <parameters>
+            <name>methodId</name>
+            <isRequired>false</isRequired>
+            <dataTypeMetadata><type>8</type><isNullable>true</isNullable></dataTypeMetadata>
+        </parameters>
+        <response>
+            <valueType>
+                <type>10</type>
+                <itemType><type>11</type><dataTypeReference>com.coffee.timer.CatalogRecipe</dataTypeReference></itemType>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>getCatalogRecipeDetails</id>
+        <functionId>getCatalogRecipeDetails</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <description>Get the original dose, water amount, temperature and duration of one public Timer.Coffee recipe.</description>
+        <parameters>
+            <name>recipeId</name>
+            <description>The exact ID returned by findCatalogRecipes.</description>
+            <isRequired>true</isRequired>
+            <dataTypeMetadata><type>8</type></dataTypeMetadata>
+        </parameters>
+        <response>
+            <valueType><type>11</type><dataTypeReference>com.coffee.timer.CatalogRecipe</dataTypeReference></valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>calculateBrewAmounts</id>
+        <functionId>calculateBrewAmounts</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <description>Scale the water amount for a Timer.Coffee recipe using the requested coffee dose. This does not start a timer.</description>
+        <parameters>
+            <name>recipeId</name>
+            <description>The exact ID returned by findCatalogRecipes.</description>
+            <isRequired>true</isRequired>
+            <dataTypeMetadata><type>8</type></dataTypeMetadata>
+        </parameters>
+        <parameters>
+            <name>coffeeGrams</name>
+            <description>Coffee dose in grams between 0.1 and 1000.</description>
+            <isRequired>true</isRequired>
+            <dataTypeMetadata><type>4</type></dataTypeMetadata>
+        </parameters>
+        <response>
+            <valueType><type>11</type><dataTypeReference>com.coffee.timer.CatalogRecipe</dataTypeReference></valueType>
+        </response>
+    </appfunction>
+    <AppFunctionComponentMetadataDocument>
+        <id>com.coffee.timer.CatalogAppFunctions</id>
+        <dataTypes>
+            <name>com.coffee.timer.CatalogRecipe</name>
+            <dataTypeMetadata>
+                <type>3</type>
+                <objectQualifiedName>com.coffee.timer.CatalogRecipe</objectQualifiedName>
+                <properties><name>recipeId</name><dataTypeMetadata><type>8</type></dataTypeMetadata></properties>
+                <properties><name>name</name><dataTypeMetadata><type>8</type></dataTypeMetadata></properties>
+                <properties><name>methodId</name><dataTypeMetadata><type>8</type></dataTypeMetadata></properties>
+                <properties><name>methodName</name><dataTypeMetadata><type>8</type></dataTypeMetadata></properties>
+                <properties><name>coffeeGrams</name><dataTypeMetadata><type>4</type></dataTypeMetadata></properties>
+                <properties><name>waterMilliliters</name><dataTypeMetadata><type>4</type></dataTypeMetadata></properties>
+                <properties><name>temperatureCelsius</name><dataTypeMetadata><type>4</type></dataTypeMetadata></properties>
+                <properties><name>seconds</name><dataTypeMetadata><type>6</type></dataTypeMetadata></properties>
+                <required>recipeId</required>
+                <required>name</required>
+                <required>methodId</required>
+                <required>methodName</required>
+                <required>coffeeGrams</required>
+                <required>waterMilliliters</required>
+                <required>temperatureCelsius</required>
+                <required>seconds</required>
+            </dataTypeMetadata>
+        </dataTypes>
+    </AppFunctionComponentMetadataDocument>
+</appfunctions>

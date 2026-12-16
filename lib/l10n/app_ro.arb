@@ -1707,5 +1707,13 @@
   "supportReportRun": "Pregătește raportul",
   "supportReportCopy": "Copiază raportul",
   "supportReportCopied": "Raport copiat",
-  "supportReportMailError": "Aplicația de e-mail nu s-a putut deschide. Copiază raportul și trimite-l la support@timer.coffee."
+  "supportReportMailError": "Aplicația de e-mail nu s-a putut deschide. Copiază raportul și trimite-l la support@timer.coffee.",
+  "discoveryPinRecipe": "Adaugă rețeta pe ecranul de pornire",
+  "discoveryPinFailed": "Nu s-a putut adăuga această rețetă pe ecranul de pornire.",
+  "discoveryUnavailable": "Acest element nu mai este disponibil.",
+  "discoveryNoBrew": "Nu există preparări anterioare. Alege o metodă de preparare pentru a începe.",
+  "settingsPersonalRecipeDiscovery": "Rețete personale",
+  "settingsPersonalRecipeDiscoveryIos": "Afișează rețetele pe care le creezi sau le imporți în Siri, Spotlight și Scurtături pe acest dispozitiv",
+  "settingsPersonalRecipeDiscoveryAndroid": "Afișează rețetele pe care le creezi sau le imporți în căutarea Android pe acest dispozitiv",
+  "settingsPersonalRecipeDiscoveryFailed": "Căutarea sistemului nu a putut fi actualizată. Încearcă din nou."
 }

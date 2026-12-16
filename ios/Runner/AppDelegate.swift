@@ -30,6 +30,10 @@ import flutter_local_notifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TimerCoffeeDiscovery") {
+      DiscoveryLaunch.shared.register(with: registrar.messenger())
+    }
+
     if let backgroundTaskRegistrar = engineBridge.pluginRegistry.registrar(
       forPlugin: "TimerCoffeeBackgroundTask"
     ) {

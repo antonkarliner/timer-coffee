@@ -1821,5 +1821,13 @@
   "supportReportRun": "آماده‌سازی گزارش",
   "supportReportCopy": "کپی گزارش",
   "supportReportCopied": "گزارش کپی شد",
-  "supportReportMailError": "ایمیل باز نشد. گزارش را کپی کنید و به support@timer.coffee بفرستید."
+  "supportReportMailError": "ایمیل باز نشد. گزارش را کپی کنید و به support@timer.coffee بفرستید.",
+  "discoveryPinRecipe": "افزودن دستور به صفحهٔ اصلی",
+  "discoveryPinFailed": "افزودن این دستور به صفحهٔ اصلی ممکن نشد.",
+  "discoveryUnavailable": "این مورد دیگر در دسترس نیست.",
+  "discoveryNoBrew": "دم‌آوری قبلی در دسترس نیست. برای شروع، یک روش دم‌آوری انتخاب کنید.",
+  "settingsPersonalRecipeDiscovery": "دستورهای شخصی",
+  "settingsPersonalRecipeDiscoveryIos": "نمایش دستورهایی که ساخته یا وارد کرده‌اید در Siri، Spotlight و Shortcuts در این دستگاه",
+  "settingsPersonalRecipeDiscoveryAndroid": "نمایش دستورهایی که ساخته یا وارد کرده‌اید در جستجوی Android در این دستگاه",
+  "settingsPersonalRecipeDiscoveryFailed": "به‌روزرسانی جستجوی سیستم ممکن نشد. دوباره تلاش کنید."
 }

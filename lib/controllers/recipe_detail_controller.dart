@@ -162,22 +162,19 @@ class RecipeDetailController extends ChangeNotifier {
 
     // For recipe id 1002, update slider position based on amounts
     if (effectiveRecipeId == '1002') {
-      int newSliderPosition = coffeeChroniclerSliderPosition;
-
-      if (newCoffee <= 26 || newWater <= 416) {
-        newSliderPosition = 0; // Standard
-      } else if ((newCoffee > 26 && newCoffee < 37) ||
-          (newWater > 416 && newWater < 592)) {
-        newSliderPosition = 1; // Medium
-      } else if (newCoffee >= 37 || newWater >= 592) {
-        newSliderPosition = 2; // XL
-      }
-
-      if (newSliderPosition != coffeeChroniclerSliderPosition) {
-        coffeeChroniclerSliderPosition = newSliderPosition;
-      }
+      _updateChroniclerSize(newCoffee, newWater);
     }
     notifyListeners();
+  }
+
+  void _updateChroniclerSize(double coffee, double water) {
+    if (coffee <= 26 || water <= 416) {
+      coffeeChroniclerSliderPosition = 0; // Standard
+    } else if (coffee < 37 || water < 592) {
+      coffeeChroniclerSliderPosition = 1; // Medium
+    } else {
+      coffeeChroniclerSliderPosition = 2; // XL
+    }
   }
 
   void setEditingCoffee(bool value) {
@@ -226,13 +223,31 @@ class RecipeDetailController extends ChangeNotifier {
   }
 
   void applyBrewAgainPrefill({
+    String? recipeId,
+    int? sweetnessPosition,
+    int? strengthPosition,
     double? coffeeAmount,
     double? waterAmount,
     String? grindSize,
     double? waterTemp,
   }) {
+    if (recipeId == '106') {
+      if (sweetnessPosition != null &&
+          sweetnessPosition >= 0 &&
+          sweetnessPosition <= 2) {
+        sweetnessSliderPosition = sweetnessPosition;
+      }
+      if (strengthPosition != null &&
+          strengthPosition >= 0 &&
+          strengthPosition <= 2) {
+        strengthSliderPosition = strengthPosition;
+      }
+    }
     if (coffeeAmount != null && waterAmount != null) {
       _applyAmounts(coffeeAmount, waterAmount);
+      if (recipeId == '1002') {
+        _updateChroniclerSize(coffeeAmount, waterAmount);
+      }
     } else {
       if (coffeeAmount != null) {
         coffeeController.text = coffeeAmount.toString();

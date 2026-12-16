@@ -1,0 +1,14 @@
+<appfunctions>
+    <appfunction>
+        <function_id>findCatalogRecipes</function_id>
+        <enabled_by_default>true</enabled_by_default>
+    </appfunction>
+    <appfunction>
+        <function_id>getCatalogRecipeDetails</function_id>
+        <enabled_by_default>true</enabled_by_default>
+    </appfunction>
+    <appfunction>
+        <function_id>calculateBrewAmounts</function_id>
+        <enabled_by_default>true</enabled_by_default>
+    </appfunction>
+</appfunctions>

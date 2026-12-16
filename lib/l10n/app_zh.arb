@@ -1707,5 +1707,13 @@
   "supportReportRun": "生成报告",
   "supportReportCopy": "复制报告",
   "supportReportCopied": "报告已复制",
-  "supportReportMailError": "无法打开邮件应用。请复制报告并发送至 support@timer.coffee。"
+  "supportReportMailError": "无法打开邮件应用。请复制报告并发送至 support@timer.coffee。",
+  "discoveryPinRecipe": "将配方添加到主屏幕",
+  "discoveryPinFailed": "无法将此配方添加到主屏幕。",
+  "discoveryUnavailable": "此项目已不可用。",
+  "discoveryNoBrew": "没有可用的上次冲煮记录。请选择一种冲煮方式开始。",
+  "settingsPersonalRecipeDiscovery": "个人配方",
+  "settingsPersonalRecipeDiscoveryIos": "在此设备的 Siri、聚焦搜索和“快捷指令”中显示你创建或导入的配方",
+  "settingsPersonalRecipeDiscoveryAndroid": "在此设备的 Android 搜索中显示你创建或导入的配方",
+  "settingsPersonalRecipeDiscoveryFailed": "无法更新系统搜索。请重试。"
 }

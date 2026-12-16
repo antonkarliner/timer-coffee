@@ -1,0 +1,7 @@
+"Brew again with ${applicationName}" = "Ponovno pripremi kavu uz ${applicationName}";
+"Browse by method in ${applicationName}" = "Pregledaj načine pripreme u aplikaciji ${applicationName}";
+"Open ${target} in ${applicationName}" = "Otvori ${target} u aplikaciji ${applicationName}";
+"Open a recipe in ${applicationName}" = "Otvori recept u aplikaciji ${applicationName}";
+"Open my brew diary in ${applicationName}" = "Otvori moj dnevnik pripreme u aplikaciji ${applicationName}";
+"Show ${target} recipes in ${applicationName}" = "Prikaži recepte za ${target} u aplikaciji ${applicationName}";
+"Show my coffee beans in ${applicationName}" = "Prikaži moja zrna kave u aplikaciji ${applicationName}";

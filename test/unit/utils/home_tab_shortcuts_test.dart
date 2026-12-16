@@ -344,6 +344,39 @@ void main() {
     expect(ran, 1, reason: 'the launch is delivered rather than never');
   });
 
+  testWidgets('a slow first navigator delivers a queued launch once', (
+    tester,
+  ) async {
+    final bare = _TestRouter();
+    var ran = 0;
+    whenRouterHasNavigator(bare, () => ran++, stillWaiting: () => true);
+    for (var i = 0; i < 32; i++) {
+      await tester.pump();
+    }
+    expect(ran, 0);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: bare.config()));
+    await tester.pumpAndSettle();
+    expect(ran, 1);
+  });
+
+  testWidgets('native actions wait past 30 frames and stop on disposal', (
+    tester,
+  ) async {
+    final bare = _TestRouter();
+    var alive = true;
+    var ran = 0;
+    whenRouterHasNavigator(bare, () => ran++, stillWaiting: () => alive);
+    for (var i = 0; i < 32; i++) {
+      await tester.pump();
+    }
+    expect(ran, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    alive = false;
+    await tester.pumpWidget(MaterialApp.router(routerConfig: bare.config()));
+    await tester.pumpAndSettle();
+    expect(ran, 0);
+  });
+
   testWidgets('"My beans" switches Home to the Beans tab in place', (
     tester,
   ) async {

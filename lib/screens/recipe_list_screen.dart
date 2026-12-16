@@ -18,10 +18,12 @@ import '../utils/app_logger.dart'; // Import AppLogger
 @RoutePage()
 class RecipeListScreen extends StatefulWidget {
   final String? brewingMethodId;
+  final String? discoverySource;
 
   const RecipeListScreen({
     super.key,
     @PathParam('brewingMethodId') this.brewingMethodId,
+    this.discoverySource,
   });
 
   @override
@@ -345,6 +347,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
 
       Navigator.pop(context);
       context.router.push(RecipeDetailRoute(
+        discoverySource: widget.discoverySource,
         brewingMethodId: recipe.brewingMethodId,
         recipeId: recipe.id,
       ));
