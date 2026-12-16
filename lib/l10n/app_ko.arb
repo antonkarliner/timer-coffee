@@ -1594,7 +1594,7 @@
   "diaryWeekBest": "최고: {label} ★{rating}",
   "diaryDialedIn": "{method}로 {bean} 추출을 완성했어요",
   "diaryWeekTopMethod": "가장 많이 쓴 추출 방법",
-  "shareCardWeekTitle": "이번 주 공유",
+  "shareCardWeekTitle": "주간 기록 공유",
   "shareCardImageAction": "이미지 공유",
   "shareCardLegendMore": "추출 방법 {count}개 더",
   "brewAgain": "다시 추출",
