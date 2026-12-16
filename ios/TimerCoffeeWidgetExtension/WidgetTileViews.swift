@@ -9,6 +9,17 @@ import WidgetKit
 // description are rendered by the system outside the tile tree: they follow
 // the device language.
 
+/// The app writes a bare language code into the snapshot. The catalog's
+/// codes differ for three languages, as the project's regions do, so the
+/// lookup by the app's code could miss them and leave the tile in English.
+enum WidgetLocale {
+    private static let catalogCodes = ["no": "nb", "pt": "pt-PT", "zh": "zh-Hans"]
+
+    static func catalogLocale(forAppLocale code: String) -> Locale {
+        Locale(identifier: catalogCodes[code] ?? code)
+    }
+}
+
 private extension View {
     /// The language of every label: the app's locale at the moment it wrote
     /// the snapshot — the lookup, the plural categories and the digits —
@@ -18,7 +29,7 @@ private extension View {
     /// no snapshot — a fresh install before the app first ran — the
     /// device's language.
     func widgetLocale(from snapshot: WidgetSnapshot?) -> some View {
-        let locale = snapshot.map { Locale(identifier: $0.locale) } ?? Locale.current
+        let locale = snapshot.map { WidgetLocale.catalogLocale(forAppLocale: $0.locale) } ?? Locale.current
         return environment(\.locale, locale)
             .environment(\.layoutDirection,
                          locale.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight)
@@ -60,8 +71,15 @@ struct LastRecipeWidgetView: View {
     @ScaledMetric(relativeTo: .body) private var captionSize: CGFloat = 14
     @ScaledMetric(relativeTo: .body) private var itemTitleSize: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 20
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var recipe: WidgetSnapshot.LastRecipe? { entry.snapshot?.lastRecipe }
+
+    /// Whether the header may wrap: at the usual text sizes its two lines
+    /// sit in the row the 32 pt glyph sizes. Above `large` the scaled label
+    /// would outgrow the glyph and take the recipe name's room, so it keeps
+    /// one line and shrinks.
+    private var headerWraps: Bool { dynamicTypeSize <= .large }
 
     var body: some View {
         content
@@ -77,13 +95,12 @@ struct LastRecipeWidgetView: View {
                 HStack(alignment: .center, spacing: 4) {
                     CoffeicoGlyph(codePoint: Coffeico.glyph(forMethodId: recipe.methodId), size: 32)
                     Spacer(minLength: 4)
-                    // Two lines fit in the row the 32 pt glyph already
-                    // sizes, and a long label shrinks a little before it
-                    // is cut: "Последний рецепт" has about 80 pt here.
+                    // A long label ("Последний рецепт", about 80 pt here)
+                    // wraps or shrinks a little before it is cut.
                     Text("widgetLastRecipe")
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
-                        .lineLimit(2)
+                        .lineLimit(headerWraps ? 2 : 1)
                         .minimumScaleFactor(0.8)
                         .multilineTextAlignment(.trailing)
                 }
@@ -217,23 +234,27 @@ struct BrewsTodayTileView: View {
 
     var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The header keeps one line at the usual text sizes: a second
-            // one would take the room of the last-brew lines on the smallest
-            // tile. A long label ("Заваривания сегодня") shrinks to fit
-            // instead of being cut.
+            // With a count the header keeps one line at the usual text
+            // sizes: a second one would take the last-brew lines' room on
+            // the smallest tile, and a long label shrinks to fit instead of
+            // being cut — to 0.6 of 14 pt for the widest, Greek's and
+            // Turkish's ("Παρασκευές σήμερα"), which are also the widget's
+            // name in the gallery and keep their words. With no brew today
+            // there are no last-brew lines, and the empty label may wrap.
             HStack(alignment: .center, spacing: 4) {
                 if state.count > 0 {
                     Text("widgetBrewsToday")
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
                         .lineLimit(isLargeText ? 2 : 1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.6)
                 } else {
                     state.emptyHeaderText
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
-                        .lineLimit(isLargeText ? 2 : 1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 4)
                 CoffeicoGlyph(codePoint: Coffeico.bean, size: 16)
@@ -383,6 +404,8 @@ struct BrewsTodayInlineView: View {
     private var state: BrewsTodayState { BrewsTodayState(entry: entry) }
 
     var body: some View {
+        // The narrowest slot of the four: a long label shrinks a little
+        // before it is cut.
         HStack(alignment: .center, spacing: 6) {
             if state.count > 0 {
                 CoffeicoGlyph(codePoint: Coffeico.bean, size: 18)
@@ -390,11 +413,13 @@ struct BrewsTodayInlineView: View {
                 Text("widgetBrewsTodayCount \(state.count)")
                     .font(.system(size: 16, weight: .medium))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .widgetAccentable()
             } else {
                 state.emptyHeaderText
                     .font(.system(size: 16, weight: .medium))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .widgetAccentable()
             }
         }
