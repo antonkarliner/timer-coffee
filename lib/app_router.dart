@@ -145,6 +145,11 @@ class AppRouter extends RootStackRouter {
           path: '/yearly_stats_story_25',
         ),
         AutoRoute(
+          page: RecapRoute.page,
+          path: '/yearly_stats_story_26',
+          fullscreenDialog: true,
+        ),
+        AutoRoute(
           page: RecipeCreationRoute.page,
           path: '/create_recipe',
         ),

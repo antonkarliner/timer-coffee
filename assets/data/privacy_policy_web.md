@@ -1,12 +1,14 @@
 # Privacy Policy for Timer.Coffee (Web Version)
 
-Last Updated: 16.12.2026
+Last Updated: 17.12.2026
 
 1. INTRODUCTION
 
 Timer.Coffee respects your privacy and is committed to handling your data responsibly. This Privacy Policy explains what data we collect, how we use it, how long we keep it, and how you can request deletion when you use the Timer.Coffee web application, including the roaster dashboard.
 
 2. DATA COLLECTION AND USAGE
+
+The year-end café uses the current browser library to make a local album. It stores earned dates, achievement statistics, references to your bags, pins and an optional recipe reservation with this library. A verified guest sign-in carries the album across. Removing the local library or clearing site data removes its album. The café can check up to six timed brew windows for anonymous country matches using the same service as the finish screen. It does not save other people’s identities. You choose whether to export an image, add initials and statistics or share an invitation. The app does not upload those images or your invitation text.
 
 On iOS and Android, Timer.Coffee makes built-in recipes and brewing methods available to supported system search, shortcuts and assistant features. It keeps a local copy of public catalog details, including names, IDs, search aliases, amounts, temperatures and brewing times. Your device may display recipe names in search or on the home screen.
 

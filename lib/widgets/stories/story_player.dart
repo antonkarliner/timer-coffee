@@ -35,6 +35,7 @@ class StoryPlayer extends StatefulWidget {
     required this.onClose,
     required this.onFinished,
     this.onSceneChanged,
+    this.accessory,
     this.paused = false,
   }) : scenes = List.unmodifiable(scenes) {
     if (scenes.isEmpty ||
@@ -49,6 +50,12 @@ class StoryPlayer extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onFinished;
   final ValueChanged<String>? onSceneChanged;
+  final Widget? accessory;
+
+  /// Follow the same ordering as the toolbar and the right-hand tap zone.
+  static void advance(BuildContext scene) {
+    scene.findAncestorStateOfType<_StoryPlayerState>()?._step(1);
+  }
   final bool paused;
 
   @override
@@ -184,6 +191,7 @@ class _StoryPlayerState extends State<StoryPlayer>
       child: Column(
         children: [
           StoryToolbar(
+            accessory: widget.accessory,
             index: _index,
             count: widget.scenes.length,
             progress: progress,

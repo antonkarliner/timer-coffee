@@ -10,6 +10,7 @@ enum SupportEntryPoint {
   about('about'),
   recap2024('yearly_recap_2024'),
   recap2025('yearly_recap_2025'),
+  recap2026('yearly_recap_2026'),
   launchCampaign('launch_campaign'),
   finishCampaign('finish_campaign');
 

@@ -345,6 +345,17 @@ class HelpArticles extends Table {
   Set<Column> get primaryKey => {articleSlug, locale};
 }
 
+/// Frozen collectable prints and the small amount of album state belonging
+/// to this library. A new edition never changes an earlier edition's keys.
+class RecapPrints extends Table {
+  TextColumn get editionKey => text()();
+  TextColumn get snapshot => text()();
+  BoolColumn get pinned => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {editionKey};
+}
+
 @DriftDatabase(
   tables: [
     SupportedLocales,
@@ -361,6 +372,7 @@ class HelpArticles extends Table {
     RecipeCollectionMembers,
     HelpCategories,
     HelpArticles,
+    RecapPrints,
   ],
   daos: [
     RecipesDao,
@@ -400,7 +412,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.fromExecutor(QueryExecutor e) => AppDatabase(e);
 
   @override
-  int get schemaVersion => 41; // Recipe soft-delete marker + deleted_at on stats/beans/recipes
+  int get schemaVersion => 42;
 
   String _generateUuidV7() {
     return _uuid.v7();
@@ -923,6 +935,7 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(schema.userStats, schema.userStats.deletedAt);
           await m.addColumn(schema.coffeeBeans, schema.coffeeBeans.deletedAt);
         },
+        from41To42: (m, schema) => m.createTable(schema.recapPrints),
       )(m, oldVersion, newVersion);
     },
     onCreate: (m) async {

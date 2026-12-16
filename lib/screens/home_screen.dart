@@ -20,6 +20,7 @@ import '../widgets/base_buttons.dart';
 import '../widgets/home_tab_bar.dart';
 import '../widgets/account/library_status_banner.dart';
 import '../database/account_data_store.dart';
+import '../recap/entry.dart';
 
 // Added import
 import 'package:http/http.dart' as http; // Import http package
@@ -362,6 +363,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   },
                 ),
 
+              if (!libraryNotice && !showYearlyStats25Banner && !showGiftBanner)
+                const CafeEntry(),
               if (showYearlyStats25Banner && !_yearlyStats25BannerDismissed)
                 FutureBuilder<int>(
                   future: _yearlyBrews2025Future,

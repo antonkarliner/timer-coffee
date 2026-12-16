@@ -17,6 +17,7 @@ class StoryToolbar extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.onClose,
+    this.accessory,
   });
 
   final int index;
@@ -29,6 +30,7 @@ class StoryToolbar extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onClose;
+  final Widget? accessory;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +86,7 @@ class StoryToolbar extends StatelessWidget {
                 onPressed: onNext,
               ),
               const Spacer(),
+              ?accessory,
               IconButton(
                 tooltip: loc.closeButtonTooltip,
                 icon: const Icon(Icons.close),

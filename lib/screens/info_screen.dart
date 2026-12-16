@@ -1,4 +1,5 @@
 import '../services/support_entry_point.dart';
+import '../recap/recap_screen.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
@@ -272,6 +273,11 @@ class _InfoScreenState extends State<InfoScreen> {
                 title: Text('${l10n.yearlyStatsAppBarTitle} – 2025'),
                 onTap: () =>
                     context.router.push(const YearlyStatsStory25Route()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.local_cafe_outlined),
+                title: Text('${l10n.wbYear} – 2026'),
+                onTap: () => openRecap(context),
               ),
             ],
           ),

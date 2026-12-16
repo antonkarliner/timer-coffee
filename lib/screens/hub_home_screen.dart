@@ -15,6 +15,7 @@ import '../widgets/hub_list_tile.dart';
 import '../widgets/settings/settings_list.dart';
 import '../services/authentication_service.dart';
 import 'pulse_screen.dart';
+import '../recap/recap_screen.dart';
 
 // Added import
 // Import http package
@@ -60,6 +61,14 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
           SettingsSection(
             header: l10n.hubSectionYourCoffee,
             children: [
+              HubListTile(
+                identifier: 'wildBrews2026',
+                label: l10n.wbYear,
+                icon: Icons.style_outlined,
+                title: 'Wild Brews · 2026',
+                subtitle: l10n.wbAlbum,
+                onTap: () => openRecap(context, album: true),
+              ),
               HubListTile(
                 identifier: 'brewDiary',
                 label: l10n.brewdiary,

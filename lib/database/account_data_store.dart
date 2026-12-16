@@ -564,6 +564,11 @@ Future<void> copyAccountData({
     )..where((table) => table.recipeId.isIn(ids.keys))).get();
     final methods = await source.select(source.brewingMethods).get();
     final locales = await source.select(source.supportedLocales).get();
+    // Only a proven private handoff can move keepsakes. Leave a destination
+    // print frozen, but preserve a guest pin even on a duplicate.
+    final prints = includePrivateRows && source.accountScope != null
+        ? await source.select(source.recapPrints).get()
+        : <RecapPrint>[];
 
     await destination.transaction(() async {
       await destination.coffeeBeansDao.mergeCoffeeBeans(
@@ -571,6 +576,19 @@ Future<void> copyAccountData({
       );
       await destination.batch((batch) {
         const mode = InsertMode.insertOrIgnore;
+        for (final print in prints) {
+          final row = print.editionKey == '2026:reservation'
+              ? print.copyWith(snapshot: ids[print.snapshot] ?? print.snapshot)
+              : print;
+          batch.insert(destination.recapPrints, row, mode: mode);
+          if (row.pinned) {
+            batch.update(
+              destination.recapPrints,
+              const RecapPrintsCompanion(pinned: Value(true)),
+              where: (p) => p.editionKey.equals(row.editionKey),
+            );
+          }
+        }
         batch.insertAll(destination.brewingMethods, methods, mode: mode);
         batch.insertAll(destination.supportedLocales, locales, mode: mode);
         batch.insertAll(destination.recipes, recipesToCopy, mode: mode);

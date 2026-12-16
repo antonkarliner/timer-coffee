@@ -824,6 +824,8 @@ const Map<String, String> _hrGenitiveNames = {
 };
 
 /// ISO 3166-1 alpha-2 → alpha-3 lookup table (249 codes).
+String? countryAlpha3(String code) => _alpha2ToAlpha3[code.toUpperCase()];
+
 const Map<String, String> _alpha2ToAlpha3 = {
   'AF': 'AFG', 'AX': 'ALA', 'AL': 'ALB', 'DZ': 'DZA', 'AS': 'ASM',
   'AD': 'AND', 'AO': 'AGO', 'AI': 'AIA', 'AQ': 'ATA', 'AG': 'ATG',

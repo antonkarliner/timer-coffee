@@ -163,6 +163,7 @@ flutter:
   generate: true
 
   assets:
+    - assets/recap26/
     - assets/data/privacy_policy.md
     - assets/data/privacy_policy_web.md
     - assets/data/seed/

@@ -17,6 +17,7 @@ extension DeviceLibraryRemoval on AccountDataStore {
     final db = openAccount(ownerId);
     final result = await db.customSelect('''
       SELECT (SELECT COUNT(*) FROM user_stats)
+           + (SELECT COUNT(*) FROM recap_prints)
            + (SELECT COUNT(*) FROM coffee_beans)
            + (SELECT COUNT(*) FROM recipes WHERE id LIKE 'usr-%')
            + (SELECT COUNT(*) FROM user_recipe_preferences) AS total
@@ -74,6 +75,8 @@ extension DeviceLibraryRemoval on AccountDataStore {
           'strength_slider_position,coffee_chronicler_slider_position,custom_coffee_amount,'
           'custom_water_amount,custom_grind_size,custom_water_temp';
       final counts = await Future.wait([
+        // Keepsakes are device-local. Include them in the loss warning.
+        db.select(db.recapPrints).get().then((rows) => rows.length),
         check(
           localQuery:
               'SELECT stat_uuid, version_vector, is_deleted FROM user_stats',
@@ -159,6 +162,7 @@ extension DeviceLibraryRemoval on AccountDataStore {
     // migration ledger, which prevents previously adopted rows reappearing.
     await db.transaction(() async {
       await db.delete(db.userStats).go();
+      await db.delete(db.recapPrints).go();
       await db.delete(db.userRecipePreferences).go();
       await db.delete(db.coffeeBeans).go();
       final customIds = db.selectOnly(db.recipes)
