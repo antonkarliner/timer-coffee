@@ -2606,31 +2606,31 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld تحضير اليوم. آخر تحضير %@، %@."
+                  "value" : "عدد التحضيرات اليوم: %lld. آخر تحضير: %@، %@."
                 }
               },
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld تحضيرات اليوم. آخر تحضير %@، %@."
+                  "value" : "عدد التحضيرات اليوم: %lld. آخر تحضير: %@، %@."
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld تحضيرات اليوم. آخر تحضير %@، %@."
+                  "value" : "عدد التحضيرات اليوم: %lld. آخر تحضير: %@، %@."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld تحضيرًا اليوم. آخر تحضير %@، %@."
+                  "value" : "عدد التحضيرات اليوم: %lld. آخر تحضير: %@، %@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld تحضير اليوم. آخر تحضير %@، %@."
+                  "value" : "عدد التحضيرات اليوم: %lld. آخر تحضير: %@، %@."
                 }
               }
             }
@@ -3660,7 +3660,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내리기"
+            "value" : "커피 내리기"
           }
         },
         "nb" : {
@@ -3672,13 +3672,13 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zetten"
+            "value" : "Koffie zetten"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parz"
+            "value" : "Zaparz"
           }
         },
         "pt-PT" : {
@@ -3785,7 +3785,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estrazioni di oggi"
+            "value" : "Estrazioni oggi"
           }
         },
         "ja" : {
@@ -3803,7 +3803,7 @@
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brygg i dag"
+            "value" : "Dagens brygg"
           }
         },
         "nl" : {
@@ -3833,7 +3833,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Заваривания сегодня"
+            "value" : "Заварено сегодня"
           }
         },
         "tr" : {
@@ -3845,13 +3845,13 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Заварювання сьогодні"
+            "value" : "Заварено сьогодні"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今日冲煮"
+            "value" : "今天冲煮"
           }
         }
       }
@@ -3862,6 +3862,12 @@
         "ar" : {
           "variations" : {
             "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا تحضيرات اليوم"
+                }
+              },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
@@ -4081,7 +4087,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "今日 %lld回抽出"
+                  "value" : "今日%lld回抽出"
                 }
               }
             }
@@ -4285,7 +4291,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "今天冲煮 %lld次"
+                  "value" : "今天冲煮 %lld 次"
                 }
               }
             }
@@ -4347,13 +4353,13 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pripremite kavu s zaključanog zaslona."
+            "value" : "Pripremi kavu sa zaključanog zaslona."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mulai seduhan dari Layar Kunci."
+            "value" : "Mulai menyeduh dari layar kunci."
           }
         },
         "it" : {
@@ -4401,13 +4407,13 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pregătește o cafea din ecranul de blocare."
+            "value" : "Prepară o cafea de pe ecranul de blocare."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Начинайте заваривание с экрана блокировки."
+            "value" : "Начните заваривание с экрана блокировки."
           }
         },
         "tr" : {
@@ -4419,7 +4425,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Починайте заварювання з екрана блокування."
+            "value" : "Почніть заварювання з екрана блокування."
           }
         },
         "zh-Hans" : {
@@ -4484,13 +4490,13 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pogledajte koliko ste priprema imali danas i otvorite posljednju."
+            "value" : "Pogledaj koliko priprema imaš danas i otvori posljednju."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lihat berapa banyak seduhan hari ini dan buka yang terakhir."
+            "value" : "Lihat jumlah seduhan hari ini dan buka yang terakhir."
           }
         },
         "it" : {
@@ -4514,19 +4520,19 @@
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se hvor mange brygg du har gjort i dag, og åpne det siste."
+            "value" : "Se hvor mange brygg du har brygget i dag, og åpne det siste."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zie hoeveel zetbeurten je vandaag hebt gedaan en open je laatste."
+            "value" : "Zie hoeveel zetbeurten je vandaag hebt gedaan en open de laatste."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sprawdź, ile parzeń masz dziś za sobą, i otwórz ostatnie."
+            "value" : "Zobacz, ile dziś parzeń, i otwórz ostatnie."
           }
         },
         "pt-PT" : {
@@ -4562,7 +4568,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看今天冲煮了几次，并打开最后一次冲煮。"
+            "value" : "查看今天冲煮了几次，并打开上次冲煮用的配方。"
           }
         }
       }
@@ -4621,13 +4627,13 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otvorite recept posljednje pripreme."
+            "value" : "Otvori recept posljednje pripreme."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buka resep yang terakhir diseduh."
+            "value" : "Buka resep yang terakhir Anda gunakan untuk menyeduh kopi."
           }
         },
         "it" : {
@@ -4639,31 +4645,31 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最後に淹れたレシピを開けます。"
+            "value" : "前回の抽出に使ったレシピを開けます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "마지막으로 추출한 레시피를 여세요."
+            "value" : "마지막 추출에 사용한 레시피를 여세요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Åpne oppskriften du brygde sist."
+            "value" : "Åpne oppskriften du brukte sist du brygget."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open het recept dat je laatst hebt gezet."
+            "value" : "Open het recept waarmee je het laatst koffie hebt gezet."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otwórz przepis ostatniego parzenia."
+            "value" : "Otwórz przepis użyty przy ostatnim parzeniu."
           }
         },
         "pt-PT" : {
@@ -4687,7 +4693,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son demlediğin tarifi aç."
+            "value" : "Son demlemede kullandığın tarifi aç."
           }
         },
         "uk" : {
@@ -4901,13 +4907,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Belum ada seduhan hari ini"
+            "value" : "Tidak ada seduhan"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuna estrazione oggi"
+            "value" : "Nessuna estrazione"
           }
         },
         "ja" : {
@@ -4931,7 +4937,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vandaag geen zetbeurten"
+            "value" : "Vandaag niets"
           }
         },
         "pl" : {
@@ -4955,7 +4961,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сегодня без завариваний"
+            "value" : "Сегодня пусто"
           }
         },
         "tr" : {
@@ -4967,7 +4973,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сьогодні без заварювань"
+            "value" : "Сьогодні нічого"
           }
         },
         "zh-Hans" : {
@@ -5044,19 +5050,19 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ancora nessuna estrazione"
+            "value" : "Ancora nessuna"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "まだ抽出がありません"
+            "value" : "まだ抽出なし"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아직 추출이 없음"
+            "value" : "아직 추출 없음"
           }
         },
         "nb" : {
@@ -5074,7 +5080,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeszcze brak parzeń"
+            "value" : "Nie ma jeszcze parzeń"
           }
         },
         "pt-PT" : {
@@ -5092,7 +5098,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пока нет завариваний"
+            "value" : "Пока пусто"
           }
         },
         "tr" : {
@@ -5104,7 +5110,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поки немає заварювань"
+            "value" : "Поки нічого"
           }
         },
         "zh-Hans" : {
