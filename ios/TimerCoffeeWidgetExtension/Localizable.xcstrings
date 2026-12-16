@@ -208,13 +208,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "1 estrazione"
+                  "value" : "1 preparazione"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld estrazioni"
+                  "value" : "%lld preparazioni"
                 }
               }
             }
@@ -4877,7 +4877,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin preparaciones hoy"
+            "value" : "Ninguna hoy"
           }
         },
         "fa" : {
@@ -4889,7 +4889,7 @@
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ei valmistuksia tänään"
+            "value" : "Ei valmistuksia"
           }
         },
         "fr" : {
@@ -4907,13 +4907,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak ada seduhan hari ini"
+            "value" : "Tidak ada seduhan"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuna preparazione oggi"
+            "value" : "Nessuna oggi"
           }
         },
         "ja" : {
@@ -4949,7 +4949,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum preparo hoje"
+            "value" : "Nenhum hoje"
           }
         },
         "ro" : {
@@ -5014,7 +5014,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aún sin preparaciones"
+            "value" : "Aún ninguna"
           }
         },
         "fa" : {
@@ -5050,7 +5050,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ancora nessuna preparazione"
+            "value" : "Ancora nessuna"
           }
         },
         "ja" : {
@@ -5074,13 +5074,13 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nog geen zetbeurten"
+            "value" : "Nog niets"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nie ma jeszcze parzeń"
+            "value" : "Jeszcze nic"
           }
         },
         "pt-PT" : {
