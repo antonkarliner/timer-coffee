@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../utils/app_logger.dart';
 import '../utils/widget_link_inbox.dart';
 
 /// The channel the app shares with its iOS side for the widgets
@@ -59,18 +60,31 @@ Future<void> clearNativeWidgetLink() async {
 /// is not handed over. A change before the take drops what iOS kept with it
 /// ([clearNativeWidgetLink]), so a link the take still finds was tapped after
 /// the change, for the incoming owner, and goes through.
+/// Should the take itself fail, the buffer is closed all the same: left
+/// open, iOS would keep every later tap and deliver none of them, for the
+/// rest of the process. A tap from then on is Flutter's, as after any take.
 Future<void> takeNativeWidgetLink(
   WidgetLinkInbox inbox, {
   required Future<void> firstFrameRasterized,
   Future<Uri?> Function()? take,
 }) async {
-  await firstFrameRasterized;
-  // Read here, not when this is started: an owner change before this point
-  // cleared what iOS kept, so a link still there is the incoming owner's.
-  // The count guards the take's own flight — a change while the reply is on
-  // its way means the link was tapped before it.
-  final generation = inbox.generation;
-  final link = await (take ?? takePendingWidgetLink)();
-  if (link == null || inbox.generation != generation) return;
-  inbox.deliver(link);
+  try {
+    await firstFrameRasterized;
+    // Read here, not when this is started: an owner change before this point
+    // cleared what iOS kept, so a link still there is the incoming owner's.
+    // The count guards the take's own flight — a change while the reply is
+    // on its way means the link was tapped before it.
+    final generation = inbox.generation;
+    final link = await (take ?? takePendingWidgetLink)();
+    if (link == null || inbox.generation != generation) return;
+    inbox.deliver(link);
+  } catch (error, stackTrace) {
+    AppLogger.error(
+      'Widget link take failed',
+      errorObject: error,
+      stackTrace: stackTrace,
+    );
+    // Asking for the link once more closes the buffer, whatever it answers.
+    await takePendingWidgetLink();
+  }
 }

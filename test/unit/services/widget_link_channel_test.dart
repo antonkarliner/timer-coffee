@@ -129,6 +129,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
   });
 
+  testWidgets('a take that fails closes the buffer all the same', (
+    tester,
+  ) async {
+    final (inbox, delivered) = readyInbox();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final methods = <String>[];
+    messenger.setMockMethodCallHandler(widgetMethodChannel, (call) async {
+      methods.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(widgetMethodChannel, null));
+
+    // Left open, the buffer would keep every later tap and deliver none.
+    await takeNativeWidgetLink(
+      inbox,
+      firstFrameRasterized: Future<void>.value(),
+      take: () async => throw StateError('the channel is gone'),
+    );
+
+    expect(methods, ['takePendingWidgetLink']);
+    expect(delivered, isEmpty);
+  });
+
   test('clearNativeWidgetLink asks iOS to drop the kept link', () async {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
