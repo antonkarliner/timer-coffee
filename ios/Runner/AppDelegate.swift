@@ -1,6 +1,7 @@
 import UIKit
 import Flutter
 import Photos
+import WidgetKit
 import flutter_local_notifications
 
 @main
@@ -136,6 +137,59 @@ import flutter_local_notifications
     } else {
       print("❌ AppDelegate: Photo library registrar unavailable")
     }
+
+    // A widget tile's link at a cold start, before Dart's first frame: the
+    // keeper answers the engine's fallbacks for it, so the link has one road
+    // into the app (SceneDelegate.swift, WidgetLinkKeeper). Registered as a
+    // plugin's lifecycle delegate, before the scene connects.
+    if let widgetLinkRegistrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "TimerCoffeeWidgetLinkKeeper"
+    ) {
+      WidgetLinkKeeper.register(with: widgetLinkRegistrar)
+    }
+
+    // The Home Screen and Lock Screen widgets (S08-16). The Dart side hands
+    // the snapshot JSON over as a string; this stores it as Data under one
+    // key in the app group and reloads the widget timelines.
+    if let widgetsRegistrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "TimerCoffeeWidgets"
+    ) {
+      let widgetsChannel = FlutterMethodChannel(
+        name: "com.coffee.timer/widgets",
+        binaryMessenger: widgetsRegistrar.messenger()
+      )
+
+      widgetsChannel.setMethodCallHandler { [weak self] call, result in
+        guard let self = self else {
+          result(FlutterError(code: "UNAVAILABLE", message: "AppDelegate deallocated", details: nil))
+          return
+        }
+        switch call.method {
+        case "saveWidgetSnapshot":
+          guard let json = call.arguments as? String, !json.isEmpty else {
+            result(FlutterError(code: "BAD_ARGUMENT", message: "Expected the snapshot JSON as a string", details: nil))
+            return
+          }
+          self.saveWidgetSnapshot(json, result: result)
+        case "clearWidgetSnapshot":
+          self.clearWidgetSnapshot(result: result)
+        case "takePendingWidgetLink":
+          // Dart has its first frame: it takes the widget links iOS kept for
+          // this launch, which closes the buffer — later taps come to Dart
+          // through Flutter.
+          result(WidgetLinkBuffer.take())
+        case "clearPendingWidgetLink":
+          // The owner changed: a link kept for the leaving owner's library
+          // is dropped, and the buffer stays open for a tap made from now on.
+          WidgetLinkBuffer.clear()
+          result(nil)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    } else {
+      print("❌ AppDelegate: Widgets registrar unavailable")
+    }
   }
 
   private func startBrewingBackgroundTask() {
@@ -182,6 +236,51 @@ import flutter_local_notifications
     guard analyticsFlushTaskId != .invalid else { return }
     UIApplication.shared.endBackgroundTask(analyticsFlushTaskId)
     analyticsFlushTaskId = .invalid
+  }
+
+  // MARK: - Home Screen and Lock Screen widgets (S08-16)
+
+  private static let widgetSnapshotKey = "widget.snapshot"
+  private static let widgetAppGroup = "group.timer.coffee"
+
+  /// Stores the snapshot whole, as Data, in the app group's defaults and
+  /// asks WidgetKit to reload the widget timelines. One key, one JSON
+  /// value: the extension never decodes a half-updated state.
+  private func saveWidgetSnapshot(_ json: String, result: @escaping FlutterResult) {
+    guard let data = json.data(using: .utf8) else {
+      result(FlutterError(code: "ENCODE_FAILED", message: "Snapshot is not UTF-8 encodable", details: nil))
+      return
+    }
+    guard let defaults = UserDefaults(suiteName: AppDelegate.widgetAppGroup) else {
+      // The suite is what the widget extension reads through; without it a
+      // snapshot could never be seen. Report the failure instead of
+      // pretending the write happened.
+      result(FlutterError(code: "APP_GROUP_UNAVAILABLE", message: "Could not open the widget app group \(AppDelegate.widgetAppGroup)", details: nil))
+      return
+    }
+    defaults.set(data, forKey: AppDelegate.widgetSnapshotKey)
+    reloadWidgetTimelines(result: result)
+  }
+
+  /// Removes the snapshot — the app sends this on every owner change,
+  /// before the next account's library is prepared — and asks WidgetKit to
+  /// reload the timelines. The reload is a request: WidgetKit decides when
+  /// a tile redraws, so no tile is guaranteed to be blank when this returns.
+  private func clearWidgetSnapshot(result: @escaping FlutterResult) {
+    guard let defaults = UserDefaults(suiteName: AppDelegate.widgetAppGroup) else {
+      result(FlutterError(code: "APP_GROUP_UNAVAILABLE", message: "Could not open the widget app group \(AppDelegate.widgetAppGroup)", details: nil))
+      return
+    }
+    defaults.removeObject(forKey: AppDelegate.widgetSnapshotKey)
+    reloadWidgetTimelines(result: result)
+  }
+
+  /// Asks WidgetKit to reload every widget timeline. This is a request,
+  /// not a confirmation: WidgetKit schedules the reload, and whether the
+  /// displayed tile actually refreshed is not reported back here.
+  private func reloadWidgetTimelines(result: @escaping FlutterResult) {
+    WidgetCenter.shared.reloadAllTimelines()
+    result(true)
   }
 
   // MARK: - Add-only photo library writes

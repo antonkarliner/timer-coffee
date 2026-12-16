@@ -52,9 +52,14 @@ import 'package:coffee_timer/utils/app_deep_link.dart';
 import 'package:coffee_timer/utils/app_logger.dart';
 import 'package:coffee_timer/utils/date_digits.dart';
 import 'package:coffee_timer/utils/log_config.dart';
+import 'package:coffee_timer/utils/widget_link_handler.dart';
+import 'package:coffee_timer/utils/widget_link_inbox.dart';
+import 'package:coffee_timer/widgets/widget_link_observer.dart';
 import 'package:coffee_timer/services/notification_migration_service.dart';
 import 'package:coffee_timer/services/resolved_app_locale.dart';
 import 'webhelper/web_helper.dart' as web;
+import 'package:coffee_timer/services/widget_link_channel.dart';
+import 'package:coffee_timer/services/widget_snapshot_service.dart';
 import 'services/feature_flags/feature_flags_repository.dart';
 import 'services/onboarding_service.dart';
 import 'services/analytics_service.dart';
@@ -204,6 +209,26 @@ void main() async {
   usePathUrlStrategy();
   FlutterNativeSplash.preserve(widgetsBinding: WidgetsBinding.instance);
   configureDateDigits();
+
+  // iOS hands Flutter an opened URL only once the app has sent its first
+  // frame, and gives up after three seconds (`FlutterEngine.mm`,
+  // `sendDeepLinkToFramework:`). The splash holds that frame back until the
+  // library is ready, so a widget tap that cold-starts the app on a slow
+  // launch would reach nobody. Until that frame is away iOS keeps every
+  // widget link it is opened with, and keeps the engine from delivering it
+  // (`ios/Runner/SceneDelegate.swift`); this takes the kept link once the
+  // frame is rasterized. One inbox for every root the startup builds, so a
+  // link held here reaches the account app that attaches later.
+  final widgetLinks = WidgetLinkInbox();
+  if (!kIsWeb && Platform.isIOS) {
+    unawaited(
+      takeNativeWidgetLink(
+        widgetLinks,
+        firstFrameRasterized:
+            WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+      ),
+    );
+  }
   await SystemChrome.setEnabledSystemUIMode(
     SystemUiMode.manual,
     overlays: [SystemUiOverlay.bottom, SystemUiOverlay.top],
@@ -300,10 +325,13 @@ void main() async {
     supabaseUrl = SupabaseEndpointResolver.directUrl;
   }
 
-  await _startWithSessionStorage(supabaseUrl);
+  await _startWithSessionStorage(supabaseUrl, widgetLinks);
 }
 
-Future<void> _startWithSessionStorage(String supabaseUrl) async {
+Future<void> _startWithSessionStorage(
+  String supabaseUrl,
+  WidgetLinkInbox widgetLinks,
+) async {
   // Session storage is local. Finish restoring it before deciding whether this
   // installation needs a new guest. The SDK refreshes remote credentials lazily.
   late final SharedPreferences prefs;
@@ -322,19 +350,28 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
     FlutterNativeSplash.remove();
     var retrying = false;
     runApp(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Center(
-            child: Builder(
-              builder: (context) => AppElevatedButton(
-                label: AppLocalizations.of(context)!.retry,
-                onPressed: () {
-                  if (retrying) return;
-                  retrying = true;
-                  unawaited(_startWithSessionStorage(supabaseUrl));
-                },
+      WidgetLinkObserver(
+        // Nothing attaches while this screen is up: there is no account
+        // app to handle a link. The observer still consumes the Brew tab
+        // link and links marked source=widget, so a widget tap on this
+        // screen can not push a second copy of the retry screen underneath
+        // the router's link handling; the link is held for the account app
+        // that a successful retry prepares.
+        inbox: widgetLinks,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => AppElevatedButton(
+                  label: AppLocalizations.of(context)!.retry,
+                  onPressed: () {
+                    if (retrying) return;
+                    retrying = true;
+                    unawaited(_startWithSessionStorage(supabaseUrl, widgetLinks));
+                  },
+                ),
               ),
             ),
           ),
@@ -446,6 +483,7 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
       child: _AccountPartitionApp(
         store: accountDataStore,
         featureFlags: featureFlagsRepository,
+        widgetLinks: widgetLinks,
       ),
     ),
   );
@@ -454,10 +492,17 @@ Future<void> _startWithSessionStorage(String supabaseUrl) async {
 /// Recreate the router and providers together on an identity change. This also
 /// drops navigation stacks and cached screen results from the previous account.
 class _AccountPartitionApp extends StatefulWidget {
-  const _AccountPartitionApp({required this.store, required this.featureFlags});
+  const _AccountPartitionApp({
+    required this.store,
+    required this.featureFlags,
+    required this.widgetLinks,
+  });
 
   final AccountDataStore store;
   final FeatureFlagsRepository featureFlags;
+
+  /// The inbox the startup's first root already catches links in.
+  final WidgetLinkInbox widgetLinks;
 
   @override
   State<_AccountPartitionApp> createState() => _AccountPartitionAppState();
@@ -476,6 +521,7 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
     _app = _prepareAccountApp(
       widget.store,
       widget.featureFlags,
+      widget.widgetLinks,
       () =>
           mounted &&
           generation == _generation &&
@@ -516,6 +562,24 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   void _libraryChanged() {
     if (!mounted || _owner == widget.store.localOwnerId) return;
     unawaited(context.read<PersonalRecipeDiscovery>().clear());
+    // The account that is leaving must not keep its snapshot up while the
+    // next partition loads, and the old app state — with its snapshot
+    // service — is going away. Clear straight over the channel before the
+    // new partition is prepared; the new state's first write publishes the
+    // new account's data, or an empty snapshot.
+    unawaited(WidgetSnapshotService.clearPlatformSnapshot());
+    // Synchronously, before the rebuild: the leaving owner's handler is
+    // detached now — it stays attached until its state is disposed, and a
+    // tap in that gap must not run on the leaving router — and a link
+    // tapped while its library was still loading, which has no detach to
+    // clear it, is dropped. A tap from now on is held for the incoming
+    // owner; the leaving state's later detach finds nothing of its own.
+    widget.widgetLinks.retire();
+    // What iOS keeps for this launch goes with it: a tap kept for the leaving
+    // owner is dropped, and the buffer stays open for a tap made from now on.
+    if (!kIsWeb && Platform.isIOS) {
+      unawaited(clearNativeWidgetLink());
+    }
     setState(_prepare);
   }
 
@@ -528,37 +592,47 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<CoffeeTimerApp?>(
-    future: _app,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.done &&
-          _owner == widget.store.localOwnerId &&
-          snapshot.data != null) {
-        return snapshot.data!;
-      }
-      return MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Center(
-            child: snapshot.hasError
-                ? Builder(
-                    builder: (context) => AppElevatedButton(
-                      label: AppLocalizations.of(context)!.retry,
-                      onPressed: () => setState(_prepare),
-                    ),
-                  )
-                : const CircularProgressIndicator(),
+  Widget build(BuildContext context) => WidgetLinkObserver(
+    inbox: widget.widgetLinks,
+    // The observer is the root, so it is part of whichever frame the app
+    // sends first — the loading app's or the account app's — and is asked
+    // before the router's own route-information provider, which would
+    // otherwise hand a widget link to auto_route and let it pop whatever
+    // is pageless on top. Flutter hands a cold-start link over right after
+    // that first frame.
+    child: FutureBuilder<CoffeeTimerApp?>(
+      future: _app,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            _owner == widget.store.localOwnerId &&
+            snapshot.data != null) {
+          return snapshot.data!;
+        }
+        return MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: snapshot.hasError
+                  ? Builder(
+                      builder: (context) => AppElevatedButton(
+                        label: AppLocalizations.of(context)!.retry,
+                        onPressed: () => setState(_prepare),
+                      ),
+                    )
+                  : const CircularProgressIndicator(),
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 
 Future<CoffeeTimerApp?> _prepareAccountApp(
   AccountDataStore store,
   FeatureFlagsRepository featureFlagsRepository,
+  WidgetLinkInbox widgetLinks,
   bool Function() isCurrent,
   bool Function() reportAppOpen,
 ) async {
@@ -752,6 +826,7 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
     initialLocale: initialLocale,
     themeMode: themeMode,
     appRouter: appRouter,
+    widgetLinkInbox: widgetLinks,
     coffeeBeansProvider: coffeeBeansProvider,
     userStatProvider: userStatProvider,
     beansStatsProvider: beansStatsProvider,
@@ -773,6 +848,7 @@ class CoffeeTimerApp extends StatefulWidget {
   final Locale initialLocale;
   final ThemeMode themeMode;
   final AppRouter appRouter;
+  final WidgetLinkInbox widgetLinkInbox;
   final CoffeeBeansProvider coffeeBeansProvider;
   final UserStatProvider userStatProvider;
   final BeansStatsProvider beansStatsProvider;
@@ -793,6 +869,7 @@ class CoffeeTimerApp extends StatefulWidget {
     required this.initialLocale,
     required this.themeMode,
     required this.appRouter,
+    required this.widgetLinkInbox,
     required this.coffeeBeansProvider,
     required this.userStatProvider,
     required this.beansStatsProvider,
@@ -818,6 +895,17 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   DiscoveryCatalog? _catalog;
   RecipeProvider? _discoveryRecipes;
 
+  /// The inbox's attachment this state was given when it attached its
+  /// handler; [_widgetLinkIsCurrent] compares it with the inbox's current
+  /// one.
+  Object? _widgetLinkAttachment;
+
+  /// Builds and writes the Home Screen widget snapshot (S08-16 phase 1).
+  /// The database is ready before this state exists — `_prepareAccountApp`
+  /// awaited it — so the first write can be scheduled at once. Null off
+  /// iOS: the channel's native side is iOS-only, so nothing is wired there.
+  WidgetSnapshotService? _widgetSnapshots;
+
   /// Counts shortcut refreshes: a run that was superseded, or whose state
   /// was disposed while it read the database, must not publish.
   int _appShortcutsRefreshGeneration = 0;
@@ -835,6 +923,13 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       (_) => _showLibraryNotices(framesLeft: 10),
     );
     _setupNotificationTapHandler();
+    // Widget links (S08-16) are consumed above the router by the
+    // [WidgetLinkObserver] and land in the inbox; this state takes them
+    // from it. Attach before the router is built, so a link the inbox
+    // holds from a cold start has somewhere to go the moment the router
+    // can navigate.
+    widget.widgetLinkInbox.attach(_handleWidgetLink);
+    _widgetLinkAttachment = widget.widgetLinkInbox.attachment;
     // Home-screen quick actions (S08-20). initialize must run before the
     // first frame: a cold-start launch action is delivered during it, and
     // the service queues it until the router is ready below.
@@ -854,12 +949,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
       ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
       widget.onboardingService.addListener(_onAppShortcutsRefreshTick);
-      // Not at this state's first frame: the router builds its first page
-      // from an async deep-link builder, so it is still empty while this
-      // mounts, and a queued cold-start launch delivered now would be lost
-      // to that page.
-      whenRouterHasNavigator(widget.appRouter, () {
-        if (!mounted) return;
+    }
+    // Not at this state's first frame: the router builds its first page
+    // from an async deep-link builder, so it is still empty while this
+    // mounts, and a queued cold-start launch delivered now would be lost
+    // to that page. The widget inbox is flushed by the same signal.
+    whenRouterHasNavigator(widget.appRouter, () {
+      if (!mounted) return;
+      if (_appShortcuts != null) {
         final navigator = widget.appRouter.navigatorKey.currentContext;
         if (navigator != null) {
           _discoveryRecipes = navigator.read<RecipeProvider>();
@@ -874,9 +971,26 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         );
         _discovery = SystemDiscovery(_handleDiscovery);
         unawaited(_discovery!.start());
-        _appShortcuts?.routerReady();
-        _onAppShortcutsRefreshTick();
-      }, stillWaiting: () => mounted);
+        _appShortcuts!.routerReady();
+      }
+      widget.widgetLinkInbox.routerReady();
+      _onAppShortcutsRefreshTick();
+    }, stillWaiting: () => mounted);
+    // The Home Screen widget snapshot (S08-16). Nothing here is wired off
+    // iOS: the service is a no-op there, so the state also skips
+    // constructing it, subscribing and scheduling. Brews, recipe changes
+    // and syncs reach it through its own Drift table subscription; a
+    // language change still comes through [ResolvedAppLocale].
+    if (WidgetSnapshotService.isPlatformSupported) {
+      _widgetSnapshots = WidgetSnapshotService(
+        database: widget.database,
+        localeLanguageCode:
+            () =>
+                ResolvedAppLocale.languageCode.value ??
+                widget.initialLocale.languageCode,
+      );
+      ResolvedAppLocale.languageCode.addListener(_onWidgetSnapshotTick);
+      _widgetSnapshots!.scheduleRefresh();
     }
     unawaited(
       _syncNotificationMilestone(
@@ -919,6 +1033,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // Returning to the foreground re-publishes the shortcuts so "Last
       // recipe" reflects anything that changed while the app was away.
       _onAppShortcutsRefreshTick();
+      // The widget snapshot for the same reason: the language, or the
+      // library through a sync, may have changed while the app was away.
+      _onWidgetSnapshotTick();
       unawaited(
         LocalNotificationSchedulerService.instance
             .rescheduleMorningReminderOnResume(
@@ -942,6 +1059,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     );
     _catalog?.dispose();
     _discovery?.dispose();
+    if (_widgetSnapshots != null) {
+      ResolvedAppLocale.languageCode.removeListener(_onWidgetSnapshotTick);
+      _widgetSnapshots!.dispose();
+    }
+    widget.widgetLinkInbox.detach(_handleWidgetLink);
     _notificationTapSubscription?.cancel();
     _authStateSubscription?.cancel();
     _notificationMilestoneSubscription?.cancel();
@@ -1104,6 +1226,13 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       widget.database.accountScope?.isLocalLibraryActive != false &&
       !widget.appRouter.hasPagelessTopRoute;
 
+  /// Any change the widget snapshot reflects — a language change here; the
+  /// brew, recipe and sync changes through the service's Drift table
+  /// subscription — queues one coalesced write of it.
+  void _onWidgetSnapshotTick() {
+    _widgetSnapshots?.scheduleRefresh();
+  }
+
   /// Opens a tapped home-screen shortcut, following the notification
   /// deep-link machinery below. "Start brewing" and "My beans" are Home
   /// tabs: the pages above the topmost Home are closed the way the Back
@@ -1117,16 +1246,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// be tapped (an entry left on the launcher by an older build), the tap
   /// only opens the app on onboarding: completing it is the user's step, not
   /// a side effect of a launcher tap, which is what the deep-link gate does
-  /// for every page but `/`.
+  /// for every page but `/`. The widgets' links run through the same gate
+  /// from [_handleWidgetLink], once the inbox hands them over.
   void _handleShortcutLaunch(String routePath) {
     if (!_canOpenShortcut) return;
-    if (!widget.onboardingService.onboardingComplete) {
-      // Onboarding is already up on a cold start; over anything else it is
-      // pushed, as `_navigateToRoute` does for `/`.
-      final topRoute = widget.appRouter.stackData.lastOrNull?.name;
-      if (topRoute != OnboardingRoute.name) {
-        unawaited(widget.appRouter.push(const OnboardingRoute()));
-      }
+    if (showOnboardingForShortcutLikeLink(
+      widget.onboardingService,
+      widget.appRouter,
+    )) {
       return;
     }
     if (routePath == '/brewdiary') {
@@ -1149,6 +1276,29 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     if (!_canOpenShortcut) return;
     await _navigateToRoute(routePath);
   }
+
+  /// A widget tile's tap (S08-16), handed over by the inbox once the router
+  /// can navigate: `timercoffee://brew`, or a recipe link marked
+  /// `source=widget` (a widget's link cannot be told from any other link
+  /// with the same URL). The rules live in [handleWidgetAppDeepLink]; this
+  /// wrapper binds them to this account's services and router, and gives
+  /// it the navigation the shortcuts use.
+  Future<void> _handleWidgetLink(Uri uri) => handleWidgetAppDeepLink(
+    uri,
+    onboarding: widget.onboardingService,
+    router: widget.appRouter,
+    isCurrent: _widgetLinkIsCurrent,
+    navigateToRoute: (routePath, isCurrent) =>
+        _navigateToRoute(routePath, isCurrent: isCurrent),
+  );
+
+  /// Whether this state is still the inbox's attachment: false once it is
+  /// gone, the owner changed ([WidgetLinkInbox.retire]) or another state
+  /// attached. A navigation that awaits — closing the pages above Home, the
+  /// onboarding gate's decision — asks this before it goes on, so it cannot
+  /// resume on a router that is being replaced, or on the next owner's.
+  bool _widgetLinkIsCurrent() =>
+      mounted && widget.widgetLinkInbox.attachment == _widgetLinkAttachment;
 
   /// Republishes the shortcuts with the current titles and last-recipe
   /// target. Needs the navigator's context for the locale, so it runs from
@@ -1568,7 +1718,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     return uri.hasQuery ? '$normalized?${uri.query}' : normalized;
   }
 
-  Future<void> _navigateToRoute(String routePath) async {
+  /// [isCurrent], for a navigation begun on an attachment's behalf, is asked
+  /// after the gate's await and before either push: an owner change can
+  /// retire the attachment while the gate decides.
+  Future<void> _navigateToRoute(
+    String routePath, {
+    bool Function()? isCurrent,
+  }) async {
+    bool leftBehind() => isCurrent != null && !isCurrent();
     try {
       final uri = Uri.tryParse(routePath);
       if (uri != null) {
@@ -1581,11 +1738,13 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
           routeName: routeStack?.lastOrNull?.flattened.last.routeName,
         );
         if (decision == OnboardingRouteGateDecision.showOnboarding) {
+          if (leftBehind()) return;
           await widget.appRouter.push(const OnboardingRoute());
           return;
         }
       }
 
+      if (leftBehind()) return;
       await widget.appRouter.pushPath(routePath);
     } catch (e) {
       AppLogger.warning('Failed to navigate to deep_link route: $routePath');
@@ -1757,6 +1916,12 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
               deepLinkTransformer: (uri) =>
                   SynchronousFuture(_resolveAppDeepLink(uri)),
               deepLinkBuilder: (deepLink) async {
+                // The Brew tab link (from any source) and links marked
+                // source=widget never reach this builder: the observer
+                // above both apps consumes them before the router mounts
+                // and hands them to the inbox. Everything else — launcher
+                // shortcuts, notification taps, links from other apps and
+                // the web — keeps today's path.
                 final decision = await _completeOnboardingForInternalRoute(
                   // The builder still sees the platform's original URI.
                   _resolveAppDeepLink(deepLink.uri),

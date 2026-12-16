@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
+import 'package:coffee_timer/services/onboarding_service.dart';
 import 'package:flutter/widgets.dart';
 
 /// The Home tab that a home-screen shortcut's route path stands for.
@@ -45,6 +48,29 @@ void whenRouterHasNavigator(
   if (framesLeft > 0) WidgetsBinding.instance.ensureVisualUpdate();
 }
 
+/// The onboarding gate every home-screen launch goes through: a launcher
+/// shortcut, and — from the widgets (S08-16) — a widget tile's link. While
+/// onboarding is incomplete, onboarding is pushed unless it is already on
+/// top, nothing is completed, and the caller must not navigate. Returns
+/// whether the gate handled the launch.
+///
+/// A shortcut is hidden until onboarding is complete; a widget tile cannot
+/// be hidden, so its tap is gated here instead. Should an entry on the
+/// launcher left by an older build still be tapped, it ends the same way:
+/// completing onboarding is the user's step, not a side effect of a launch
+/// from outside.
+bool showOnboardingForShortcutLikeLink(
+  OnboardingService onboarding,
+  StackRouter router,
+) {
+  if (onboarding.onboardingComplete) return false;
+  final topRoute = router.stackData.lastOrNull?.name;
+  if (topRoute != OnboardingRoute.name) {
+    unawaited(router.push(const OnboardingRoute()));
+  }
+  return true;
+}
+
 /// Reports whether the launch is handled, so that the caller must not
 /// navigate. It is when the tab that [routePath] stands for is showing.
 /// Navigating to the path would not do: the router matches `/beans` to Home
@@ -74,10 +100,16 @@ void whenRouterHasNavigator(
 /// Home that an earlier tap pushed over a page counts as the topmost Home:
 /// only pages above it are closed, nothing below it — a brewing flow may
 /// sit under it.
+///
+/// [isCurrent] belongs to a caller whose right to navigate can lapse while
+/// this awaits — an account that is being swapped out. Asked after every
+/// await and before the tab is switched; once it says no, the launch ends
+/// as a refusal ends it: true is returned and nothing more is navigated.
 Future<bool> showHomeTabForShortcut(
   StackRouter router,
-  String routePath,
-) async {
+  String routePath, {
+  bool Function()? isCurrent,
+}) async {
   final tabName = _homeTabRouteName(routePath);
   if (tabName == null) return false;
   final homeIndex = router.stackData.lastIndexWhere(
@@ -96,6 +128,7 @@ Future<bool> showHomeTabForShortcut(
     // in the same turn: nothing above Home is there to close yet.
     if (!navigator.canPop()) return false;
     await navigator.maybePop();
+    if (isCurrent != null && !isCurrent()) return true;
     // The loop counted the router's pages but popped the Navigator's actual
     // top route, and a page can have been pushed in the same turn, before
     // the Navigator built it — a navigation in flight. Read what the pop
@@ -123,6 +156,7 @@ Future<bool> showHomeTabForShortcut(
   if (homeTabs == null) return false;
   final tabIndex = homeTabs.stackData.indexWhere((tab) => tab.name == tabName);
   if (tabIndex < 0) return false;
+  if (isCurrent != null && !isCurrent()) return true;
   homeTabs.setActiveIndex(tabIndex);
   return true;
 }
