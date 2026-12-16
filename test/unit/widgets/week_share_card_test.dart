@@ -343,6 +343,52 @@ void main() {
     expect(find.text('Batch Brew'), findsNothing);
   });
 
+  testWidgets('a lone painted method is listed in a week of several', (
+    tester,
+  ) async {
+    // Monday: eleven methods, 2 V60 among them and three ids named Kalita.
+    // The day is more than the cell can divide, so the strip paints V60's
+    // colour alone; the row names Kalita, whose three brews by name win the
+    // week. Without the entry nothing would say which colour is V60, so the
+    // legend starts from the week's methods (A.8), not the painted ones.
+    final digest = handDigest(
+      topMethodName: 'Kalita',
+      brewsPerMethod: const {
+        'v60': 2,
+        'kalita-a': 1,
+        'kalita-b': 1,
+        'kalita-c': 1,
+        'espresso': 1,
+        'clever': 1,
+        'aeropress': 1,
+        'origami': 1,
+        'chemex': 1,
+        'frenchpress': 1,
+        'mokapot': 1,
+      },
+      methodNamesById: const {
+        'v60': 'V60',
+        'kalita-a': 'Kalita',
+        'kalita-b': 'Kalita',
+        'kalita-c': 'Kalita',
+        'espresso': 'Espresso',
+        'clever': 'Clever Dripper',
+        'aeropress': 'AeroPress',
+        'origami': 'Origami Dripper',
+        'chemex': 'Chemex',
+        'frenchpress': 'French Press',
+        'mokapot': 'Moka Pot',
+      },
+    );
+    await tester.pumpWidget(cardApp(digest));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Kalita'), findsOneWidget);
+    expect(find.text('V60'), findsOneWidget);
+    expect(find.text('Espresso'), findsNothing);
+  });
+
   testWidgets('a divided day paints stripes as tall as the cell', (
     tester,
   ) async {

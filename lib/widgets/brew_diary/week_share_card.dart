@@ -160,7 +160,7 @@ class WeekShareCard extends StatelessWidget {
     final legend = weekLegend({
       for (final entry in digest.brewsPerMethod.entries)
         if (paintedIds.contains(entry.key)) entry.key: entry.value,
-    });
+    }, methodsInWeek: digest.brewsPerMethod.values.where((c) => c > 0).length);
 
     // The mock's two blocks (`.blk{padding:8px 0}`), each with its own
     // padding, and its footer: the brand line.

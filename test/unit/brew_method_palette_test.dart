@@ -466,6 +466,25 @@ void main() {
       );
     });
 
+    test('one painted method is listed when the week brewed more', () {
+      // A day rule b cannot divide keeps every method but its lead off the
+      // strip. The week still has several, and the "Most used method" row
+      // can name one of those (A.8: the legend is from two methods in the
+      // week), so the painted one needs its entry.
+      expect(
+        weekLegend(const {'v60': 2}, methodsInWeek: 4).methodIds,
+        ['v60'],
+      );
+      expect(
+        weekLegend(const {'v60': 2}, methodsInWeek: 1).methodIds,
+        isEmpty,
+      );
+      expect(
+        weekLegend(const {'v60': 0}, methodsInWeek: 4).methodIds,
+        isEmpty,
+      );
+    });
+
     test('a method without a brew gets no entry', () {
       expect(
         weekLegend(const {'v60': 3, 'kalita': 0}),

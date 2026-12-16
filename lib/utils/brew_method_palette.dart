@@ -337,7 +337,10 @@ List<double> _stripeWidths({
 /// colour on the strip, the most brewed first, ties in the table's order.
 /// The caller passes the counts of the painted methods only: a method brewed
 /// only inside a day rule b cannot divide has no colour on the strip and no
-/// entry.
+/// entry. [methodsInWeek] is how many methods the week brewed when that map
+/// is narrower than the week: the legend starts from two methods in the week
+/// (A.8), and one painted method is listed when the week has more, because the
+/// "Most used method" row may then name a method the strip does not paint.
 class WeekLegend {
   const WeekLegend({required this.methodIds, required this.overflowCount});
 
@@ -350,7 +353,10 @@ class WeekLegend {
   final int overflowCount;
 }
 
-WeekLegend weekLegend(Map<String, int> brewsPerMethod) {
+WeekLegend weekLegend(
+  Map<String, int> brewsPerMethod, {
+  int? methodsInWeek,
+}) {
   // Map iteration is insertion order (the digest's oldest-first pass). Only
   // methods with a brew get an entry; a zero count is no colour on the strip.
   final entries = brewsPerMethod.entries.toList();
@@ -358,7 +364,7 @@ WeekLegend weekLegend(Map<String, int> brewsPerMethod) {
     for (final (index, entry) in entries.indexed)
       if (entry.value > 0) (index, entry.key),
   ];
-  if (brewed.length <= 1) {
+  if (brewed.isEmpty || (methodsInWeek ?? brewed.length) <= 1) {
     return const WeekLegend(methodIds: [], overflowCount: 0);
   }
   final ids = brewed.toList()
