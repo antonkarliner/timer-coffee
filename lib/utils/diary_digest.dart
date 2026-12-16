@@ -69,8 +69,9 @@ DateTime diaryWeekStart(DateTime date) {
 /// Builds a weekly recap from the diary's already-loaded full history.
 ///
 /// The entries summarized are those of one week — the oldest entry's; an
-/// entry of another week is left out, so a list of two weeks gives the first.
-/// A week with a single brew gives no digest: the `length < 2` return.
+/// entry of another week is left out, so a list of two weeks summarizes the
+/// older one. A week with a single brew gives no digest: the `length < 2`
+/// return.
 ///
 /// This deliberately follows the same in-memory approach as diary grouping and
 /// the month strip. If the timeline is ever paginated, callers must move this
@@ -118,8 +119,9 @@ DiaryWeekDigest? buildWeekDigest(List<DiaryEntry> weekEntries) {
     brewsPerDay[dayIndex] += 1;
     final methodId = entry.brewingMethodId.trim();
     brewsPerMethod.update(methodId, (count) => count + 1, ifAbsent: () => 1);
-    // The newest brew's label wins: the list is oldest first here.
-    methodNamesById[methodId] = entry.methodName;
+    // The newest brew's label wins: the list is oldest first here. Trimmed,
+    // like the row's name and every other label the digest hands out.
+    methodNamesById[methodId] = entry.methodName.trim();
     final dayMethods = methodsPerDay[dayIndex];
     final existing = dayMethods.indexWhere((pair) => pair.$1 == methodId);
     if (existing >= 0) {
