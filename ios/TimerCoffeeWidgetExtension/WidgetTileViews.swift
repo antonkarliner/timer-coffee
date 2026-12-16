@@ -75,11 +75,11 @@ struct LastRecipeWidgetView: View {
 
     private var recipe: WidgetSnapshot.LastRecipe? { entry.snapshot?.lastRecipe }
 
-    /// Whether the header may wrap: at the usual text sizes its two lines
-    /// sit in the row the 32 pt glyph sizes. Above `large` the scaled label
-    /// would outgrow the glyph and take the recipe name's room, so it keeps
-    /// one line and shrinks.
-    private var headerWraps: Bool { dynamicTypeSize <= .large }
+    /// Whether the header may wrap: up to the `xLarge` text size its two
+    /// lines sit in the row the 32 pt glyph sizes, and the name keeps its
+    /// three lines. From `xxLarge` the scaled label would outgrow the glyph
+    /// and take the recipe name's room, so it keeps one line and shrinks.
+    private var headerWraps: Bool { dynamicTypeSize <= .xLarge }
 
     var body: some View {
         content
@@ -239,14 +239,16 @@ struct BrewsTodayTileView: View {
             // the smallest tile, and a long label shrinks to fit instead of
             // being cut — to 0.6 of 14 pt for the widest, Greek's and
             // Turkish's ("Παρασκευές σήμερα"), which are also the widget's
-            // name in the gallery and keep their words. With no brew today
-            // there are no last-brew lines, and the empty label may wrap.
+            // name in the gallery and keep their words. From `xLarge` the
+            // scaled label would not fit one line, and there is room for
+            // two beside the last-brew lines. With no brew today there are
+            // no last-brew lines, and the empty label may wrap.
             HStack(alignment: .center, spacing: 4) {
                 if state.count > 0 {
                     Text("widgetBrewsToday")
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
-                        .lineLimit(isLargeText ? 2 : 1)
+                        .lineLimit(dynamicTypeSize >= .xLarge ? 2 : 1)
                         .minimumScaleFactor(0.6)
                 } else {
                     state.emptyHeaderText
@@ -404,16 +406,17 @@ struct BrewsTodayInlineView: View {
     private var state: BrewsTodayState { BrewsTodayState(entry: entry) }
 
     var body: some View {
-        // The narrowest slot of the four: a long label shrinks a little
-        // before it is cut.
+        // The narrowest slot of the four, shared with the system's date: a
+        // sentence ("3 Brühvorgänge heute") is cut in most languages, so a
+        // counted day is the bean and the number; VoiceOver still gets the
+        // sentence. An empty label shrinks a little before it is cut.
         HStack(alignment: .center, spacing: 6) {
             if state.count > 0 {
                 CoffeicoGlyph(codePoint: Coffeico.bean, size: 18)
                     .accessibilityHidden(true)
-                Text("widgetBrewsTodayCount \(state.count)")
+                Text(state.count, format: .number)
                     .font(.system(size: 16, weight: .medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
                     .widgetAccentable()
             } else {
                 state.emptyHeaderText
