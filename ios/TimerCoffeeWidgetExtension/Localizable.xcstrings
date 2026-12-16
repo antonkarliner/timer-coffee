@@ -2804,13 +2804,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld estrazione oggi. Ultima estrazione %@, %@."
+                  "value" : "%lld preparazione oggi. Ultima preparazione %@, %@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld estrazioni oggi. Ultima estrazione %@, %@."
+                  "value" : "%lld preparazioni oggi. Ultima preparazione %@, %@."
                 }
               }
             }
@@ -3511,7 +3511,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuna estrazione oggi. Ultima estrazione %@, %@."
+            "value" : "Nessuna preparazione oggi. Ultima preparazione %@, %@."
           }
         },
         "ja" : {
@@ -3749,7 +3749,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparaciones de hoy"
+            "value" : "Preparaciones hoy"
           }
         },
         "fa" : {
@@ -3785,7 +3785,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estrazioni oggi"
+            "value" : "Preparazioni oggi"
           }
         },
         "ja" : {
@@ -4069,13 +4069,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld estrazione oggi"
+                  "value" : "%lld preparazione oggi"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld estrazioni oggi"
+                  "value" : "%lld preparazioni oggi"
                 }
               }
             }
@@ -4496,13 +4496,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lihat jumlah seduhan hari ini dan buka yang terakhir."
+            "value" : "Lihat jumlah seduhan hari ini dan buka resep seduhan terakhir."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vedi quante estrazioni hai fatto oggi e apri l’ultima."
+            "value" : "Vedi quante preparazioni hai fatto oggi e apri l’ultima."
           }
         },
         "ja" : {
@@ -4532,7 +4532,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zobacz, ile dziś parzeń, i otwórz ostatnie."
+            "value" : "Zobacz, ile dziś parzeń, i otwórz przepis z ostatniego parzenia."
           }
         },
         "pt-PT" : {
@@ -4639,7 +4639,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri la ricetta dell’ultima estrazione."
+            "value" : "Apri la ricetta dell’ultima preparazione."
           }
         },
         "ja" : {
@@ -4865,7 +4865,7 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Καμία παρασκευή σήμερα"
+            "value" : "Καμία σήμερα"
           }
         },
         "en" : {
@@ -4907,13 +4907,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak ada seduhan"
+            "value" : "Tidak ada seduhan hari ini"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuna estrazione"
+            "value" : "Nessuna preparazione oggi"
           }
         },
         "ja" : {
@@ -5002,7 +5002,7 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Καμία παρασκευή ακόμη"
+            "value" : "Καμία ακόμη"
           }
         },
         "en" : {
@@ -5050,7 +5050,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ancora nessuna"
+            "value" : "Ancora nessuna preparazione"
           }
         },
         "ja" : {
@@ -5086,7 +5086,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum preparo ainda"
+            "value" : "Nenhum ainda"
           }
         },
         "ro" : {
