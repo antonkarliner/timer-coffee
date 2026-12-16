@@ -38,15 +38,20 @@ struct TimerCoffeeWidgetExtensionBundle: WidgetBundle {
         // Coffeico.ttf copied from the coffeico_plus 1.1.0 package
         // (the version pubspec.lock pins).
         guard let url = Bundle.main.url(forResource: "Coffeico", withExtension: "ttf") else {
-            Self.logger.error("Coffeico.ttf not found in the extension bundle; glyphs draw as boxes")
+            Self.logger.error("Coffeico.ttf not found in the extension bundle; glyphs fall back to a system symbol")
             return
         }
         var error: Unmanaged<CFError>?
-        if !CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error),
-           let failure = error?.takeRetainedValue(),
-           CFErrorGetCode(failure) != CTFontManagerError.alreadyRegistered.rawValue {
-            // An already-registered font reports a failure; that is not one.
-            Self.logger.error("Coffeico font registration failed with code \(CFErrorGetCode(failure)); glyphs draw as boxes")
+        if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) {
+            Coffeico.markFontRegistered()
+            return
+        }
+        let code = error.map { CFErrorGetCode($0.takeRetainedValue()) }
+        // An already-registered font reports a failure; that is not one.
+        if code == CTFontManagerError.alreadyRegistered.rawValue {
+            Coffeico.markFontRegistered()
+        } else {
+            Self.logger.error("Coffeico font registration failed with code \(code.map(String.init) ?? "unknown"); glyphs fall back to a system symbol")
         }
     }
 }
