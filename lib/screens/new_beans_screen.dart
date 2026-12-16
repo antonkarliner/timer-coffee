@@ -46,10 +46,20 @@ import 'package:coffee_timer/widgets/new_beans/scan_review_section.dart';
 @RoutePage()
 class NewBeansScreen extends StatefulWidget {
   final String? uuid;
+  final String? initialRoaster;
+  final String? initialName;
+  final String? initialOrigin;
   @visibleForTesting
   final NewBeansImageController? imageController;
 
-  const NewBeansScreen({super.key, this.uuid, this.imageController});
+  const NewBeansScreen({
+    super.key,
+    this.uuid,
+    this.imageController,
+    this.initialRoaster,
+    this.initialName,
+    this.initialOrigin,
+  });
 
   @override
   State<NewBeansScreen> createState() => _NewBeansScreenState();
@@ -308,6 +318,10 @@ class _NewBeansScreenState extends State<NewBeansScreen> {
     if (widget.uuid != null) {
       isEditMode = true;
       _loadBeanDetails(widget.uuid!);
+    } else {
+      _roasterController.text = widget.initialRoaster ?? '';
+      _nameController.text = widget.initialName ?? '';
+      _originController.text = widget.initialOrigin ?? '';
     }
 
     // Init image controller. The photo-review sheet owns the optional second

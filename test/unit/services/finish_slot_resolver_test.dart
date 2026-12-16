@@ -597,6 +597,47 @@ void main() {
   // ─────────────────────────────────────────────────────────────────────────
 
   group('whats-new candidate', () {
+    test('only active campaigns consult the Finish popup budget', () async {
+      await prefs.setBool('launch_popup_first_session_done', true);
+      await budget.recordAsk(
+        surface: EngagementSurface.finishSlot,
+        askId: 'earlier_ask',
+      );
+      final analytics = await AnalyticsService.initialize(prefs);
+      addTearDown(AnalyticsService.resetForTesting);
+      final resolver = buildResolver();
+
+      final releaseNotes = await resolveWith(
+        resolver,
+        whatsNewPopupFuture: Future.value(makePopup()),
+      );
+      expect(releaseNotes.content.kind, FinishSlotKind.whatsNew);
+      expect(analytics.bufferedEventsForTesting, isEmpty);
+
+      final campaign = await resolveWith(
+        resolver,
+        whatsNewPopupFuture: Future.value(
+          LaunchPopupModel(
+            id: 101,
+            content: 'Coffee Day',
+            locale: 'en',
+            createdAt: DateTime.utc(2026),
+            platform: 'all',
+            hookType: 'coffee_day',
+          ),
+        ),
+      );
+      expect(campaign.content.kind, FinishSlotKind.whatsNew);
+      final event = analytics.bufferedEventsForTesting.single;
+      expect(event['event_name'], 'engagement_ask_suppressed');
+      expect(event['properties'], {
+        'surface': 'finish_popup',
+        'ask_id': '101',
+        'reason': 'min_spacing',
+        'enforced': false,
+      });
+    });
+
     test('eligible popup, no bean attached → whatsNew', () async {
       // No 'selectedBeanUuid' → review nudge never eligible, so the
       // whats-new candidate is free to claim the slot.

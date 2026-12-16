@@ -72,6 +72,7 @@ import 'services/collection_new_badge_service.dart';
 import 'services/collections_preferences_service.dart';
 import 'services/moments_service.dart';
 import 'services/brew_recording_service.dart';
+import 'services/haptics_service.dart';
 import 'services/clients/bean_recommendation_client.dart';
 import 'services/region_service.dart';
 import 'controllers/stats_controller.dart';
@@ -641,6 +642,7 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
   final userStatProvider = UserStatProvider(database, coffeeBeansProvider);
   final beansStatsProvider = BeansStatsProvider(database);
   final onboardingService = OnboardingService(prefs);
+  AppHaptics.instance.loadFromPrefs(prefs);
   final momentsService = MomentsService(prefs: prefs, database: database);
   // Warm the first-brew cache in the background; not awaited.
   unawaited(momentsService.earliestBrewAt());

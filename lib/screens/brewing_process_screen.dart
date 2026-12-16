@@ -6,7 +6,6 @@ import 'dart:math' as math; // Added for math functions
 import 'dart:ui' show lerpDouble;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:uuid/uuid.dart';
@@ -29,6 +28,7 @@ import '../services/live_activity_sync_service.dart';
 import '../services/ios_background_task_service.dart';
 import '../services/analytics_service.dart';
 import '../services/advanced_features_service.dart';
+import '../services/haptics_service.dart';
 import '../services/recipe_expression_service.dart';
 import '../theme/design_tokens.dart';
 import '../utils/icon_utils.dart';
@@ -494,9 +494,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     if (_endHapticFired) return;
     if (_endBrewAnimationController.value < _endHapticThreshold) return;
     _endHapticFired = true;
-    if (!kIsWeb && (Platform.isIOS || Platform.isAndroid)) {
-      HapticFeedback.heavyImpact();
-    }
+    AppHaptics.thud();
   }
 
   /// The unhurried pour. The first pass ran this in 1400 ms, which read as
@@ -665,6 +663,19 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     }
   }
 
+  /// Subtle Pour-only countdown ticks on the final 3 seconds of steps lasting
+  /// at least 10 seconds, giving eyes-free readiness before the next pour
+  /// without disturbing the Classic layout cohort.
+  void _hapticCountdownTickIfNeeded() {
+    if (!_pourLayout || brewingSteps.isEmpty) return;
+    final stepDuration = brewingSteps[currentStepIndex].time.inSeconds;
+    if (stepDuration < 10) return;
+    final remaining = stepDuration - currentStepTime;
+    if (remaining >= 1 && remaining <= 3) {
+      AppHaptics.tick();
+    }
+  }
+
   void startTimer() {
     // Set wall-clock anchor for the current step
     _currentStepStartedAtUtc = DateTime.now().toUtc().subtract(
@@ -701,10 +712,8 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
           // attributable to the layout. No end-of-brew haptic is added
           // alongside this: one already fires from _onEndBrewAnimationTick
           // in both layouts.
-          if (_pourLayout &&
-              !kIsWeb &&
-              (Platform.isIOS || Platform.isAndroid)) {
-            HapticFeedback.mediumImpact();
+          if (_pourLayout) {
+            AppHaptics.confirm();
           }
           _maybeEmitLastStepReached();
           _currentStepStartedAtUtc = DateTime.now().toUtc();
@@ -730,6 +739,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
       } else {
         _updateLiveActivity(isTimerTick: true);
         _pulseIfInFinalFiveSeconds();
+        _hapticCountdownTickIfNeeded();
       }
     });
   }
@@ -748,6 +758,11 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     setState(() {
       _isPaused = !_isPaused;
     });
+    if (_isPaused) {
+      AppHaptics.tap();
+    } else {
+      AppHaptics.confirm();
+    }
 
     if (_isPaused) {
       timer.cancel();
@@ -1428,6 +1443,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     if (currentStepIndex != brewingSteps.length - 1 || _isEndBrewAnimating) {
       return;
     }
+    AppHaptics.confirm();
 
     // Capture timing values before any state mutation.
     final secondsIntoStep = currentStepTime;
@@ -1565,6 +1581,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     _engageManualOverride();
 
     if (currentStepIndex < brewingSteps.length - 1) {
+      AppHaptics.tick();
       timer.cancel();
       setState(() {
         currentStepIndex++;
@@ -1576,6 +1593,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         startTimer();
       }
     } else {
+      AppHaptics.confirm();
       // Next on the last step finishes the brew (same path as auto-finish).
       // Not one of the three paths enumerated in plan 042 A1, but it is a
       // real brew-ending path (manual step control, Advanced/Beta feature)
@@ -1597,6 +1615,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
 
   void _goToPreviousStepManually() {
     if (_isEndBrewAnimating || currentStepIndex == 0) return;
+    AppHaptics.tick();
     _engageManualOverride();
 
     timer.cancel();

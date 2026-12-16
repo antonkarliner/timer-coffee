@@ -836,6 +836,12 @@ class _AccountScreenState extends State<AccountScreen> {
       }
 
       deleted = true;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(RecommendationProvider.savedKey(userId));
+      } catch (error) {
+        AppLogger.warning('Could not clear local coffee bookmarks');
+      }
       AnalyticsService.maybeInstance?.track('account_deleted');
       reported = true;
 

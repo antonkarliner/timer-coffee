@@ -30,6 +30,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/user_stat_provider.dart';
 import '../../services/analytics_service.dart';
+import '../../services/haptics_service.dart';
 import '../../theme/design_tokens.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/diary_tags.dart';
@@ -193,6 +194,13 @@ class _BrewEvalSheetState extends State<BrewEvalSheet> {
   }
 
   void _saveRating(double value) {
+    if (value != _rating) {
+      if (value >= 5.0) {
+        AppHaptics.tap();
+      } else {
+        AppHaptics.tick();
+      }
+    }
     setState(() => _rating = value);
     _save('rating', (sheet) async {
       await _stats.updateDiaryRating(statUuid: sheet.statUuid, rating: value);

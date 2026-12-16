@@ -1,10 +1,15 @@
 // lib/providers/roasters_provider.dart
 
 import 'dart:async';
+import 'dart:math';
+import 'dart:ui' show Locale;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:coffee_timer/models/roaster_profile_model.dart';
 import 'package:coffee_timer/utils/app_logger.dart';
+import 'package:coffee_timer/services/region_service.dart';
+import 'package:coffee_timer/utils/country_names.dart';
+import 'package:coffee_timer/utils/explore_roasters.dart';
 
 class RoastersProvider extends ChangeNotifier {
   List<RoasterProfileModel> _roasters = [];
@@ -39,8 +44,9 @@ class RoastersProvider extends ChangeNotifier {
   Future<void> loadCountries() async {
     if (_countries.isNotEmpty) return;
     try {
-      final response = await Supabase.instance.client
-          .rpc('get_roaster_countries');
+      final response = await Supabase.instance.client.rpc(
+        'get_roaster_countries',
+      );
       if (response == null) return;
       final rows = List<Map<String, dynamic>>.from(
         (response as List).map((e) => Map<String, dynamic>.from(e as Map)),
@@ -68,7 +74,11 @@ class RoastersProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final results = await _fetchPage(0);
+      final results = await _fetchPage(
+        0,
+        search: _searchQuery,
+        country: _countryFilter,
+      );
       _roasters = results;
       _hasMore = results.length >= _pageSize;
     } catch (e) {
@@ -87,7 +97,11 @@ class RoastersProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final results = await _fetchPage(_roasters.length);
+      final results = await _fetchPage(
+        _roasters.length,
+        search: _searchQuery,
+        country: _countryFilter,
+      );
       _roasters = [..._roasters, ...results];
       _hasMore = results.length >= _pageSize;
     } catch (e) {
@@ -122,12 +136,64 @@ class RoastersProvider extends ChangeNotifier {
     loadInitial();
   }
 
-  Future<List<RoasterProfileModel>> _fetchPage(int offset) async {
+  // Sample the directory independently of the search and pagination in Roasters.
+  Future<ExploreRoasters> loadExplore(int day) async {
+    final geo = await RegionService.getCachedGeoLocation();
+    await loadCountries();
+    final country = switch (geo?.country) {
+      'US' => 'USA',
+      'CZ' => 'Czech Republic',
+      'TR' => 'Turkey',
+      'MO' => 'Macau',
+      final code => localizedCountryName(code, const Locale('en')),
+    };
+    final random = Random(day);
+    Future<List<RoasterProfileModel>> sample(
+      int count, {
+      String? filter,
+    }) async {
+      // The RPC sorts alphabetically. Rotate across all pages, then shuffle
+      // within the sampled page so the first names don't always win.
+      final offset = count <= _pageSize
+          ? 0
+          : min(
+              random.nextInt(count) ~/ _pageSize * _pageSize,
+              count - _pageSize,
+            );
+      try {
+        final rows = await _fetchPage(offset, country: filter);
+        rows.shuffle(Random(day + offset));
+        return rows;
+      } catch (error) {
+        AppLogger.warning(
+          'Explore directory unavailable',
+          errorObject: AppLogger.sanitize(error),
+        );
+        return [];
+      }
+    }
+
+    final localCount = _countryCounts[country] ?? 0;
+    final results = await Future.wait([
+      if (localCount > 0) sample(localCount, filter: country),
+      sample(_countryCounts.values.fold<int>(0, (a, b) => a + b)),
+    ]);
+    return ExploreRoasters(
+      country: country,
+      candidates: results.expand((rows) => rows).toList(),
+    );
+  }
+
+  Future<List<RoasterProfileModel>> _fetchPage(
+    int offset, {
+    String search = '',
+    String? country,
+  }) async {
     final response = await Supabase.instance.client.rpc(
       'list_roaster_profiles',
       params: {
-        'p_search': _searchQuery.isEmpty ? null : _searchQuery,
-        'p_country': _countryFilter,
+        'p_search': search.isEmpty ? null : search,
+        'p_country': country,
         'p_offset': offset,
         'p_limit': _pageSize,
       },

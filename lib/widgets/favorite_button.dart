@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/recipe_provider.dart';
+import '../services/haptics_service.dart';
 import '../services/onboarding_service.dart';
 import '../theme/design_tokens.dart';
 
@@ -129,6 +130,11 @@ class _FavoriteButtonState extends State<FavoriteButton>
   }
 
   Future<void> _toggleFavorite() async {
+    if (!_isFavorite) {
+      AppHaptics.tap();
+    } else {
+      AppHaptics.tick();
+    }
     // The halo is the "try me" nudge — any tap, either direction, ends it
     // (and any running pulse) for good.
     if (_showHalo) {

@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/haptics_service.dart';
 import '../../theme/design_tokens.dart';
 import '../base_buttons.dart';
 
@@ -99,6 +100,12 @@ class TasteProfileSliders extends StatelessWidget {
             onChanged: readOnly
                 ? null
                 : (v) {
+                    if (!interacted) {
+                      AppHaptics.tap();
+                    } else if ((v * 10).round() !=
+                        ((dim.value ?? 0.5) * 10).round()) {
+                      AppHaptics.tick();
+                    }
                     onSliderInteracted?.call(dim.key);
                     onChanged?.call({
                       'sweetness': sweetness,

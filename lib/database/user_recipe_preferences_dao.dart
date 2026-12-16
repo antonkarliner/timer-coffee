@@ -190,9 +190,15 @@ class UserRecipePreferencesDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<List<UserRecipePreference>> getFavoritePreferences() async {
-    return (select(
-      userRecipePreferences,
-    )..where((tbl) => tbl.isFavorite.equals(true))).get();
+    final query = select(userRecipePreferences).join([
+      innerJoin(
+        db.recipes,
+        db.recipes.id.equalsExp(userRecipePreferences.recipeId) &
+            db.recipes.isDeleted.equals(false),
+        useColumns: false,
+      ),
+    ])..where(userRecipePreferences.isFavorite.equals(true));
+    return query.map((row) => row.readTable(userRecipePreferences)).get();
   }
 
   Future<int> countAllPreferences() async {

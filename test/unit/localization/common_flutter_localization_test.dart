@@ -91,8 +91,8 @@ void main() {
   ) async {
     final recipeProvider = MockRecipeProvider();
     when(
-      recipeProvider.fetchFavoriteRecipes(any),
-    ).thenAnswer((_) async => throw StateError('load failed'));
+      recipeProvider.watchFavoriteRecipeRows(any),
+    ).thenAnswer((_) => Stream.error(StateError('load failed')));
 
     await tester.pumpWidget(
       ChangeNotifierProvider<RecipeProvider>.value(

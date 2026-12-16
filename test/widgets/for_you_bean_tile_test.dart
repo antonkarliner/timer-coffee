@@ -1,5 +1,10 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
+import 'package:coffee_timer/controllers/coffee_beans_controller.dart';
+import 'package:coffee_timer/models/roaster_profile_model.dart';
+import 'package:coffee_timer/providers/roasters_provider.dart';
+import 'package:coffee_timer/utils/explore_roasters.dart';
+import 'package:coffee_timer/widgets/coffee_beans/beans_explore.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/bean_recommendation_model.dart';
 import 'package:coffee_timer/models/coffee_beans_model.dart';
@@ -171,7 +176,162 @@ Widget _app({
   );
 }
 
+class _Directory extends RoastersProvider {
+  @override
+  Future<ExploreRoasters> loadExplore(int day) async => const ExploreRoasters(
+    candidates: [
+      RoasterProfileModel(
+        id: '1',
+        slug: 'ridge',
+        coffeeRoasterId: 1,
+        roasterName: 'Ridge',
+        isActive: true,
+      ),
+    ],
+  );
+}
+
 void main() {
+  Future<_RecordingStackRouter> openExplore(
+    WidgetTester tester, {
+    RecommendationProvider? recommendations,
+  }) async {
+    tester.view.physicalSize = const Size(375, 750);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final router = _RecordingStackRouter();
+    await tester.pumpWidget(
+      StackRouterScope(
+        controller: router,
+        stateHash: 0,
+        child: _app(
+          recommendations: recommendations,
+          home: MultiProvider(
+            providers: [
+              Provider<Map<String, bool>>.value(
+                value: {'bean_recommendations': recommendations != null},
+              ),
+              ChangeNotifierProvider(create: (_) => CoffeeBeansController()),
+              ChangeNotifierProvider<RoastersProvider>(
+                create: (_) => _Directory(),
+              ),
+            ],
+            child: Scaffold(
+              body: BeansExplore(active: true, onBagAdded: () {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return router;
+  }
+
+  testWidgets('Explore bookmarks a pick and opens an editable bag from Saved', (
+    tester,
+  ) async {
+    final recommendations = await _readyProvider(
+      _FakeRecommendationClient([
+        const BeanRecommendation(
+          stockId: 'id-1',
+          beanName: 'Kii AA',
+          roasterName: 'Drop Coffee',
+          originCountryCodes: ['KE'],
+        ),
+      ]),
+    );
+    final router = await openExplore(tester, recommendations: recommendations);
+    await tester.tap(find.byTooltip('Save coffee'));
+    await tester.pumpAndSettle();
+    expect(recommendations.savedCoffees.single.stockId, 'id-1');
+    expect(router.pushedRoute, isNull);
+    await tester.ensureVisible(find.text('Saved coffees'));
+    await tester.tap(find.text('Saved coffees'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add beans'));
+    await tester.pumpAndSettle();
+    final args = (router.pushedRoute as NewBeansRoute).args!;
+    expect(args.initialName, 'Kii AA');
+    expect(args.initialRoaster, 'Drop Coffee');
+    expect(args.initialOrigin, 'Kenya');
+    expect(args.uuid, isNull);
+  });
+
+  testWidgets('Explore opens the full directory and the selected profile', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final router = await openExplore(tester);
+    await tester.tap(find.text('See all'));
+    expect(router.pushedRoute, isA<RoastersRoute>());
+    await tester.tap(find.text('Ridge'));
+    expect((router.pushedRoute as RoasterProfileRoute).args!.slug, 'ridge');
+  });
+
+  testWidgets('See all lets you save and add picks beyond the preview', (
+    tester,
+  ) async {
+    final provider = await _readyProvider(
+      _FakeRecommendationClient([
+        for (var i = 1; i <= 4; i++)
+          _pick('id-$i', name: 'Coffee $i', roaster: 'Roaster $i'),
+      ]),
+    );
+    final router = await openExplore(tester, recommendations: provider);
+    expect(find.text('Coffee 4'), findsNothing);
+    await tester.tap(find.text('See all').first);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(ForYouSheetContent);
+    final save = find
+        .descendant(of: sheet, matching: find.byTooltip('Save coffee'))
+        .last;
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(provider.savedCoffees.single.stockId, 'id-4');
+    final add = find
+        .descendant(of: sheet, matching: find.text('Add beans'))
+        .last;
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect((router.pushedRoute as NewBeansRoute).args!.initialName, 'Coffee 4');
+  });
+
+  test(
+    'bookmarks survive a reload, stay isolated and omit private reasons',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var owner = 'first';
+      RecommendationProvider create() => RecommendationProvider(
+        client: _FakeRecommendationClient([]),
+        currentUserId: () => owner,
+        featureFlagEnabled: () => true,
+        countryCodeLookup: (_) async => null,
+        prefs: prefs,
+      );
+      final item = _pick(
+        'stock',
+        name: 'Ethiopia',
+        roaster: 'Test',
+        reason: 'private',
+      );
+      final provider = create();
+      expect(await provider.toggleSavedCoffee(item), isTrue);
+      expect(create().savedCoffees.single.reason, isNull);
+      owner = 'second';
+      expect(provider.savedCoffees, isEmpty);
+      expect(create().savedCoffees, isEmpty);
+      owner = 'first';
+      expect(await provider.toggleSavedCoffee(item), isTrue);
+      expect(create().savedCoffees, isEmpty);
+    },
+  );
+
   testWidgets(
     'CoffeeBeansGridView places ForYouBeanCard full-width above owned grid cards',
     (tester) async {

@@ -3,6 +3,7 @@ import 'package:coffee_timer/models/coffee_beans_model.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/screens/coffee_beans_screen.dart';
+import 'package:coffee_timer/widgets/coffee_beans/beans_explore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -35,10 +36,12 @@ Future<AppLocalizations> _pumpMyBeans(
   when(beansProvider.fetchAllDistinctOrigins()).thenAnswer((_) async => []);
   when(beansProvider.fetchAllCoffeeBeans()).thenAnswer((_) async => beans);
   when(beansProvider.fetchFilteredCoffeeBeans()).thenAnswer((_) async => beans);
-  when(beansProvider.fetchFilteredCoffeeBeans(isFavorite: true))
-      .thenAnswer((_) async => []);
-  when(databaseProvider.fetchCachedRoasterLogoUrls(_bean.roaster))
-      .thenAnswer((_) async => {'original': null, 'mirror': null});
+  when(
+    beansProvider.fetchFilteredCoffeeBeans(isFavorite: true),
+  ).thenAnswer((_) async => []);
+  when(
+    databaseProvider.fetchCachedRoasterLogoUrls(_bean.roaster),
+  ).thenAnswer((_) async => {'original': null, 'mirror': null});
 
   await tester.pumpWidget(
     MultiProvider(
@@ -69,7 +72,46 @@ void _expectAddButton(WidgetTester tester, {required bool visible}) {
 }
 
 void main() {
+  testWidgets('Explore hides inventory actions and preserves the search', (
+    tester,
+  ) async {
+    final loc = await _pumpMyBeans(tester, [_bean]);
+    await tester.enterText(find.byType(TextField), 'Test');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.explore));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.roastersCatalogTitle), findsOneWidget);
+    expect(find.text(loc.beansSeeAll), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(_addButton.hitTestable(), findsNothing);
+    await tester.tap(find.text(loc.myBeans));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Test',
+    );
+    expect(find.text(_bean.name), findsOneWidget);
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('a confirmed Explore addition returns to unfiltered My Beans', (
+    tester,
+  ) async {
+    final loc = await _pumpMyBeans(tester, [_bean]);
+    await tester.enterText(find.byType(TextField), 'unmatched');
+    await tester.pumpAndSettle();
+    expect(find.text(_bean.name), findsNothing);
+    await tester.tap(find.text(loc.explore));
+    await tester.pumpAndSettle();
+    tester.widget<BeansExplore>(find.byType(BeansExplore)).onBagAdded();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    expect(find.text(_bean.name), findsOneWidget);
+  });
 
   testWidgets('the docked add button is hidden for an empty inventory', (
     tester,

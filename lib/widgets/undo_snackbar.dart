@@ -14,7 +14,7 @@ const Duration kUndoSnackBarDuration = Duration(seconds: 5);
 /// dead UI (plan 056 Phase 5).
 enum UndoEntityType { diary, bean, recipe }
 
-/// Shows the shared "deleted — Undo" snackbar used by every delete flow.
+/// Shows the shared Undo snackbar.
 ///
 /// [messenger] must be captured with `ScaffoldMessenger.of(context)` BEFORE
 /// any `await`/navigation in the caller (see the delete flows): the captured
@@ -22,9 +22,7 @@ enum UndoEntityType { diary, bean, recipe }
 /// item has popped, whereas a fresh `ScaffoldMessenger.of(context)` lookup
 /// after the pop reads a defunct element.
 ///
-/// [entity] is tracked on the undo tap as `delete_undo_tapped` — every flow
-/// that shows this snackbar must pass it, so the undo rate is measurable per
-/// entity kind from one chokepoint.
+/// Delete flows pass [entity] to track `delete_undo_tapped` by entity kind.
 ///
 /// [onUndo] runs when the user taps the action — call the matching
 /// `restore*` provider method (and refresh whatever the undo callback owns).
@@ -33,7 +31,7 @@ void showUndoSnackBar(
   ScaffoldMessengerState messenger, {
   required String message,
   required String undoLabel,
-  required UndoEntityType entity,
+  UndoEntityType? entity,
   required Future<void> Function() onUndo,
 }) {
   if (!messenger.mounted) return;
@@ -46,14 +44,20 @@ void showUndoSnackBar(
         onPressed: () async {
           // The tap itself is the signal — track it before the restore runs,
           // so a failed restore still counts as wanted undo UI.
-          AnalyticsService.maybeInstance?.track(
-            'delete_undo_tapped',
-            properties: {'entity': entity.name},
-          );
+          if (entity != null) {
+            AnalyticsService.maybeInstance?.track(
+              'delete_undo_tapped',
+              properties: {'entity': entity.name},
+            );
+          }
           try {
             await onUndo();
           } catch (e, st) {
-            AppLogger.error('Undo action failed', errorObject: e, stackTrace: st);
+            AppLogger.error(
+              'Undo action failed',
+              errorObject: e,
+              stackTrace: st,
+            );
           }
         },
       ),

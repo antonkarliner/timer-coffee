@@ -8,6 +8,7 @@ import '../models/user_stat_model.dart';
 import '../providers/recipe_provider.dart';
 import '../providers/user_stat_provider.dart';
 import '../services/date_time_format_service.dart';
+import '../services/haptics_service.dart';
 import '../theme/design_tokens.dart';
 import '../utils/extraction_math.dart' as calc;
 import '../utils/icon_utils.dart';
@@ -359,7 +360,10 @@ class _ModeSwitch extends StatelessWidget {
         return AnimatedToggleSwitch<calc.BrewMode>.rolling(
           current: mode,
           values: const [calc.BrewMode.filter, calc.BrewMode.espresso],
-          onChanged: onChanged,
+          onChanged: (next) {
+            if (next != mode) AppHaptics.tick();
+            onChanged(next);
+          },
           height: 44,
           borderWidth: 1.5,
           indicatorSize: Size.fromWidth(itemWidth),

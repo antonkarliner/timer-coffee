@@ -2864,6 +2864,24 @@ class MockUserStatProvider extends _i1.Mock implements _i12.UserStatProvider {
           as _i5.Future<List<String>>);
 
   @override
+  _i5.Future<List<({int count, String recipeId})>>
+  fetchTopRecipesWithCountsForPeriod(DateTime? start, DateTime? end) =>
+      (super.noSuchMethod(
+            Invocation.method(#fetchTopRecipesWithCountsForPeriod, [
+              start,
+              end,
+            ]),
+            returnValue: _i5.Future<List<({int count, String recipeId})>>.value(
+              <({int count, String recipeId})>[],
+            ),
+            returnValueForMissingStub:
+                _i5.Future<List<({int count, String recipeId})>>.value(
+                  <({int count, String recipeId})>[],
+                ),
+          )
+          as _i5.Future<List<({int count, String recipeId})>>);
+
+  @override
   DateTime getStartOfToday() =>
       (super.noSuchMethod(
             Invocation.method(#getStartOfToday, []),
@@ -3096,6 +3114,12 @@ class MockRecipeProvider extends _i1.Mock implements _i15.RecipeProvider {
           as bool);
 
   @override
+  void dispose() => super.noSuchMethod(
+    Invocation.method(#dispose, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   _i5.Future<void> ensureDataReady() =>
       (super.noSuchMethod(
             Invocation.method(#ensureDataReady, []),
@@ -3184,6 +3208,15 @@ class MockRecipeProvider extends _i1.Mock implements _i15.RecipeProvider {
   _i5.Future<void> toggleFavorite(String? recipeId) =>
       (super.noSuchMethod(
             Invocation.method(#toggleFavorite, [recipeId]),
+            returnValue: _i5.Future<void>.value(),
+            returnValueForMissingStub: _i5.Future<void>.value(),
+          )
+          as _i5.Future<void>);
+
+  @override
+  _i5.Future<void> setFavorite(String? recipeId, bool? isFavorite) =>
+      (super.noSuchMethod(
+            Invocation.method(#setFavorite, [recipeId, isFavorite]),
             returnValue: _i5.Future<void>.value(),
             returnValueForMissingStub: _i5.Future<void>.value(),
           )
@@ -3280,17 +3313,22 @@ class MockRecipeProvider extends _i1.Mock implements _i15.RecipeProvider {
           as List<_i16.RecipeModel>);
 
   @override
-  _i5.Future<List<_i16.RecipeModel>> fetchFavoriteRecipes(String? locale) =>
+  _i5.Stream<List<({String brewingMethodId, String id, String name})>>
+  watchFavoriteRecipeRows(String? languageCode) =>
       (super.noSuchMethod(
-            Invocation.method(#fetchFavoriteRecipes, [locale]),
-            returnValue: _i5.Future<List<_i16.RecipeModel>>.value(
-              <_i16.RecipeModel>[],
-            ),
-            returnValueForMissingStub: _i5.Future<List<_i16.RecipeModel>>.value(
-              <_i16.RecipeModel>[],
-            ),
+            Invocation.method(#watchFavoriteRecipeRows, [languageCode]),
+            returnValue:
+                _i5.Stream<
+                  List<({String brewingMethodId, String id, String name})>
+                >.empty(),
+            returnValueForMissingStub:
+                _i5.Stream<
+                  List<({String brewingMethodId, String id, String name})>
+                >.empty(),
           )
-          as _i5.Future<List<_i16.RecipeModel>>);
+          as _i5.Stream<
+            List<({String brewingMethodId, String id, String name})>
+          >);
 
   @override
   _i5.Future<List<_i16.RecipeModel>> fetchRecipesForVendor(String? vendorId) =>
@@ -3452,12 +3490,6 @@ class MockRecipeProvider extends _i1.Mock implements _i15.RecipeProvider {
   );
 
   @override
-  void dispose() => super.noSuchMethod(
-    Invocation.method(#dispose, []),
-    returnValueForMissingStub: null,
-  );
-
-  @override
   void notifyListeners() => super.noSuchMethod(
     Invocation.method(#notifyListeners, []),
     returnValueForMissingStub: null,
@@ -3612,6 +3644,15 @@ class MockCoffeeBeansProvider extends _i1.Mock
   _i5.Future<void> updateCoffeeBeans(_i19.CoffeeBeansModel? beans) =>
       (super.noSuchMethod(
             Invocation.method(#updateCoffeeBeans, [beans]),
+            returnValue: _i5.Future<void>.value(),
+            returnValueForMissingStub: _i5.Future<void>.value(),
+          )
+          as _i5.Future<void>);
+
+  @override
+  _i5.Future<void> updateEditedCoffeeBeans(_i19.CoffeeBeansModel? edits) =>
+      (super.noSuchMethod(
+            Invocation.method(#updateEditedCoffeeBeans, [edits]),
             returnValue: _i5.Future<void>.value(),
             returnValueForMissingStub: _i5.Future<void>.value(),
           )
@@ -4022,6 +4063,15 @@ class MockCoffeeBeansProvider extends _i1.Mock
 /// See the documentation for Mockito's code generation for more information.
 class MockDatabaseProvider extends _i1.Mock implements _i7.DatabaseProvider {
   @override
+  _i5.Future<DateTime?> getLastRecipeSyncTimestamp() =>
+      (super.noSuchMethod(
+            Invocation.method(#getLastRecipeSyncTimestamp, []),
+            returnValue: _i5.Future<DateTime?>.value(),
+            returnValueForMissingStub: _i5.Future<DateTime?>.value(),
+          )
+          as _i5.Future<DateTime?>);
+
+  @override
   _i5.Future<void> initializeDatabase({
     required bool? isFirstLaunch,
     String? locale,
@@ -4088,6 +4138,30 @@ class MockDatabaseProvider extends _i1.Mock implements _i7.DatabaseProvider {
             returnValueForMissingStub: _i5.Future<_i20.GiftOffer?>.value(),
           )
           as _i5.Future<_i20.GiftOffer?>);
+
+  @override
+  _i5.Future<({bool published, String? reason})> publishRecipeRevision(
+    String? recipeId,
+    String? userId, {
+    bool? requirePublic = false,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #publishRecipeRevision,
+              [recipeId, userId],
+              {#requirePublic: requirePublic},
+            ),
+            returnValue: _i5.Future<({bool published, String? reason})>.value((
+              published: false,
+              reason: null,
+            )),
+            returnValueForMissingStub:
+                _i5.Future<({bool published, String? reason})>.value((
+                  published: false,
+                  reason: null,
+                )),
+          )
+          as _i5.Future<({bool published, String? reason})>);
 
   @override
   _i5.Future<void> syncUserRecipes(String? userId) =>

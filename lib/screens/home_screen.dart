@@ -14,6 +14,7 @@ import '../app_router.gr.dart'; // Ensure this import is correct
 import '../webhelper/web_helper.dart' as web;
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import '../providers/user_recipe_provider.dart'; // Import UserRecipeProvider
+import '../services/haptics_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import '../widgets/home_tab_bar.dart';
@@ -446,7 +447,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           // active tab's content
           bottomNavigationBar: HomeTabBar(
             controller: tabController,
-            onTap: tabsRouter.setActiveIndex,
+            onTap: (index) {
+              if (tabsRouter.activeIndex != index) {
+                AppHaptics.tick();
+              }
+              tabsRouter.setActiveIndex(index);
+            },
           ),
         );
       },

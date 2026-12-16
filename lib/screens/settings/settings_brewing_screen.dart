@@ -9,6 +9,7 @@ import '../../providers/recipe_provider.dart';
 import '../../services/advanced_features_service.dart';
 import '../../services/analytics_service.dart';
 import '../../services/brew_alert_preference.dart';
+import '../../services/haptics_service.dart';
 import '../../services/settings_analytics.dart';
 import '../../theme/design_tokens.dart';
 import '../../utils/recipe_step_resolution.dart';
@@ -126,6 +127,9 @@ class _SettingsBrewingScreenState extends State<SettingsBrewingScreen> {
   void _setBrewAlertMode(NotificationMode m) {
     final previous = BrewAlertPreference.instance.mode.value;
     BrewAlertPreference.instance.set(m);
+    if (m != previous && m == NotificationMode.vibrationOnly) {
+      AppHaptics.brewAlertPreview();
+    }
     SettingsAnalytics.settingChanged(
       key: SettingKey.brewAlerts,
       value: m.wireName,

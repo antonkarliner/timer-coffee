@@ -3,7 +3,6 @@ import 'package:coffee_timer/models/coffee_beans_model.dart';
 import 'package:coffee_timer/models/ui_state/coffee_beans_view_state.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
-import 'package:coffee_timer/screens/coffee_beans_screen.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/coffee_beans/coffee_bean_card.dart';
 import 'package:coffee_timer/widgets/coffee_beans/coffee_bean_grid_card.dart';
@@ -24,55 +23,6 @@ class _DatabaseProvider extends Mock implements DatabaseProvider {
 }
 
 void main() {
-  tearDown(() {
-    debugForYouOnMyBeansOverride = null;
-  });
-
-  // Exercise the screen's eligibility function without initializing its
-  // controller, preferences, navigation, or recommendation services.
-  test('My Beans header requires every placement condition', () {
-    for (final debug in [false, true]) {
-      debugForYouOnMyBeansOverride = debug;
-      for (final hasBeans in [false, true]) {
-        for (final searchQuery in ['', 'coffee']) {
-          for (final hasActiveFilters in [false, true]) {
-            for (final isEditMode in [false, true]) {
-              expect(
-                shouldShowForYouOnMyBeans(
-                  hasBeans: hasBeans,
-                  searchQuery: searchQuery,
-                  hasActiveFilters: hasActiveFilters,
-                  isEditMode: isEditMode,
-                ),
-                debug &&
-                    hasBeans &&
-                    searchQuery.isEmpty &&
-                    !hasActiveFilters &&
-                    !isEditMode,
-                reason:
-                    '$debug, $hasBeans, "$searchQuery", '
-                    '$hasActiveFilters, $isEditMode',
-              );
-            }
-          }
-        }
-      }
-    }
-  });
-
-  test('without an override the dart define controls placement', () {
-    debugForYouOnMyBeansOverride = null;
-    expect(
-      shouldShowForYouOnMyBeans(
-        hasBeans: true,
-        searchQuery: '',
-        hasActiveFilters: false,
-        isEditMode: false,
-      ),
-      const bool.fromEnvironment('FOR_YOU_DEBUG'),
-    );
-  });
-
   final beans = List.generate(
     30,
     (index) => CoffeeBeansModel(

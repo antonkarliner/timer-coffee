@@ -20,6 +20,7 @@ LaunchPopupModel _makePopup({
   int id = 42,
   String content = "What's new in this release.",
   String platform = 'all',
+  String? hookType,
 }) {
   return LaunchPopupModel(
     id: id,
@@ -27,6 +28,7 @@ LaunchPopupModel _makePopup({
     locale: 'en',
     createdAt: DateTime.utc(2026, 1, 1),
     platform: platform,
+    hookType: hookType,
   );
 }
 
@@ -110,33 +112,35 @@ void main() {
     expect(prefs.getInt('lastPopupIdSeenAtFinish_en'), 8);
     // Home's own seen-state key must be completely untouched by this card.
     expect(prefs.getInt('lastPopupId_en'), isNull);
+    expect(prefs.getString('engagement_budget_log'), isNull);
   });
 
   testWidgets(
-      'first frame records a finish_popup budget entry keyed by the popup id',
-      (tester) async {
-    final popup = _makePopup(id: 21);
+    'first campaign frame records a finish_popup budget entry keyed by the popup id',
+    (tester) async {
+      final popup = _makePopup(id: 21, hookType: 'coffee_day');
 
-    await tester.pumpWidget(
-      _host(
-        WhatsNewCard(
-          popup: popup,
-          locale: 'en',
-          budgetService: budget,
-          prefs: prefs,
+      await tester.pumpWidget(
+        _host(
+          WhatsNewCard(
+            popup: popup,
+            locale: 'en',
+            budgetService: budget,
+            prefs: prefs,
+          ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    final raw = prefs.getString('engagement_budget_log');
-    expect(raw, isNotNull);
-    final decoded = jsonDecode(raw!) as List;
-    final entry = decoded.cast<Map<String, dynamic>>().firstWhere(
-          (e) => e['surface'] == 'finish_popup' && e['askId'] == '21',
-        );
-    expect(entry, isNotNull);
-  });
+      final raw = prefs.getString('engagement_budget_log');
+      expect(raw, isNotNull);
+      final decoded = jsonDecode(raw!) as List;
+      final entry = decoded.cast<Map<String, dynamic>>().firstWhere(
+        (e) => e['surface'] == 'finish_popup' && e['askId'] == '21',
+      );
+      expect(entry, isNotNull);
+    },
+  );
 
   testWidgets('tapping the card and then Close emits popup_dismissed with '
       'dismiss_method close', (tester) async {

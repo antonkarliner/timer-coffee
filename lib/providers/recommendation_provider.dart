@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:coffee_timer/models/bean_recommendation_model.dart';
@@ -249,6 +250,59 @@ class RecommendationProvider extends ChangeNotifier {
   /// Last successful country lookup, normalised to a two-letter code.
   /// Unknown until a lookup returns a valid code; lookup failures keep it.
   String? get lastCountryCode => _lastCountryCode;
+
+  static String savedKey(String owner) => 'saved_coffees_v1.$owner';
+
+  List<BeanRecommendation> get savedCoffees {
+    final owner = _ownerId;
+    if (owner == null || !_isOwner(owner)) return [];
+    try {
+      final rows = jsonDecode(_prefs.getString(savedKey(owner)) ?? '[]');
+      if (rows is List) {
+        return rows
+            .map(BeanRecommendation.fromJson)
+            .whereType<BeanRecommendation>()
+            .toList();
+      }
+    } on FormatException {
+      return [];
+    }
+    return [];
+  }
+
+  bool _savingCoffee = false;
+  Future<bool> toggleSavedCoffee(BeanRecommendation item) async {
+    final owner = _ownerId;
+    if (owner == null || !_isOwner(owner) || _savingCoffee) return false;
+    _savingCoffee = true;
+    try {
+      final items = savedCoffees;
+      if (items.any((b) => b.stockId == item.stockId)) {
+        items.removeWhere((b) => b.stockId == item.stockId);
+      } else {
+        items.insert(0, item);
+      }
+      final data = jsonEncode([
+        for (final b in items)
+          {
+            'stock_id': b.stockId,
+            'bean_name': b.beanName,
+            'roaster_name': b.roasterName,
+            'roaster_slug': b.roasterSlug,
+            'origin_country_codes': b.originCountryCodes,
+          },
+      ]);
+      final ok = await _prefs.setString(savedKey(owner), data);
+      if (!ok) await _prefs.reload();
+      if (_isOwner(owner)) notifyListeners();
+      return ok;
+    } catch (_) {
+      await _prefs.reload();
+      return false;
+    } finally {
+      _savingCoffee = false;
+    }
+  }
 
   bool get optedOut => !_isActive || _optedOut;
 
@@ -1028,9 +1082,9 @@ class RecommendationProvider extends ChangeNotifier {
     DateTime? deadline;
     final last = _prefs.getInt(_throttleKey(userId));
     if (last != null) {
-      final candidate = DateTime.fromMillisecondsSinceEpoch(last).add(
-        generateThrottle,
-      );
+      final candidate = DateTime.fromMillisecondsSinceEpoch(
+        last,
+      ).add(generateThrottle);
       if (now.isBefore(candidate)) deadline = candidate;
     }
     final cooldownUntil = _prefs.getInt(_cooldownUntilKey(userId));
@@ -1064,18 +1118,22 @@ class RecommendationProvider extends ChangeNotifier {
     final until = _clock().add(staleFloorThrottle);
     _staleRetryAt = until;
     await _prefs.remove(_throttleKey(userId));
-    await _prefs.setInt(_cooldownUntilKey(userId), until.millisecondsSinceEpoch);
+    await _prefs.setInt(
+      _cooldownUntilKey(userId),
+      until.millisecondsSinceEpoch,
+    );
   }
 
   Future<void> _recordFailureBackoff(String userId) async {
     if (_debugMode) return;
     final until = _clock().add(failureBackoff);
-    await _prefs.setInt(_cooldownUntilKey(userId), until.millisecondsSinceEpoch);
+    await _prefs.setInt(
+      _cooldownUntilKey(userId),
+      until.millisecondsSinceEpoch,
+    );
   }
 
-  List<BeanRecommendation> _filterVisibleItems(
-    List<BeanRecommendation> items,
-  ) {
+  List<BeanRecommendation> _filterVisibleItems(List<BeanRecommendation> items) {
     final profile = tasteProfile;
     if (_sessionDismissals.isEmpty && profile == null) return items;
     return items

@@ -17,6 +17,7 @@ import '../services/layout_choice_prompt_service.dart';
 import '../services/advanced_features_service.dart';
 import '../services/analytics_service.dart';
 import '../services/brew_alert_preference.dart';
+import '../services/haptics_service.dart';
 import '../services/settings_analytics.dart';
 import '../services/feature_flags/feature_flags_repository.dart';
 import '../services/onboarding_service.dart';
@@ -218,6 +219,8 @@ class _PreparationScreenState extends State<PreparationScreen> {
     // Vibration feedback for modes that include vibration
     if (_notificationMode == NotificationMode.vibrationOnly) {
       Vibration.vibrate(preset: VibrationPreset.longAlarmBuzz);
+    } else {
+      AppHaptics.confirm();
     }
 
     Navigator.push(
@@ -264,7 +267,7 @@ class _PreparationScreenState extends State<PreparationScreen> {
         player.play();
         break;
       case NotificationMode.none:
-        // No feedback
+        AppHaptics.tick();
         break;
     }
   }

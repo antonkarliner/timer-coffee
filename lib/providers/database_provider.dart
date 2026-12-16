@@ -592,79 +592,38 @@ class DatabaseProvider {
 
   Future<void> _fetchAndStoreRecipes({required bool isFirstLaunch}) async {
     try {
-      // Get all recipe IDs from local database
       final localRecipeIds = await _db.recipesDao
           .fetchIdsAndLastModifiedDates();
+      final lastModified = await _db.recipesDao.fetchLastModified();
 
-      // Fetch all recipes from Supabase
       var request = _client
           .from('recipes')
           .select('*, recipe_localization(*), steps(*)');
-
-      DateTime? lastModified = await _db.recipesDao.fetchLastModified();
       if (lastModified != null && !isFirstLaunch) {
-        final lastModifiedUtc = lastModified.toUtc();
         request = request.gt(
           'last_modified',
-          lastModifiedUtc.toIso8601String(),
+          lastModified.toUtc().toIso8601String(),
         );
       }
 
-      // Apply timeout if it's not the first launch
       final response = isFirstLaunch
           ? await request
           : await request.timeout(NetworkTimeouts.smallSync);
 
-      final recipes = (response as List<dynamic>)
-          .map((json) => RecipesCompanionExtension.fromJson(json))
-          .toList();
-
-      // Extract and store localizations
-      final localizationsJson = response
-          .expand((json) => (json['recipe_localization'] as List<dynamic>))
-          .toList();
-      final localizations = localizationsJson
+      final recipes = response.map(RecipesCompanionExtension.fromJson).toList();
+      final localizations = response
+          .expand((json) => json['recipe_localization'] as List<dynamic>)
           .map((json) => RecipeLocalizationsCompanionExtension.fromJson(json))
           .toList();
-
-      // Extract and store steps
-      final stepsJson = response
-          .expand((json) => (json['steps'] as List<dynamic>))
-          .toList();
-      final steps = stepsJson
+      final steps = response
+          .expand((json) => json['steps'] as List<dynamic>)
           .map((json) => StepsCompanionExtension.fromJson(json))
           .toList();
 
-      // Get all recipe IDs from Supabase
-      // If we're not fetching all recipes (i.e., we're only fetching updated recipes),
-      // we need to fetch all recipe IDs from Supabase to check for deleted recipes
-      Set<String> supabaseRecipeIds;
-      if (!isFirstLaunch && lastModified != null) {
-        // We're only fetching updated recipes, so we need to fetch all recipe IDs separately
-        final allRecipesResponse = await _client
-            .from('recipes')
-            .select('id')
-            .timeout(NetworkTimeouts.handshake);
-        supabaseRecipeIds = (allRecipesResponse as List<dynamic>)
-            .map((json) => json['id'] as String)
-            .toSet();
-      } else {
-        // We're fetching all recipes, so we can use the IDs from the recipes we've already fetched
-        supabaseRecipeIds = recipes.map((recipe) => recipe.id.value).toSet();
-      }
-
-      // Find recipes that exist in local DB but not in Supabase (deleted recipes)
-      // Exclude user-created recipes (those with 'usr-' prefix) from deletion
-      final deletedRecipeIds = localRecipeIds.keys
-          .where(
-            (id) => !supabaseRecipeIds.contains(id) && !id.startsWith('usr-'),
-          )
-          .toList();
-
-      // Delete these recipes from local DB
-      for (final recipeId in deletedRecipeIds) {
-        await _deleteRecipeFromLocalDb(recipeId);
-      }
+      // The incremental payload says nothing about unchanged or retired rows.
+      // Check membership independently of timestamps, and require a complete,
+      // nonempty snapshot before changing visibility.
+      final catalogIds = await _fetchCatalogMembership();
 
       await _db.transaction(() async {
         await _db.batch((batch) {
@@ -675,6 +634,10 @@ class DatabaseProvider {
           );
           batch.insertAllOnConflictUpdate(_db.steps, steps);
         });
+        if (catalogIds != null &&
+            catalogIds.containsAll(recipes.map((recipe) => recipe.id.value))) {
+          await _db.recipesDao.reconcileCatalogMembership(catalogIds);
+        }
       });
 
       // Sync user recipes and imported recipes only for non-anonymous users
@@ -689,6 +652,32 @@ class DatabaseProvider {
       );
       // Optionally, handle the error
     }
+  }
+
+  Future<Set<String>?> _fetchCatalogMembership() async {
+    try {
+      final result = await _client
+          .from('recipes')
+          .select('id')
+          .count(CountOption.exact)
+          .timeout(NetworkTimeouts.handshake);
+      final ids = result.data.map((json) => json['id'] as String).toSet();
+      if (ids.isNotEmpty &&
+          ids.length == result.count &&
+          ids.length == result.data.length &&
+          ids.every((id) => id.isNotEmpty && !id.startsWith('usr-'))) {
+        return ids;
+      }
+    } catch (error) {
+      AppLogger.warning(
+        'Cannot confirm catalog membership: ${AppLogger.sanitize(error)}',
+      );
+      return null;
+    }
+    AppLogger.warning(
+      'Cannot confirm catalog membership from an invalid snapshot',
+    );
+    return null;
   }
 
   // Sync user-created recipes with Supabase (Optimized with Timestamps)
@@ -2400,61 +2389,6 @@ class DatabaseProvider {
         },
       );
       return null;
-    }
-  }
-
-  // Updated to optionally skip marking deleted in Supabase if the deletion originated from there
-  Future<void> _deleteRecipeFromLocalDb(
-    String recipeId, {
-    bool markDeletedInSupabase = true,
-  }) async {
-    try {
-      // If requested, mark as deleted in Supabase (only for user recipes)
-      if (markDeletedInSupabase && recipeId.startsWith('usr-')) {
-        final user = _currentUser;
-        // Only mark as deleted if user is logged in and not anonymous
-        if (user != null && !user.isAnonymous) {
-          try {
-            await _client
-                .from('user_recipes')
-                .update({
-                  'is_deleted': true,
-                  'ispublic': false, // Set ispublic to false on deletion
-                  'last_modified': DateTime.now().toUtc().toIso8601String(),
-                }) // Also update timestamp
-                .eq('id', recipeId)
-                .timeout(NetworkTimeouts.handshake);
-            AppLogger.debug(
-              'Marked recipe as deleted and private in Supabase',
-              errorObject: {'recipeId': AppLogger.sanitize(recipeId)},
-            );
-          } catch (e) {
-            AppLogger.error(
-              'Error marking recipe as deleted in Supabase',
-              errorObject: {
-                'error': e,
-                'recipeId': AppLogger.sanitize(recipeId),
-              },
-            );
-            // Decide if we should proceed with local deletion despite Supabase error
-          }
-        }
-      }
-
-      // Delete from local database (this should handle related data via cascades or DAO logic)
-      await _db.recipesDao.deleteRecipe(recipeId);
-      AppLogger.debug(
-        'Deleted recipe from local database',
-        errorObject: {'recipeId': AppLogger.sanitize(recipeId)},
-      );
-    } catch (error) {
-      AppLogger.error(
-        'Error deleting recipe from local database',
-        errorObject: {
-          'error': AppLogger.sanitize(error),
-          'recipeId': AppLogger.sanitize(recipeId),
-        },
-      );
     }
   }
 

@@ -76,6 +76,10 @@ class CoffeeBeansController extends ChangeNotifier {
   List<CoffeeBeansModel> get filteredBeans => _filteredBeans;
   bool get isLoading => _isLoading;
   String? get error => _error;
+  // The full inventory, including bags excluded by search and filters.
+  Set<String> _inventoryRoasters = const {};
+  Set<String> get inventoryRoasters => _inventoryRoasters;
+
   List<String> get availableRoasters => _availableRoasters;
   List<String> get availableOrigins => _availableOrigins;
 
@@ -269,6 +273,10 @@ class CoffeeBeansController extends ChangeNotifier {
       final allBeans = await coffeeBeansProvider.fetchAllCoffeeBeans();
       if (_isDisposed) return;
       _grandTotalGramsLeft = _sumGramsLeft(allBeans);
+      _inventoryRoasters = {
+        for (final bean in allBeans)
+          if (!bean.isDeleted) bean.roaster,
+      };
 
       _setError(null, notify: showLoading);
     } catch (e) {
