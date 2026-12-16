@@ -88,9 +88,12 @@ void main() {
 
   /// Real time for the capture, the encode and the temporary-directory
   /// write, which run on the real event loop, not the test clock: alternate
-  /// real time with frame pumps until the handoff has settled.
+  /// real time with frame pumps until the handoff has settled. The flow has
+  /// four real steps — the capture, the encode, the folder, the write — and a
+  /// step that completes just after a window closes waits for the next one,
+  /// so there are twice as many windows as steps.
   Future<void> runShareHandoff(WidgetTester tester) async {
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 8; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
@@ -237,8 +240,12 @@ void main() {
       // The file is written here, before the last still-open check, so the
       // platform gets a path-backed XFile: no name override.
       expect(params.fileNameOverrides, isNull);
+      // Each capture writes into a folder of its own under the temporary
+      // directory, and the file keeps its name there.
       expect(
-        RegExp(r'timer_coffee_week_\d{8}_\d{6}\.png$').hasMatch(file.path),
+        RegExp(
+          r'^.*/timer_coffee_week_[^/]+/timer_coffee_week_\d{8}_\d{6}\.png$',
+        ).hasMatch(file.path),
         isTrue,
       );
       expect(file.path, startsWith('${tempDirectory!.path}/'));
@@ -360,20 +367,47 @@ void main() {
       expect(tester.takeException(), isNull);
       // The sheet was gone before the last look: nothing is shared.
       expect(sharePlatform.callCount, 0);
-      // The file written for the dismissed sheet stays in the temporary
-      // directory, which the system cleans, as it cleans share_plus's.
-      final leftovers = Directory(tempDirectory!.path)
-          .listSync()
-          .whereType<File>()
-          .toList();
+      // The file written for the dismissed sheet stays in its folder in the
+      // temporary directory, which the system cleans, as it cleans
+      // share_plus's.
+      final leftovers = Directory(tempDirectory!.path).listSync().toList();
       expect(leftovers, hasLength(1));
+      final written = Directory(leftovers.single.path).listSync().single;
+      expect(written, isA<File>());
       expect(
-        RegExp(r'timer_coffee_week_\d{8}_\d{6}\.png$')
-            .hasMatch(leftovers.single.path),
+        RegExp(r'timer_coffee_week_\d{8}_\d{6}\.png$').hasMatch(written.path),
         isTrue,
       );
     },
   );
+
+  testWidgets('each capture writes into a folder of its own', (tester) async {
+    // The file name counts seconds. A sheet dismissed during a slow write
+    // and a second share begun in the same second would write one file over
+    // the other if both used the temporary directory directly.
+    await pumpDiary(tester);
+    final action = find.byKey(const Key('weekShareImageButton'));
+
+    final files = <String>[];
+    for (var share = 0; share < 2; share++) {
+      await tester.tap(find.byKey(const Key('weekShareButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await runShareHandoff(tester);
+      expect(sharePlatform.callCount, share + 1);
+      files.add(sharePlatform.lastParams!.files!.single.path);
+      Navigator.of(tester.element(action)).pop();
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.takeException(), isNull);
+    final folders = Directory(tempDirectory!.path).listSync().toList();
+    expect(folders, hasLength(2));
+    expect(files.toSet(), hasLength(2));
+    for (final path in files) {
+      expect(File(path).existsSync(), isTrue);
+    }
+  });
 
   testWidgets('the share action ends above the home indicator', (
     tester,

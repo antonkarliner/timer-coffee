@@ -175,9 +175,15 @@ class _WeekShareSheetState extends State<_WeekShareSheet> {
         // file is written here, before the last look, so a dismissed sheet
         // shares nothing; a file left behind by such a share is cleaned by
         // the system, as share_plus's own are. Never a share_plus folder:
-        // its Android plugin throws for a file there.
+        // its Android plugin throws for a file there. A folder of its own
+        // per capture: the name counts seconds, and a sheet dismissed during
+        // a slow write and a second share begun in the same second would
+        // otherwise write over one file. The folder is cleaned with the rest.
         final directory = await getTemporaryDirectory();
-        final file = File('${directory.path}/${_weekShareFileName()}');
+        final folder = await Directory(
+          directory.path,
+        ).createTemp('timer_coffee_week_');
+        final file = File('${folder.path}/${_weekShareFileName()}');
         await file.writeAsBytes(pngBytes);
         if (!stillOpen()) return;
 
