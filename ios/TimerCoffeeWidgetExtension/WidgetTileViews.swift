@@ -27,14 +27,21 @@ private extension View {
 
 /// One Coffeico glyph, drawn like the app's `Icon(Coffeico.…)`:
 /// `Font.custom("Coffeico", fixedSize:)` over the package's code points —
-/// a glyph keeps its size and does not scale with Dynamic Type.
+/// a glyph keeps its size and does not scale with Dynamic Type. Until the
+/// font file is registered (and for good, if that failed) the code point
+/// would draw as a box, so a system symbol stands in.
 struct CoffeicoGlyph: View {
     let codePoint: UInt32
     let size: CGFloat
 
     var body: some View {
-        Text(Coffeico.string(forGlyph: codePoint))
-            .font(Font.custom("Coffeico", fixedSize: size))
+        if Coffeico.isFontRegistered {
+            Text(Coffeico.string(forGlyph: codePoint))
+                .font(Font.custom("Coffeico", fixedSize: size))
+        } else {
+            Image(systemName: "cup.and.saucer.fill")
+                .font(.system(size: size))
+        }
     }
 }
 
@@ -70,10 +77,15 @@ struct LastRecipeWidgetView: View {
                 HStack(alignment: .center, spacing: 4) {
                     CoffeicoGlyph(codePoint: Coffeico.glyph(forMethodId: recipe.methodId), size: 32)
                     Spacer(minLength: 4)
+                    // Two lines fit in the row the 32 pt glyph already
+                    // sizes, and a long label shrinks a little before it
+                    // is cut: "Последний рецепт" has about 80 pt here.
                     Text("widgetLastRecipe")
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.trailing)
                 }
                 Text(recipe.recipeName)
                     .font(.system(size: itemTitleSize, weight: .semibold))
@@ -104,7 +116,9 @@ struct LastRecipeWidgetView: View {
                 Text("widgetNoBrewsYet")
                     .font(.system(size: captionSize))
                     .foregroundStyle(Color("WidgetMutedText"))
-                    .lineLimit(1)
+                    // As the label above: two lines in the glyph's row.
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
             }
             Text("homescreenbrewcoffee")
                 .font(.system(size: titleSize, weight: .semibold))
@@ -203,23 +217,31 @@ struct BrewsTodayTileView: View {
 
     var content: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // The header keeps one line at the usual text sizes: a second
+            // one would take the room of the last-brew lines on the smallest
+            // tile. A long label ("Заваривания сегодня") shrinks to fit
+            // instead of being cut.
             HStack(alignment: .center, spacing: 4) {
                 if state.count > 0 {
                     Text("widgetBrewsToday")
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
                         .lineLimit(isLargeText ? 2 : 1)
+                        .minimumScaleFactor(0.7)
                 } else {
                     state.emptyHeaderText
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
                         .lineLimit(isLargeText ? 2 : 1)
+                        .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 4)
                 CoffeicoGlyph(codePoint: Coffeico.bean, size: 16)
             }
             if state.count > 0 {
-                Text(verbatim: String(state.count))
+                // Formatted, not verbatim: the count comes in the locale's
+                // digits, as the app prints every count.
+                Text(state.count, format: .number)
                     .font(.system(size: 32, weight: .semibold))
                     .foregroundStyle(Color.primary)
                     .widgetAccentable()
@@ -285,7 +307,7 @@ struct BrewsTodayCircularView: View {
             AccessoryWidgetBackground()
             VStack(spacing: 2) {
                 CoffeicoGlyph(codePoint: Coffeico.bean, size: 14)
-                Text(verbatim: String(state.count))
+                Text(state.count, format: .number)
                     .font(.system(size: 18, weight: .semibold))
                     .widgetAccentable()
             }
@@ -300,12 +322,20 @@ struct BrewsTodayCircularView: View {
     }
 }
 
-/// The Lock Screen rectangle: the count line, "Today", then the method glyph
-/// and the time of the last brew.
+/// The Lock Screen rectangle: the count line and "Today", then the method
+/// glyph and the time of the last brew. With no brew today the header says
+/// so and "Today" would say it twice.
 struct BrewsTodayRectangularView: View {
     let entry: WidgetSnapshotEntry
 
     private var state: BrewsTodayState { BrewsTodayState(entry: entry) }
+
+    /// Between the method and the time when the row is spoken: Arabic's
+    /// comma in a right-to-left tile, a Latin one elsewhere.
+    private var spokenSeparator: String {
+        let locale = entry.snapshot.map { Locale(identifier: $0.locale) } ?? Locale.current
+        return locale.language.characterDirection == .rightToLeft ? "، " : ", "
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -315,16 +345,16 @@ struct BrewsTodayRectangularView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.9)
                     .widgetAccentable()
+                Text("timePeriodToday")
+                    .font(.system(size: 14))
+                    .lineLimit(1)
             } else {
                 state.emptyHeaderText
                     .font(.system(size: 16, weight: .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.9)
+                    .minimumScaleFactor(0.7)
                     .widgetAccentable()
             }
-            Text("timePeriodToday")
-                .font(.system(size: 14))
-                .lineLimit(1)
             if let lastBrew = state.lastBrew, let timeText = state.timeText {
                 HStack(alignment: .center, spacing: 4) {
                     CoffeicoGlyph(codePoint: Coffeico.glyph(forMethodId: lastBrew.methodId), size: 14)
@@ -335,7 +365,7 @@ struct BrewsTodayRectangularView: View {
                 // The glyph is hidden from VoiceOver; the row speaks the
                 // method and the time itself.
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: lastBrew.methodName) + Text(verbatim: ", ") + timeText)
+                .accessibilityLabel(Text(verbatim: lastBrew.methodName) + Text(verbatim: spokenSeparator) + timeText)
             }
         }
         .containerBackground(for: .widget) { Color.clear }
