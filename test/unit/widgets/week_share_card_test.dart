@@ -350,6 +350,42 @@ void main() {
     expect(totalWidth, 41.0);
   });
 
+  testWidgets('the divided day’s stripes are at the day total’s step', (
+    tester,
+  ) async {
+    await tester.pumpWidget(cardApp(fullDigest()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // Sunday, 2 Switch + 1 V60: every stripe is at the fill step of the
+    // day's total, 3 brews (A.11, point 5) — not at the stripe's own count,
+    // which would paint the two stripes at two different steps.
+    final stripes = find.descendant(
+      of: dayCells().last,
+      matching: find.byType(ColoredBox),
+    );
+    expect(stripes, findsExactly(2));
+    expect(
+      tester.widget<ColoredBox>(stripes.first).color,
+      weekCellTint('switch', 3, dividedCell: true),
+    );
+    expect(
+      tester.widget<ColoredBox>(stripes.first).color,
+      isNot(weekCellTint('switch', 2, dividedCell: true)),
+    );
+    expect(
+      tester.widget<ColoredBox>(stripes.last).color,
+      weekCellTint('v60', 3, dividedCell: true),
+    );
+    expect(
+      tester.widget<ColoredBox>(stripes.last).color,
+      isNot(weekCellTint('v60', 1, dividedCell: true)),
+    );
+    // The numeral of a divided cell is ink (A.11, point 6).
+    final numeral = tester.widget<Text>(find.text('3'));
+    expect(numeral.style?.color, Colors.black);
+  });
+
   testWidgets('the spacing and the numeral follow the mock', (tester) async {
     await tester.pumpWidget(cardApp(fullDigest()));
     await tester.pump();
@@ -512,8 +548,100 @@ void main() {
       final label = tester.getRect(find.text('Best cup'));
       final value = tester.getRect(find.text('Kiamugumo AB'));
       expect(label.left - value.right, greaterThanOrEqualTo(16));
+      // The weekday labels mirror with the cells: Monday's is the rightmost.
+      final mondayLabel = rects(find.text('Mon')).single;
+      final sundayLabel = rects(find.text('Sun')).single;
+      expect(mondayLabel.left, greaterThan(sundayLabel.left));
+      // The legend mirrors too: its first entry, the most used method's, is
+      // on the right.
+      final swatches = rects(
+        find.byWidgetPredicate(
+          (w) => w is SizedBox && w.width == 20.0 && w.height == 20.0,
+        ),
+      );
+      expect(swatches, hasLength(2));
+      expect(swatches.first.left, greaterThan(swatches.last.left));
     },
   );
+
+  testWidgets(
+    'the first weekday label is Monday’s, centred over the first cell',
+    (tester) async {
+      await tester.pumpWidget(cardApp(fullDigest()));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      // The labels are formatted from 2024's New Year week: Jan 1 is a
+      // Monday, so the first label names Monday.
+      final monday = DateFormat.E('en').format(DateTime(2024, 1, 1));
+      expect(find.text(monday), findsOneWidget);
+      expect(
+        tester.getRect(find.text(monday)).center.dx,
+        closeTo(tester.getRect(dayCells().first).center.dx, 0.01),
+      );
+    },
+  );
+
+  testWidgets('a three-digit count fits its 41 pt cell in ar, fa and de', (
+    tester,
+  ) async {
+    final digest = handDigest(
+      brewsPerMethod: const {'v60': 123},
+      methodNamesById: const {'v60': 'V60'},
+    );
+    for (final locale in const [Locale('ar'), Locale('fa'), Locale('de')]) {
+      await tester.pumpWidget(cardApp(digest, locale: locale));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: '$locale');
+      final numeral = find.descendant(
+        of: dayCells().first,
+        matching: find.text(
+          NumberFormat.decimalPattern(locale.toString()).format(123),
+        ),
+      );
+      expect(numeral, findsOneWidget, reason: '$locale');
+      // One line of the badge style is 12 pt: the numeral neither wraps to
+      // a second line nor overflows the cell.
+      final paragraph = tester.renderObject<RenderParagraph>(numeral);
+      expect(paragraph.size.height, closeTo(12.0, 0.5), reason: '$locale');
+    }
+  });
+
+  testWidgets('the card’s title overrides the theme’s letter spacing and line height', (
+    tester,
+  ) async {
+    await tester.pumpWidget(cardApp(fullDigest()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // The mock sets letter-spacing 0 and line-height normal, about 1.2; the
+    // theme's body text has 0.25 and 1.43, so the card's style must carry
+    // both overrides. Only the height is asserted elsewhere.
+    final title = tester.widget<Text>(
+      find.textContaining('Week of Jul 13, 2026'),
+    );
+    expect(title.style?.letterSpacing, 0);
+    expect(title.style?.height, 1.2);
+  });
+
+  testWidgets('the card’s height is a minimum, not a fixed height', (
+    tester,
+  ) async {
+    await tester.pumpWidget(cardApp(fullDigest()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // The container just under the card carries the height rule: minHeight
+    // 450 and no finite maxHeight. A fixed 450 would clip a grown card's
+    // content below the shared image's edge, so it cannot come back
+    // unnoticed.
+    final container = find
+        .descendant(of: find.byType(WeekShareCard), matching: find.byType(Container))
+        .first;
+    final constraints = tester.widget<Container>(container).constraints;
+    expect(constraints?.minHeight, 450);
+    expect(constraints?.maxHeight, double.infinity);
+  });
 
   testWidgets('the counts and the rating follow the locale', (tester) async {
     await tester.pumpWidget(

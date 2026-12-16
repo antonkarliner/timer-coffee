@@ -7,6 +7,7 @@ import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
 import 'package:coffee_timer/screens/brew_diary_screen.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
+import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -377,7 +378,11 @@ void main() {
   testWidgets('the share action ends above the home indicator', (
     tester,
   ) async {
-    // An iPhone with an indicator: the last 34 pt of the screen's edge.
+    // An iPhone with an indicator, laid out in points: the fake inset is in
+    // physical pixels, so at the default 3x surface a 34 read as 11 pt, and
+    // the old assertion compared a logical rect with a physical height.
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.padding = const FakeViewPadding(bottom: 34);
     tester.view.viewPadding = const FakeViewPadding(bottom: 34);
     addTearDown(tester.view.reset);
@@ -387,9 +392,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final action = find.byKey(const Key('weekShareImageButton'));
+    // The sheet's column ends [AppSpacing.lg] above the inset's bottom edge.
     expect(
       tester.getRect(action).bottom,
-      lessThanOrEqualTo(tester.view.physicalSize.height - 34),
+      closeTo(844 - 34 - AppSpacing.lg, 0.01),
     );
   });
 }

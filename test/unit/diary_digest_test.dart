@@ -278,16 +278,29 @@ void main() {
           id: 'jul-6',
           createdAt: DateTime(2026, 7, 6, 8),
           methodName: 'V60',
+          tasteBalance: -1,
+          rating: 3,
         ),
         entry(
           id: 'jul-7',
           createdAt: DateTime(2026, 7, 7, 8),
           methodName: 'V60',
+          tasteBalance: 0,
+          rating: 4,
         ),
         entry(
           id: 'jul-13',
           createdAt: DateTime(2026, 7, 13, 8),
           methodName: 'AeroPress',
+          tasteBalance: -1,
+          rating: 2,
+        ),
+        entry(
+          id: 'jul-14',
+          createdAt: DateTime(2026, 7, 14, 8),
+          methodName: 'AeroPress',
+          tasteBalance: 0,
+          rating: 5,
         ),
       ]);
 
@@ -295,6 +308,37 @@ void main() {
       expect(digest?.brewCount, 2);
       expect(digest?.brewsPerDay, [1, 1, 0, 0, 0, 0, 0]);
       expect(digest?.topMethodName, 'V60');
+      // The best cup and the dial-in fact come from the kept week too. The
+      // newer week's two brews repeat the kept week's day pattern, so only
+      // these two catch a digest that reached into it: it would name the
+      // AeroPress (its 5) and its dial-in.
+      expect(digest?.bestCup, (label: 'Ethiopia', rating: 4.0));
+      expect(digest?.dialIn?.beanName, 'Ethiopia');
+      expect(digest?.dialIn?.methodName, 'V60');
+    });
+
+    test('one method id with two names: the newest brew’s label wins', () {
+      final digest = buildWeekDigest([
+        entry(
+          id: 'old-label',
+          createdAt: monday,
+          methodName: 'Hario Switch',
+          brewingMethodId: 'switch',
+        ),
+        entry(
+          id: 'new-label',
+          createdAt: sunday,
+          methodName: 'Switch',
+          brewingMethodId: 'switch',
+        ),
+      ]);
+
+      // The week is walked oldest first, so the newest label overwrites the
+      // oldest's.
+      expect(digest?.methodNamesById['switch'], 'Switch');
+      // One id is one method: the brews are counted by id, whatever label
+      // each brew carries.
+      expect(digest?.brewsPerMethod, {'switch': 2});
     });
 
     test('returns null when the oldest week holds a single brew', () {

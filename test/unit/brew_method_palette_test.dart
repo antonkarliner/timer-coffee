@@ -135,6 +135,19 @@ void main() {
       // An undivided neutral cell keeps its own fourth step.
       expect(weekCellTint('', 4), isNot(weekCellTint('', 3)));
     });
+
+    test('the fill steps are A.2’s, and the tint darkens with the count', () {
+      expect(weekColouredFillSteps, [0.36, 0.55, 0.75, 0.95]);
+      expect(weekNeutralFillSteps, [0.22, 0.36, 0.50, 0.68]);
+      double? previous;
+      for (var n = 1; n <= 4; n++) {
+        final luminance = weekCellTint('v60', n).computeLuminance();
+        if (previous != null) {
+          expect(luminance, lessThan(previous), reason: 'v60 at $n brews');
+        }
+        previous = luminance;
+      }
+    });
   });
 
   group('layoutWeekDayCell (rule b, A.11)', () {
