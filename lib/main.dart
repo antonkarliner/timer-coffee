@@ -71,6 +71,7 @@ import 'services/app_shortcuts_service.dart';
 import 'services/discovery_destinations.dart';
 import 'services/discovery_catalog.dart';
 import 'services/personal_recipe_discovery.dart';
+import 'services/recipe_publication.dart' show localRecipeOwner, ownsUserRecipe;
 import 'services/system_discovery.dart';
 import 'services/advanced_features_service.dart';
 import 'services/collection_new_badge_service.dart';
@@ -369,7 +370,9 @@ Future<void> _startWithSessionStorage(
                   onPressed: () {
                     if (retrying) return;
                     retrying = true;
-                    unawaited(_startWithSessionStorage(supabaseUrl, widgetLinks));
+                    unawaited(
+                      _startWithSessionStorage(supabaseUrl, widgetLinks),
+                    );
                   },
                 ),
               ),
@@ -654,8 +657,9 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
   );
   final systemLocale = Locale(
     ResolvedAppLocale.primaryCode(
-      WidgetsBinding.instance.platformDispatcher.locale.languageCode,
-    ) ?? 'en',
+          WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+        ) ??
+        'en',
   );
   // Choose an initial locale BEFORE DB init so first-launch uses correct language.
   // Constrain to generated l10n locales to avoid empty/unsynced DB lists on first run.
@@ -935,16 +939,17 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     // the service queues it until the router is ready below.
     if (AppShortcutsService.isPlatformSupported) {
       _appShortcuts = AppShortcutsService(
-        resolveLastRecipePath: () async =>
-            (await _lastRecipeShortcut())?.path,
+        resolveLastRecipePath: () async => (await _lastRecipeShortcut())?.path,
       );
       unawaited(
-        _appShortcuts!.initialize(_handleShortcutLaunch).catchError(
-          (Object e) => AppLogger.warning(
-            'Failed to initialize home-screen shortcuts',
-            errorObject: e,
-          ),
-        ),
+        _appShortcuts!
+            .initialize(_handleShortcutLaunch)
+            .catchError(
+              (Object e) => AppLogger.warning(
+                'Failed to initialize home-screen shortcuts',
+                errorObject: e,
+              ),
+            ),
       );
       widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
       ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
@@ -984,10 +989,9 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     if (WidgetSnapshotService.isPlatformSupported) {
       _widgetSnapshots = WidgetSnapshotService(
         database: widget.database,
-        localeLanguageCode:
-            () =>
-                ResolvedAppLocale.languageCode.value ??
-                widget.initialLocale.languageCode,
+        localeLanguageCode: () =>
+            ResolvedAppLocale.languageCode.value ??
+            widget.initialLocale.languageCode,
       );
       ResolvedAppLocale.languageCode.addListener(_onWidgetSnapshotTick);
       _widgetSnapshots!.scheduleRefresh();
@@ -1205,11 +1209,16 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       return;
     }
     if (launch.action == DiscoveryAction.beans &&
-        await showHomeTabForShortcut(router, '/beans')) {
+        await showHomeTabForShortcut(
+          router,
+          '/beans',
+          isCurrent: () => _canOpenShortcut,
+        )) {
       if (mounted) record('handled');
       return;
     }
-    if (!mounted || !context.mounted ||
+    if (!mounted ||
+        !context.mounted ||
         widget.database.accountScope?.isLocalLibraryActive == false) {
       return;
     }
@@ -1272,9 +1281,15 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// path when returning is not possible. The launch handler is
   /// `void Function(String)`, so the await lives here.
   Future<void> _showShortcutHomeTabOrNavigate(String routePath) async {
-    if (await showHomeTabForShortcut(widget.appRouter, routePath)) return;
+    if (await showHomeTabForShortcut(
+      widget.appRouter,
+      routePath,
+      isCurrent: () => _canOpenShortcut,
+    )) {
+      return;
+    }
     if (!_canOpenShortcut) return;
-    await _navigateToRoute(routePath);
+    await _navigateToRoute(routePath, isCurrent: () => _canOpenShortcut);
   }
 
   /// A widget tile's tap (S08-16), handed over by the inbox once the router
@@ -1288,6 +1303,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     onboarding: widget.onboardingService,
     router: widget.appRouter,
     isCurrent: _widgetLinkIsCurrent,
+    resolveRecipe: DiscoveryDestinations(widget.database).widgetRecipe,
     navigateToRoute: (routePath, isCurrent) =>
         _navigateToRoute(routePath, isCurrent: isCurrent),
   );
@@ -1377,6 +1393,15 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
             widget.initialLocale.languageCode,
       );
       if (recipe == null) return null;
+      if ((recipe.id.startsWith('usr-') ||
+              recipe.vendorId?.startsWith('usr-') == true) &&
+          !ownsUserRecipe(
+            recipe.id,
+            recipe.vendorId,
+            localRecipeOwner(widget.database, null),
+          )) {
+        return null;
+      }
       // The route needs the recipe's own method id, not the one of the brew.
       return (
         path: '/recipes/${recipe.brewingMethodId}/${recipe.id}',

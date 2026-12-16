@@ -318,7 +318,7 @@ class UserStatsDao extends DatabaseAccessor<AppDatabase>
         LEFT JOIN coffee_beans AS cb
           ON cb.beans_uuid = us.coffee_beans_uuid AND cb.is_deleted = false
         WHERE us.is_deleted = false
-        ORDER BY us.created_at DESC
+        ORDER BY us.created_at DESC, us.stat_uuid DESC
         ${limit == null ? '' : 'LIMIT ?'}
       ''',
       variables: [
@@ -409,6 +409,7 @@ class UserStatsDao extends DatabaseAccessor<AppDatabase>
     final query = select(userStats)
       ..orderBy([
         (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+        (t) => OrderingTerm(expression: t.statUuid, mode: OrderingMode.desc),
       ])
       ..where((t) => t.isDeleted.equals(false))
       ..limit(limit);

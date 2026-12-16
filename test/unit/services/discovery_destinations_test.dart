@@ -148,6 +148,11 @@ void main() {
       await brew('105', 3, deleted: true);
       await brew('missing', 4);
       await brew('usr-someone-abc', 5);
+      await seed('107', vendor: 'usr-someone');
+      await brew('107', 6);
+      expect(await destinations.widgetRecipe('107'), isNull);
+      expect((await destinations.widgetRecipe('105'))?.args?.recipeId, '105');
+      expect(await destinations.widgetRecipe('101'), isNull);
       final route =
           await destinations.resolve(launch('again'), hiddenMethods: {})
               as RecipeDetailRoute;

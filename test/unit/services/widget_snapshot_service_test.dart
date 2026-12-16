@@ -6,6 +6,9 @@ import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/models/diary_entry.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
 import 'package:coffee_timer/models/widget_snapshot.dart';
+import 'package:coffee_timer/services/discovery_destinations.dart';
+import 'package:coffee_timer/services/personal_recipe_discovery.dart';
+import 'package:coffee_timer/services/system_discovery.dart';
 import 'package:coffee_timer/services/widget_snapshot_service.dart';
 import 'package:coffee_timer/utils/version_vector.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -13,6 +16,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_database.dart';
 
@@ -61,8 +65,13 @@ void main() {
   late AppDatabase db;
   late List<MethodCall> calls;
 
-  Future<void> brew(String uuid, String recipeId, DateTime at) async {
-    await db.userStatsDao.insertUserStat(
+  Future<void> brew(
+    String uuid,
+    String recipeId,
+    DateTime at, {
+    AppDatabase? database,
+  }) async {
+    await (database ?? db).userStatsDao.insertUserStat(
       UserStatsModel(
         statUuid: uuid,
         recipeId: recipeId,
@@ -205,6 +214,120 @@ void main() {
         'recipeName': 'Hario-V60-Rezept',
       },
     });
+  });
+
+  for (final userId in [null, 'alice']) {
+    final owner = userId ?? 'anonymous';
+    test('signed-out $owner widgets keep owned recipes when search is off',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final library = _CountingDatabase(
+        accountScope: AccountDatabaseScope(
+          userId: userId,
+          partitionId: userId ?? 'offline:1',
+          supabaseUrl: 'https://example.invalid',
+          supabaseKey: 'key',
+          currentSession: () => null,
+          localPartitionIsActive: () => true,
+        ),
+      );
+      addTearDown(library.close);
+      SharedPreferences.setMockInitialValues({'personalRecipeDiscovery': false});
+      final discovery = PersonalRecipeDiscovery(
+        await SharedPreferences.getInstance(),
+        supported: true,
+      );
+      addTearDown(discovery.dispose);
+      expect(discovery.ownerFor(library), isNull);
+
+      await library.into(library.brewingMethods).insert(
+        BrewingMethodsCompanion.insert(
+          brewingMethodId: 'method-1',
+          brewingMethod: 'V60',
+        ),
+      );
+
+      Future<void> seed(String id, String vendor, String name) async {
+        await library.into(library.recipes).insert(
+          RecipesCompanion.insert(
+            id: id,
+            vendorId: Value(vendor),
+            isImported: const Value(true),
+            importId: const Value('source-secret'),
+            brewingMethodId: 'method-1',
+            coffeeAmount: 15,
+            waterAmount: 250,
+            waterTemp: 93,
+            brewTime: 180,
+          ),
+        );
+        await library.into(library.recipeLocalizations).insert(
+          RecipeLocalizationsCompanion.insert(
+            id: '$id-fr',
+            recipeId: id,
+            locale: 'fr',
+            name: name,
+            grindSize: 'Fine',
+            shortDescription: 'notes-secret',
+          ),
+        );
+      }
+
+      final id = 'usr-$owner-saved';
+      await seed(id, 'usr-$owner', 'Mon café');
+      await seed('usr-other-copy', 'usr-other', 'Foreign name');
+      await seed('usr-$owner-mismatch', 'usr-other', 'Mismatched name');
+      await brew('a', id, brewB, database: library);
+      await brew('b', 'usr-$owner-mismatch', brewA, database: library);
+      await brew('c', 'usr-other-copy', brewC, database: library);
+
+      final snapshots = service(database: library);
+      snapshots.scheduleRefresh();
+      await pumpUntil(() => saves() == 1);
+
+      Map<String, dynamic> latest() =>
+          jsonDecode(calls.last.arguments as String) as Map<String, dynamic>;
+      final token = PersonalRecipeDiscovery.identifier(library, id);
+      expect(latest()['recentBrewTimes'], hasLength(3));
+      expect(latest()['lastBrew'], isNot(contains('recipeId')));
+      expect(latest()['lastRecipe']['recipeId'], token);
+      expect(latest()['lastRecipe']['recipeName'], 'Mon café');
+      for (final private in ['usr-', 'secret', 'Foreign', 'Mismatched']) {
+        expect(calls.last.arguments as String, isNot(contains(private)));
+      }
+
+      await brew('d', id, writtenAt, database: library);
+      await pumpUntil(() => saves() == 2);
+      expect(latest()['lastBrew']['recipeId'], token);
+      expect(latest()['lastRecipe']['recipeId'], token);
+      expect(calls.last.arguments as String, isNot(contains(id)));
+
+      // A real snapshot tap still works, while the same token from the
+      // disabled search index must no longer open anything.
+      final destinations = DiscoveryDestinations(library, personal: discovery);
+      final tap = await destinations.widgetRecipe(
+        latest()['lastBrew']['recipeId'] as String,
+      );
+      expect(tap?.args?.recipeId, id);
+      expect(tap?.args?.brewingMethodId, 'method-1');
+      expect(await destinations.widgetRecipe(id), isNull);
+      final stale = DiscoveryLaunch.parse({
+        'source': 'app_intent',
+        'action': 'recipe',
+        'id': token,
+      })!;
+      expect(await destinations.resolve(stale, hiddenMethods: {}), isNull);
+      await library.recipesDao.softDeleteRecipe(id);
+      expect(await destinations.widgetRecipe(token), isNull);
+    });
+  }
+
+  test('widgets and recent shortcuts break timestamp ties the same way', () async {
+    await brew('stat-z', 'recipe-live', brewC);
+    final diary = await db.userStatsDao.fetchDiaryEntries('de', limit: 1);
+    final recent = await db.userStatsDao.fetchRecentStats(limit: 1);
+    expect(diary.single.statUuid, 'stat-z');
+    expect(recent.single.statUuid, 'stat-z');
   });
 
   test('the service asks the DAO for no more than the newest 64 rows', () async {

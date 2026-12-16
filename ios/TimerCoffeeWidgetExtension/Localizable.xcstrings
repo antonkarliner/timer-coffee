@@ -4448,7 +4448,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sieh, wie viel du heute gebrüht hast, und öffne den letzten."
+            "value" : "Sieh, wie oft du heute Kaffee gebrüht hast, und öffne das zuletzt verwendete Rezept."
           }
         },
         "el" : {
@@ -4591,7 +4591,7 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ανοίξτε την τελευταία συνταγή που παρασκεύασατε."
+            "value" : "Ανοίξτε τη συνταγή που χρησιμοποιήσατε στην τελευταία παρασκευή."
           }
         },
         "en" : {

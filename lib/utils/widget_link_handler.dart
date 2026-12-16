@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
 
 import 'app_deep_link.dart';
@@ -45,12 +46,22 @@ Future<void> handleWidgetAppDeepLink(
   Uri uri, {
   required OnboardingService onboarding,
   required StackRouter router,
+  required Future<RecipeDetailRoute?> Function(String id) resolveRecipe,
   required bool Function() isCurrent,
   required Future<void> Function(String routePath, bool Function() isCurrent)
   navigateToRoute,
 }) async {
   if (showOnboardingForShortcutLikeLink(onboarding, router)) return;
-  if (isBrewTabAppDeepLink(uri)) {
+  final recipeLink = uri.host == 'recipes' && uri.pathSegments.length == 2;
+  if (recipeLink) {
+    final destination = await resolveRecipe(uri.pathSegments.last);
+    if (!isCurrent()) return;
+    if (destination != null) {
+      unawaited(router.push(destination));
+      return;
+    }
+  }
+  if (isBrewTabAppDeepLink(uri) || recipeLink) {
     // Also true when the caller's right to navigate lapsed while the pages
     // above Home were closing: the launch then ends, nothing more navigated.
     if (await showHomeTabForShortcut(

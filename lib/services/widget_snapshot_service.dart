@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import '../database/database.dart';
 import '../models/widget_snapshot.dart';
 import '../utils/app_logger.dart';
+import 'personal_recipe_discovery.dart';
+import 'recipe_publication.dart';
 
 /// Builds and publishes the Home Screen widget snapshot (audit finding
 /// S08-16, phase 1): one JSON value under the key `widget.snapshot` in the
@@ -169,7 +171,7 @@ class WidgetSnapshotService {
       entries: entries,
       localeLanguageCode: locale,
       writtenAtEpochSeconds: _clock().millisecondsSinceEpoch / 1000.0,
-      resolveRecipe: _resolveRecipe,
+      resolveRecipe: (id) => _resolveRecipe(id, locale),
       methodNameFor: (methodId) => methodNameFor[methodId],
     );
     if (_disposed) return;
@@ -183,9 +185,12 @@ class WidgetSnapshotService {
   }
 
   /// Whether a brew's recipe still resolves to a live recipe row, with the
-  /// recipe's own method id. One light query per distinct recipe id: the
-  /// builder memoises, and its `lastRecipe` walk stops at the first hit.
-  Future<WidgetSnapshotRecipe?> _resolveRecipe(String recipeId) async {
+  /// recipe's own method id. Only the first live personal recipe needs a
+  /// separate localization lookup, since it can be saved in any language.
+  Future<WidgetSnapshotRecipe?> _resolveRecipe(
+    String recipeId,
+    String locale,
+  ) async {
     final row =
         await (_database.select(_database.recipes)
               ..where(
@@ -195,7 +200,20 @@ class WidgetSnapshotService {
               ))
             .getSingleOrNull();
     if (row == null) return null;
-    return WidgetSnapshotRecipe(methodId: row.brewingMethodId);
+    if (row.id.startsWith('usr-') || row.vendorId?.startsWith('usr-') == true) {
+      // A restored diary can reference another owner's recipe. Widgets use
+      // the active library independently of the system search preference.
+      final owner = localRecipeOwner(_database, null);
+      if (!ownsUserRecipe(row.id, row.vendorId, owner)) return null;
+      final localization = await _database.recipeLocalizationsDao
+          .getLocalizationForRecipe(row.id, locale);
+      return WidgetSnapshotRecipe(
+        methodId: row.brewingMethodId,
+        linkId: PersonalRecipeDiscovery.identifier(_database, row.id),
+        personalName: localization?.name,
+      );
+    }
+    return WidgetSnapshotRecipe(methodId: row.brewingMethodId, linkId: row.id);
   }
 
   Future<void> _save(String json) async {

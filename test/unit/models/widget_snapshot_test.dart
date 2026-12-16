@@ -30,7 +30,7 @@ void main() {
   WidgetSnapshotRecipeResolver resolver(Map<String, String> library) =>
       (recipeId) async => library[recipeId] == null
           ? null
-          : WidgetSnapshotRecipe(methodId: library[recipeId]!);
+          : WidgetSnapshotRecipe(methodId: library[recipeId]!, linkId: recipeId);
 
   test('every field, with names in the current language', () async {
     final snapshot = await buildWidgetSnapshot(
@@ -182,7 +182,7 @@ void main() {
     Future<WidgetSnapshotRecipe?> resolve(String recipeId) async {
       resolved.add(recipeId);
       return recipeId == 'r1'
-          ? const WidgetSnapshotRecipe(methodId: 'v60')
+          ? WidgetSnapshotRecipe(methodId: 'v60', linkId: recipeId)
           : null;
     }
 
@@ -207,7 +207,7 @@ void main() {
     Future<WidgetSnapshotRecipe?> resolve(String recipeId) async {
       resolved.add(recipeId);
       return recipeId == 'r1'
-          ? const WidgetSnapshotRecipe(methodId: 'v60')
+          ? WidgetSnapshotRecipe(methodId: 'v60', linkId: recipeId)
           : null;
     }
 

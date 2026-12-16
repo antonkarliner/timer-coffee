@@ -102,12 +102,56 @@ class DiscoveryDestinations {
     }
   }
 
+  /// WidgetKit shows the user's recent history independently of search.
+  /// Resolve the snapshot against the live library, since a tile can outlive
+  /// a recipe edit, deletion, or change of library. Only the recipe ID is
+  /// authoritative. A previous brew can have a different method.
+  Future<RecipeDetailRoute?> widgetRecipe(String id) async {
+    if (id.isEmpty || id.startsWith('usr-')) return null;
+    final opaque = SystemDiscovery.isPersonalId(id);
+    final owner = localRecipeOwner(db, null);
+    if (opaque && owner == null) return null;
+    final rows =
+        await (db.select(db.recipes)..where(
+              (r) =>
+                  r.isDeleted.equals(false) &
+                  (opaque ? r.vendorId.equals('usr-$owner') : r.id.equals(id)),
+            ))
+            .get();
+    if (db.accountScope?.isLocalLibraryActive == false) return null;
+    for (final recipe in rows) {
+      if (opaque) {
+        if (!ownsUserRecipe(recipe.id, recipe.vendorId, owner) ||
+            PersonalRecipeDiscovery.identifier(db, recipe.id) != id) {
+          continue;
+        }
+      } else if (recipe.vendorId?.startsWith('usr-') == true) {
+        return null;
+      }
+      return RecipeDetailRoute(
+        brewingMethodId: recipe.brewingMethodId,
+        recipeId: recipe.id,
+      );
+    }
+    return null;
+  }
+
   /// Keep brew history and bag IDs entirely in Dart. The OS only knows the
   /// generic action. Ignore deleted entries and recipes in the same query.
   Future<RecipeDetailRoute?> lastBrew({String? discoverySource}) async {
     final stats = db.userStats;
     final recipes = db.recipes;
     final owner = localRecipeOwner(db, null);
+    // A diary can retain an older personal row with a numeric ID. Use
+    // both fields before LIMIT so the next live brew remains available.
+    final nonPersonal =
+        recipes.id.like('usr-%').not() &
+        (recipes.vendorId.isNull() | recipes.vendorId.like('usr-%').not());
+    final eligible = owner == null
+        ? nonPersonal
+        : nonPersonal |
+              (recipes.vendorId.equals('usr-$owner') &
+                  recipes.id.like('usr-$owner-%'));
     final query =
         db.select(stats).join([
             innerJoin(recipes, recipes.id.equalsExp(stats.recipeId)),
@@ -115,9 +159,7 @@ class DiscoveryDestinations {
           ..where(
             stats.isDeleted.equals(false) &
                 recipes.isDeleted.equals(false) &
-                (recipes.id.like('usr-%').not() |
-                    (recipes.vendorId.equals('usr-$owner') &
-                        recipes.id.like('usr-$owner-%'))),
+                eligible,
           )
           ..orderBy([
             OrderingTerm.desc(stats.createdAt),

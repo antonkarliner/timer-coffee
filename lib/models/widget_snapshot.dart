@@ -15,7 +15,17 @@ const int widgetSnapshotMaxRecentBrewTimes = 64;
 class WidgetSnapshotRecipe {
   final String methodId;
 
-  const WidgetSnapshotRecipe({required this.methodId});
+  /// Catalog ID or partition-scoped token. Never expose a local user ID.
+  final String linkId;
+
+  /// Personal recipes keep their own saved name across language changes.
+  final String? personalName;
+
+  const WidgetSnapshotRecipe({
+    required this.methodId,
+    required this.linkId,
+    this.personalName,
+  });
 }
 
 /// Resolves a diary entry's recipe id against the library. Null when the
@@ -147,7 +157,7 @@ Future<WidgetSnapshot> buildWidgetSnapshot({
       methodName: entry.methodName,
       // Left out when the recipe is deleted or missing: the tap falls back
       // to the Brew tab, because a deleted recipe is never advertised.
-      recipeId: recipe == null ? null : entry.recipeId,
+      recipeId: recipe?.linkId,
     );
   }
 
@@ -160,8 +170,8 @@ Future<WidgetSnapshot> buildWidgetSnapshot({
     lastRecipe = WidgetSnapshotLastRecipe(
       methodId: recipe.methodId,
       methodName: methodNameFor?.call(recipe.methodId) ?? entry.methodName,
-      recipeId: entry.recipeId,
-      recipeName: entry.recipeName,
+      recipeId: recipe.linkId,
+      recipeName: recipe.personalName ?? entry.recipeName,
     );
     break;
   }

@@ -150,6 +150,10 @@ class _AccountAppState extends State<_AccountApp> {
     onboarding: widget.onboarding,
     router: widget.router,
     isCurrent: _isCurrent,
+    resolveRecipe: (id) async => RecipeDetailRoute(
+      brewingMethodId: 'v60',
+      recipeId: id,
+    ),
     navigateToRoute: (routePath, _) => widget.router.pushPath(routePath),
   );
 
@@ -256,6 +260,48 @@ void main() {
   /// pending when the test ends.
   Future<void> endOfWindow(WidgetTester tester) =>
       tester.pump(const Duration(milliseconds: 350));
+
+  testWidgets('widget resolves an opaque link against the live recipe method',
+      (tester) async {
+    await start(tester, onboardingComplete: true);
+    final token = 'p_${'a' * 64}';
+    await handleWidgetAppDeepLink(
+      _recipeLink(token),
+      onboarding: onboarding,
+      router: router,
+      isCurrent: () => true,
+      resolveRecipe: (id) async {
+        expect(id, token);
+        return RecipeDetailRoute(brewingMethodId: 'chemex', recipeId: 'local');
+      },
+      navigateToRoute: (_, _) async => fail('do not route the raw token'),
+    );
+    await tester.pumpAndSettle();
+    expect(router.current.name, RecipeDetailRoute.name);
+    expect(router.current.params.getString('recipeId'), 'local');
+    expect(router.current.params.getString('brewingMethodId'), 'chemex');
+  });
+
+  testWidgets('a deleted recipe falls back to Brew and a retired tap stops',
+      (tester) async {
+    await start(tester, onboardingComplete: true);
+    await openRecipe(tester);
+    Future<void> tap(bool current) => handleWidgetAppDeepLink(
+      _recipeLink('105'),
+      onboarding: onboarding,
+      router: router,
+      isCurrent: () => current,
+      resolveRecipe: (_) async => null,
+      navigateToRoute: (_, _) async => fail('Brew is available in place'),
+    );
+    await tap(false);
+    await tester.pumpAndSettle();
+    expect(visible(), RecipeDetailRoute.name);
+    final handling = tap(true);
+    await tester.pumpAndSettle();
+    await handling;
+    expect(visible(), BrewingMethodsRoute.name);
+  });
 
   testWidgets('a widget link never reaches the router; a non-widget link '
       'does', (tester) async {

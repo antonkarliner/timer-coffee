@@ -3,15 +3,82 @@ import AppIntents
 
 // The macOS test executable never touches an app cache or live index.
 extension DiscoveryStore {
-  static let testURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  // Use the harness's temporary directory for both caches and catalogs.
+  static let fixtures = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+  static let testURL = fixtures.appendingPathComponent(UUID().uuidString)
   static let shared = DiscoveryStore(url: testURL) { _, _ in true }
 }
 
 @main
 struct Tests {
+  // Check compiled plural selection as well as the raw catalog. In some
+  // locales 21 and 101 share the "one" form, so a literal 1 loses the count.
+  static func checkWidgetFormats(_ directory: URL) throws {
+    let folders = try FileManager.default.contentsOfDirectory(
+      at: directory, includingPropertiesForKeys: []
+    ).filter { $0.pathExtension == "lproj" }
+    precondition(folders.count == 22)
+    let keys = [
+      "diaryMonthBrews %lld", "relativeTimeDaysAgo %lld", "relativeTimeHoursAgo %lld",
+      "relativeTimeMinutesAgo %lld", "relativeTimeMonthsAgo %lld", "widgetBrewsTodayCount %lld",
+      "widgetA11yBrewsToday %lld %@ %@"
+    ]
+    for folder in folders {
+      let lang = folder.deletingPathExtension().lastPathComponent
+      let locale = Locale(identifier: lang)
+      let bundle = Bundle(url: folder)!
+      for key in keys {
+        let template = bundle.localizedString(forKey: key, value: nil, table: nil)
+        for count: Int64 in [1, 2, 5, 21, 101] {
+          var args: [CVarArg] = [count]
+          if key.contains("%@") { args += ["method", "time"] }
+          let text = String(format: template, locale: locale, arguments: args)
+          let sample = "\(lang) \(key) \(count) \(text)"
+          precondition(!text.contains("%") && !text.contains(key.split(separator: " ")[0]), sample)
+          // Arabic singular and dual can express the count without digits.
+          if lang != "ar" || count > 2 {
+            let digits = text.compactMap { $0.wholeNumberValue }.map(String.init).joined()
+            precondition(digits == String(count), sample)
+          }
+          if key.contains("%@") {
+            precondition(text.contains("method") && text.contains("time"), sample)
+          }
+        }
+      }
+    }
+    print("Widget plural and accessibility formats passed in \(folders.count) locales")
+  }
+
+  // Decode the app's wire format in a disposable suite, never the app group.
+  @MainActor
+  static func checkWidgetLinks(id: String) {
+    let name = "widget-test-" + UUID().uuidString
+    let suite = UserDefaults(suiteName: name)!
+    defer { suite.removePersistentDomain(forName: name) }
+    precondition(WidgetSnapshotStore.load(defaults: suite) == nil)
+    precondition(WidgetTileLink.lastBrew(nil).absoluteString == "timercoffee://brew")
+    let payload = """
+      {"v":1,"writtenAt":100,"locale":"en","recentBrewTimes":[99],
+       "lastBrew":{"at":99,"methodId":"v60","methodName":"V60","recipeId":"\(id)"},
+       "lastRecipe":{"methodId":"v60","methodName":"V60","recipeId":"\(id)","recipeName":"Coffee"}}
+      """
+    suite.set(Data(payload.utf8), forKey: "widget.snapshot")
+    let snapshot = WidgetSnapshotStore.load(defaults: suite)!
+    let expected = "timercoffee://recipes/v60/\(id)?source=widget"
+    precondition(WidgetTileLink.lastBrew(snapshot.lastBrew).absoluteString == expected)
+    let recipe = snapshot.lastRecipe!
+    let url = WidgetTileLink.recipe(methodId: recipe.methodId, recipeId: recipe.recipeId)
+    precondition(url?.absoluteString == expected)
+    suite.removeObject(forKey: "widget.snapshot")
+    precondition(WidgetSnapshotStore.load(defaults: suite) == nil)
+  }
+
   @MainActor
   static func main() async throws {
+    try checkWidgetFormats(DiscoveryStore.fixtures.appendingPathComponent("widget"))
     let queue = DiscoveryLaunch.shared
+    checkWidgetLinks(id: "105")
+    precondition(queue.takeLaunch() == nil)
     _ = try await OpenBrewDiary().perform()
     var signals = 0
     queue.notify = { signals += 1 }
@@ -59,7 +126,7 @@ struct Tests {
     precondition(rejected == nil)
     let empty = try DiscoveryCatalog.decode(["locale": "fr", "recipes": []])
 
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let file = DiscoveryStore.fixtures.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }
     var publishes = [DiscoveryCatalog]()
     let store = DiscoveryStore(url: file) { snapshot, _ in
@@ -95,6 +162,7 @@ struct Tests {
     open.recipe = recipeEntity
     open.coffee = 19.5
     _ = try await open.perform()
+    checkWidgetLinks(id: "p_" + String(repeating: "a1", count: 32))
     let launch = queue.takeLaunch()!
     precondition(launch["id"] as? String == "105" && launch["coffee"] as? Double == 19.5)
     for invalid in [0.0, -1.0, 1000.1, .infinity, .nan] {

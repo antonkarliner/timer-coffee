@@ -1720,7 +1720,7 @@
   "discoveryPinRecipe": "将配方添加到主屏幕",
   "discoveryPinFailed": "无法将此配方添加到主屏幕。",
   "discoveryUnavailable": "此项目已不可用。",
-  "discoveryNoBrew": "没有可用的上次冲煮记录。请选择一种冲煮方式开始。",
+  "discoveryNoBrew": "没有可重复的冲煮记录。请选择一种冲煮方法开始。",
   "settingsPersonalRecipeDiscovery": "个人配方",
   "settingsPersonalRecipeDiscoveryIos": "在此设备的 Siri、聚焦搜索和“快捷指令”中显示你创建或导入的配方",
   "settingsPersonalRecipeDiscoveryAndroid": "在此设备的 Android 搜索中显示你创建或导入的配方",

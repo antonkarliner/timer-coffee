@@ -1,6 +1,6 @@
 # Privacy Policy for Timer.Coffee (Web Version)
 
-Last Updated: 15.12.2026
+Last Updated: 16.12.2026
 
 1. INTRODUCTION
 
@@ -13,6 +13,8 @@ On iOS and Android, Timer.Coffee makes built-in recipes and brewing methods avai
 By default, you can also find recipes you create and copies you import from the current library in Siri, Spotlight, Shortcuts and Android search on supported devices. This works even if you use the app as a guest. Timer.Coffee supplies recipe names, brewing methods, search terms and an identifier that does not contain your account ID. On iOS it also supplies coffee and water amounts, water temperature and brewing time for recipe actions. This does not publish your recipes to other Timer.Coffee users. Bags, notes and brew history are excluded from these indexes. Brew Again looks up your latest available brew inside the app on your device.
 
 To remove personal recipes from system discovery, turn off Personal recipes under Settings → Privacy & data. This setting applies to all accounts on that device. The app asks the system to remove personal results when you turn this off or change libraries. Built-in recipes remain available. Your device settings and the platform provider’s privacy policy govern how system services handle searches, voice requests and shortcuts you save.
+
+On iOS, Timer.Coffee stores a local summary for its Home Screen and Lock Screen widgets. The app and its widget extension share this summary on your device. It includes the times of up to 64 recent brews, the latest brewing method, the most recent available recipe name and method, links to open available recipes, and the app language and update time. Personal recipe links use an identifier that does not contain your account ID. Widgets you add can show details from your current library, including personal recipes, even when Personal recipes is turned off for search and shortcuts. You can remove a widget from your Home Screen or Lock Screen at any time.
 
 With general usage analytics enabled, the mobile app may record the type of shortcut, the requested action and whether the app handled it. If brewing analytics are also enabled, brew events may include the type of shortcut that led to the brew. These labels exclude voice and search text, recipe titles, doses and personal library identifiers.
 

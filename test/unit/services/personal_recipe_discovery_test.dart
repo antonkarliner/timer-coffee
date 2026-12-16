@@ -161,6 +161,8 @@ void main() {
       expect(renamed['id'], token);
       final other = await library(partition: 'offline:2');
       await seed(other, id, 'usr-anonymous', 'New guest');
+      expect(await DiscoveryDestinations(other).widgetRecipe(token), isNull);
+      expect((await destinations.widgetRecipe(token))?.args?.recipeId, id);
       expect(
         await DiscoveryDestinations(
           other,

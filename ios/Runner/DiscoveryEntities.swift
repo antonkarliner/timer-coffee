@@ -87,7 +87,12 @@ struct BrewAmounts: TransientAppEntity {
   @Property(title: "Water amount (ml)") var water: Double
 
   var displayRepresentation: DisplayRepresentation {
-    let amounts = "\(coffee.formatted()) g · \(water.formatted()) ml"
+    // Localize the unit labels while preserving the recipe’s grams and milliliters.
+    let dose = Measurement(value: coffee, unit: UnitMass.grams)
+      .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number))
+    let volume = Measurement(value: water, unit: UnitVolume.milliliters)
+      .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number))
+    let amounts = "\(dose) · \(volume)"
     return DisplayRepresentation(title: "\(amounts)")
   }
 
