@@ -79,7 +79,9 @@ enum WidgetLinkBuffer {
 /// it supports no scene lifecycle, which is what makes the engine ask it.
 /// The URLs a scene is opened with while the buffer is open are kept by the
 /// scene delegate instead (`SceneDelegate.scene(_:openURLContexts:)`), which
-/// sees them one by one.
+/// sees them one by one. The engine keeps that fallback for plugins without
+/// a scene lifecycle; a Flutter upgrade that changes it is the moment to
+/// read this file again.
 final class WidgetLinkKeeper: NSObject, FlutterPlugin, FlutterApplicationLifeCycleDelegate {
   static let shared = WidgetLinkKeeper()
 
@@ -97,9 +99,14 @@ final class WidgetLinkKeeper: NSObject, FlutterPlugin, FlutterApplicationLifeCyc
   ) -> Bool {
     // Nothing is kept once Dart has taken over: from then on a link is
     // Flutter's to deliver, and the fallback must not claim it.
+    // By the key's string: a dictionary bridged from NSDictionary to
+    // `[AnyHashable: Any]` holds its keys as `String`, and a
+    // `LaunchOptionsKey` never equals one — with the struct as the key the
+    // lookup found nothing, so nothing was kept and nothing claimed.
     guard
       WidgetLinkBuffer.isOpen,
-      let url = launchOptions[UIApplication.LaunchOptionsKey.url] as? URL,
+      let url = launchOptions[UIApplication.LaunchOptionsKey.url.rawValue]
+        as? URL,
       WidgetLinkBuffer.isWidgetLink(url)
     else { return true }
     WidgetLinkBuffer.keep(url)
