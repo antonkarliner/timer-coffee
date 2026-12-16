@@ -1,13 +1,30 @@
+import 'dart:math' as math;
+
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:coffee_timer/utils/brew_method_palette.dart';
 import 'package:coffee_timer/utils/diary_digest.dart';
+import 'package:coffee_timer/visual/color_schemes.dart';
 import 'package:coffee_timer/widgets/brew_diary/week_share_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
+
+/// WCAG 2.x contrast ratio, what the design pass's `colour.py` computes —
+/// the same arithmetic `brew_method_palette_test.dart` reruns.
+double _linear(double v) =>
+    v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+
+double _luminance(Color c) =>
+    0.2126 * _linear(c.r) + 0.7152 * _linear(c.g) + 0.0722 * _linear(c.b);
+
+double _contrast(Color a, Color b) {
+  final la = _luminance(a);
+  final lb = _luminance(b);
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
 
 /// The week share card built straight from a digest and a locale, without the
 /// preview sheet (that flow is covered by the brew-diary tests).
@@ -384,6 +401,59 @@ void main() {
     // The numeral of a divided cell is ink (A.11, point 6).
     final numeral = tester.widget<Text>(find.text('3'));
     expect(numeral.style?.color, Colors.black);
+  });
+
+  testWidgets('the legend swatch is the 4+ fill with the numeral’s colour', (
+    tester,
+  ) async {
+    final digest = handDigest(
+      brewsPerMethod: const {'mystery-method': 4, 'v60': 2},
+      methodNamesById: const {'mystery-method': 'Mystery', 'v60': 'V60'},
+    );
+    await tester.pumpWidget(cardApp(digest));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // The legend's two entries, most brewed first: the unknown method, then
+    // V60.
+    final glyphs = find.descendant(
+      of: find.byType(Wrap),
+      matching: find.byType(Icon),
+    );
+    expect(glyphs, findsExactly(2));
+    final unknownIcon = tester.widget<Icon>(glyphs.first);
+    final colouredIcon = tester.widget<Icon>(glyphs.last);
+    // The swatch is the one ColoredBox inside the glyph's entry Stack: its
+    // sibling under the Positioned.fill.
+    final unknownSwatch = tester.widget<ColoredBox>(
+      find.descendant(
+        of: find.ancestor(of: glyphs.first, matching: find.byType(Stack)).first,
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    final colouredSwatch = tester.widget<ColoredBox>(
+      find.descendant(
+        of: find.ancestor(of: glyphs.last, matching: find.byType(Stack)).first,
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    // The unknown method keeps the neutral's darkest step, and its glyph is
+    // the numeral colour there: paper (A.8, A.11 point 3) — ink on that step
+    // would give 2.5:1.
+    expect(unknownSwatch.color, weekCellTint('', 4));
+    expect(unknownIcon.color, AppShareColors.paper);
+    // A coloured method's swatch is its 95 % step and its glyph ink.
+    expect(colouredSwatch.color, weekCellTint('v60', 4));
+    expect(colouredIcon.color, Colors.black);
+    // Both glyphs read on their swatch.
+    expect(
+      _contrast(unknownIcon.color!, unknownSwatch.color),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      _contrast(colouredIcon.color!, colouredSwatch.color),
+      greaterThanOrEqualTo(4.5),
+    );
   });
 
   testWidgets('the spacing and the numeral follow the mock', (tester) async {

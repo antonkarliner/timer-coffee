@@ -435,15 +435,15 @@ class WeekShareCard extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Positioned.fill(
-                  // The legend cell holds the 4+ fill (A.8). An unknown
-                  // method's is capped at the 50 % step, the divided day's
-                  // cap: there its ink glyph still reads, 4.8:1; at the 68 %
-                  // step it gives 2.5:1.
-                  child: ColoredBox(
-                    color: weekCellTint(methodId, 4, dividedCell: true),
-                  ),
+                  // The 4+ fill (A.8); an unknown method's is the neutral's darkest step (68 %), where the numeral-coloured
+                  // glyph reads 7.8:1 in paper, against ink's 2.5:1 — the ratio that forced the divided day's 50 % cap.
+                  child: ColoredBox(color: weekCellTint(methodId, 4)),
                 ),
-                Icon(glyph, size: _legendGlyphSize, color: _ink),
+                Icon(
+                  glyph,
+                  size: _legendGlyphSize,
+                  color: weekCellNumeral(methodId, 4, dividedCell: false),
+                ),
               ],
             ),
           ),
