@@ -336,19 +336,28 @@ void main() {
       _useDiarySurface(tester);
       final now = DateTime.now();
       final currentWeekStart = _weekStart(now);
-      final historicalWeekStart = currentWeekStart.subtract(
-        const Duration(days: 7),
+      // Calendar dates, not 24-hour steps: a step of seven days across a
+      // clock change lands an hour off, on the wrong day at midnight.
+      final historicalWeekStart = DateTime(
+        currentWeekStart.year,
+        currentWeekStart.month,
+        currentWeekStart.day - 7,
+      );
+      DateTime brewDay(DateTime weekStart, int weekday) => DateTime(
+        weekStart.year,
+        weekStart.month,
+        weekStart.day + weekday - DateTime.monday,
       );
       final entries = [
-        _entry('current-two', currentWeekStart.add(const Duration(days: 2))),
-        _entry('current-one', currentWeekStart.add(const Duration(days: 1))),
+        _entry('current-two', brewDay(currentWeekStart, DateTime.wednesday)),
+        _entry('current-one', brewDay(currentWeekStart, DateTime.tuesday)),
         _entry(
           'historical-two',
-          historicalWeekStart.add(const Duration(days: 2)),
+          brewDay(historicalWeekStart, DateTime.wednesday),
         ),
         _entry(
           'historical-one',
-          historicalWeekStart.add(const Duration(days: 1)),
+          brewDay(historicalWeekStart, DateTime.tuesday),
         ),
       ];
       final provider = MockUserStatProvider();
@@ -530,8 +539,13 @@ String _dateHeaderId(DateTime date) {
 
 DateTime _weekStart(DateTime date) {
   final local = date.toLocal();
-  final day = DateTime(local.year, local.month, local.day);
-  return day.subtract(Duration(days: day.weekday - DateTime.monday));
+  // From calendar parts: on the day of a clock change a midnight built as
+  // local time and moved by 24-hour steps lands on the wrong day.
+  return DateTime(
+    local.year,
+    local.month,
+    local.day - (local.weekday - DateTime.monday),
+  );
 }
 
 String _civilDate(DateTime date) =>
