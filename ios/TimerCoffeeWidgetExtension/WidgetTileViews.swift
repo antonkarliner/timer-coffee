@@ -71,15 +71,8 @@ struct LastRecipeWidgetView: View {
     @ScaledMetric(relativeTo: .body) private var captionSize: CGFloat = 14
     @ScaledMetric(relativeTo: .body) private var itemTitleSize: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 20
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var recipe: WidgetSnapshot.LastRecipe? { entry.snapshot?.lastRecipe }
-
-    /// Whether the header may wrap: up to the `xLarge` text size its two
-    /// lines sit in the row the 32 pt glyph sizes, and the name keeps its
-    /// three lines. From `xxLarge` the scaled label would outgrow the glyph
-    /// and take the recipe name's room, so it keeps one line and shrinks.
-    private var headerWraps: Bool { dynamicTypeSize <= .xLarge }
 
     var body: some View {
         content
@@ -95,13 +88,14 @@ struct LastRecipeWidgetView: View {
                 HStack(alignment: .center, spacing: 4) {
                     CoffeicoGlyph(codePoint: Coffeico.glyph(forMethodId: recipe.methodId), size: 32)
                     Spacer(minLength: 4)
-                    // A long label ("Последний рецепт", about 80 pt here)
-                    // wraps or shrinks a little before it is cut.
+                    // Fit both caption lines in the 32 pt glyph row so the
+                    // recipe name keeps three lines at larger text sizes.
                     Text("widgetLastRecipe")
                         .font(.system(size: captionSize))
                         .foregroundStyle(Color("WidgetMutedText"))
-                        .lineLimit(headerWraps ? 2 : 1)
-                        .minimumScaleFactor(0.8)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxHeight: 32)
                         .multilineTextAlignment(.trailing)
                 }
                 Text(recipe.recipeName)
@@ -135,7 +129,7 @@ struct LastRecipeWidgetView: View {
                     .foregroundStyle(Color("WidgetMutedText"))
                     // As the label above: two lines in the glyph's row.
                     .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
             }
             Text("homescreenbrewcoffee")
                 .font(.system(size: titleSize, weight: .semibold))
@@ -410,14 +404,16 @@ struct BrewsTodayInlineView: View {
         // sentence ("3 Brühvorgänge heute") is cut in most languages, so a
         // counted day is the bean and the number; VoiceOver still gets the
         // sentence. An empty label shrinks a little before it is cut.
-        HStack(alignment: .center, spacing: 6) {
+        Group {
             if state.count > 0 {
-                CoffeicoGlyph(codePoint: Coffeico.bean, size: 18)
-                    .accessibilityHidden(true)
-                Text(state.count, format: .number)
-                    .font(.system(size: 16, weight: .medium))
-                    .lineLimit(1)
-                    .widgetAccentable()
+                // The inline host takes a single text run and an optional image.
+                // A font glyph in its own Text replaces the count on the Lock Screen.
+                Label {
+                    Text(state.count, format: .number)
+                } icon: {
+                    Image("InlineBean")
+                }
+                .widgetAccentable()
             } else {
                 state.emptyHeaderText
                     .font(.system(size: 16, weight: .medium))
