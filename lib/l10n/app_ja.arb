@@ -1476,7 +1476,7 @@
   "diaryWeekTopMethod": "最も使った抽出方法",
   "shareCardWeekTitle": "週を共有",
   "shareCardImageAction": "画像を共有",
-  "shareCardLegendMore": "他{count}件の抽出方法",
+  "shareCardLegendMore": "他{count}種類の抽出方法",
   "brewAgain": "もう一度淹れる",
   "diaryBrewNotFound": "この抽出記録が見つかりませんでした。",
   "diaryFiltersClearedForDay": "この日を表示するため、フィルターを解除しました。",
