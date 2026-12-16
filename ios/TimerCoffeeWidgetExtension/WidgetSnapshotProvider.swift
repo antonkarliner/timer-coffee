@@ -21,7 +21,9 @@ struct WidgetSnapshotProvider: TimelineProvider {
     /// after the last entry WidgetKit asks for a fresh timeline, which
     /// reads the snapshot again. The last-recipe tile never changes on its
     /// own — the app's reload on every snapshot write updates it — so it
-    /// takes one entry dated now and `.never`.
+    /// takes one entry dated now, and asks for a fresh timeline a day
+    /// later: the self-heal for a reload WidgetKit drops over its budget,
+    /// which would otherwise leave the tile stale until the next save.
     enum Schedule {
         case brewsToday
         case lastRecipe
@@ -51,7 +53,10 @@ struct WidgetSnapshotProvider: TimelineProvider {
         let snapshot = WidgetSnapshotStore.load()
         switch schedule {
         case .lastRecipe:
-            completion(Timeline(entries: [WidgetSnapshotEntry(date: now, snapshot: snapshot)], policy: .never))
+            completion(Timeline(
+                entries: [WidgetSnapshotEntry(date: now, snapshot: snapshot)],
+                policy: .after(now.addingTimeInterval(24 * 60 * 60))
+            ))
         case .brewsToday:
             let lastBrewAt = snapshot?.lastBrew.map { Date(timeIntervalSince1970: $0.at) }
             let dates = WidgetRefreshSchedule.entryDates(now: now, lastBrewAt: lastBrewAt)

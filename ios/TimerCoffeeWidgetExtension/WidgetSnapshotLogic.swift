@@ -33,9 +33,10 @@ enum WidgetRelativeTimeBucket: Equatable {
     static let secondsPerMinute: TimeInterval = 60
     static let secondsPerHour: TimeInterval = 3600
     static let secondsPerDay: TimeInterval = 86_400
-    /// The month bucket starts where the day bucket ends; `relativeTimeMonthsAgo`
-    /// is the last-brew time after 30 days and `relativeTimeYearsAgo` is
-    /// never on a widget.
+    /// The month bucket starts where the day bucket ends, and the months
+    /// keep counting past twelve — a three-year-old brew reads "36 months
+    /// ago". `relativeTimeMonthsAgo` is the last-brew time from 30 days on;
+    /// `relativeTimeYearsAgo` is never on a widget.
     static let daysPerMonth = 30
     /// The oldest brew the arithmetic considers. A real brew is years old
     /// at most; a corrupt timestamp — the snapshot's JSON decodes any
@@ -68,7 +69,9 @@ enum WidgetRelativeTimeBucket: Equatable {
         let components = calendar.dateComponents([.day, .hour], from: brew, to: date)
         let days = components.day ?? 0
         if days == 0 {
-            return .hours(components.hour ?? 0)
+            // In the hour a clock change repeats, one wall-clock hour has
+            // passed since the brew and the calendar counts none.
+            return .hours(max(1, components.hour ?? 0))
         }
         if days < daysPerMonth {
             return .days(days)
@@ -165,11 +168,16 @@ enum WidgetRefreshSchedule {
                 mark += fiveMinutes
             }
 
-            // Every full hour since the brew, up to the first day.
+            // Every full hour since the brew, up to the first day. The day
+            // turns at the brew's hour of day, as the bucket counts it, not
+            // after 24 hours: on a 25-hour day the 24th hour comes before
+            // the day does and needs its entry.
+            let firstDay = calendar.date(byAdding: .day, value: 1, to: brew)
+                ?? brew + WidgetRelativeTimeBucket.secondsPerDay
             var hour = Int(elapsed / oneHour) + 1
-            while hour < 24 {
+            while true {
                 let hourMark = brew + Double(hour) * oneHour
-                if hourMark >= midnight { break }
+                guard hourMark < firstDay, hourMark < midnight else { break }
                 dates.insert(hourMark)
                 hour += 1
             }
@@ -200,6 +208,15 @@ enum WidgetRefreshSchedule {
 enum Coffeico {
     static let bean: UInt32 = 0xf109
     static let coffeeMaker: UInt32 = 0xf10a
+
+    /// Set by the bundle once the font file is registered. Until then a
+    /// code point would draw as a box, and for good if registration failed,
+    /// so the views draw a system symbol instead.
+    private static var fontRegistered = false
+
+    static var isFontRegistered: Bool { fontRegistered }
+
+    static func markFontRegistered() { fontRegistered = true }
 
     static let methodGlyphs: [String: UInt32] = [
         "aeropress": 0xf101,
