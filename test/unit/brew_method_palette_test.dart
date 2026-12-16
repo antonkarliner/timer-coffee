@@ -414,15 +414,23 @@ void main() {
         ).leadMethodId,
         'chemex',
       );
-      // A day too mixed to divide, led by a method the table does not know:
-      // the neutral cell, and its paper numeral at 4+ (A.0, point 3).
+      // A day too mixed to divide — eleven methods cannot all keep the
+      // minimum — led by a method the table does not know: the neutral cell,
+      // and its paper numeral at 4+ (A.0, point 3).
       final neutralLed = layoutWeekDayCell(
-        dayTotal: 6,
+        dayTotal: 16,
         dayMethods: const [
-          ('custom-press', 3),
+          ('custom-press', 6),
           ('v60', 1),
           ('switch', 1),
           ('aeropress', 1),
+          ('origami', 1),
+          ('chemex', 1),
+          ('frenchpress', 1),
+          ('kalita', 1),
+          ('espresso', 1),
+          ('clever', 1),
+          ('mokapot', 1),
         ],
         isWeekTop: (id) => id == 'v60',
         cellWidth: 41,

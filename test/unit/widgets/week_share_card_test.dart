@@ -54,18 +54,23 @@ void main() {
       'Station Special Preparation';
 
   /// A digest with fields set by hand, for the absence and overflow cases.
+  /// The week's methods are all brewed on the Monday, so the strip paints
+  /// each of them and the legend, which lists what the strip paints, can.
   DiaryWeekDigest handDigest({
     String? topMethodName,
     Map<String, int> brewsPerMethod = const {},
     Map<String, String> methodNamesById = const {},
     ({String label, double rating})? bestCup,
   }) {
+    final monday = [
+      for (final entry in brewsPerMethod.entries) (entry.key, entry.value),
+    ];
     return DiaryWeekDigest(
       weekStart: DateTime(2026, 7, 13),
       brewCount: brewsPerMethod.values.fold(0, (a, b) => a + b),
       topMethodName: topMethodName,
-      brewsPerDay: const [0, 0, 0, 0, 0, 0, 0],
-      methodsPerDay: List.generate(7, (_) => const []),
+      brewsPerDay: [monday.fold(0, (sum, m) => sum + m.$2), 0, 0, 0, 0, 0, 0],
+      methodsPerDay: [monday, [], [], [], [], [], []],
       brewsPerMethod: brewsPerMethod,
       methodNamesById: methodNamesById,
       bestCup: bestCup,
@@ -204,6 +209,8 @@ void main() {
       weekStart: DateTime(2026, 7, 13),
       brewCount: 4,
       topMethodName: 'Switch',
+      bestCup: null,
+      dialIn: null,
       brewsPerDay: tieBrewsPerDay,
       methodsPerDay: tieMethodsPerDay,
       brewsPerMethod: const {'v60': 2, 'switch': 2},
@@ -261,6 +268,8 @@ void main() {
       weekStart: DateTime(2026, 7, 13),
       brewCount: 19,
       topMethodName: null,
+      bestCup: null,
+      dialIn: null,
       brewsPerDay: brewsPerDay,
       methodsPerDay: methodsPerDay,
       brewsPerMethod: const {

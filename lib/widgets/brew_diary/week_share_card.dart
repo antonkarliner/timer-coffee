@@ -152,10 +152,9 @@ class WeekShareCard extends StatelessWidget {
     // is kept — the legend's last tie-break.
     final paintedIds = <String>{
       for (final layout in dayLayouts) ...[
-        if (layout != null) ...[
-          if (layout.leadMethodId case final lead?) lead,
-          for (final stripe in layout.stripes) stripe.methodId,
-        ],
+        // Null-aware elements: an empty day adds nothing.
+        ?layout?.leadMethodId,
+        ...?layout?.stripes.map((stripe) => stripe.methodId),
       ],
     };
     final legend = weekLegend({
