@@ -1568,7 +1568,7 @@
   "journeyBestCup": "Mejor taza",
   "journeyRatioDelta": "Cambio de proporción {delta}",
   "journeyProgress": "Progreso",
-  "journeyEvaluatedCount": "Preparaciones valoradas: {evaluated} de {total}",
+  "journeyEvaluatedCount": "Valoradas: {evaluated} de {total}",
   "journeyEvaluatedBrewCount": "{count, plural, =0{Sin valorar} =1{1 valorada} other{{count} valoradas}}",
   "journeyEvaluateLatest": "Valorar la preparación más reciente",
   "journeyEditLatestRating": "Editar la valoración más reciente",

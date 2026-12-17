@@ -691,7 +691,7 @@
   "recipeCreationScreenShortDescriptionLabel": "توضیح کوتاه",
   "recipeCreationScreenBrewingMethodLabel": "روش دم‌آوری",
   "recipeCreationScreenCoffeeAmountLabel": "مقدار قهوه (گرم)",
-  "recipeCreationScreenWaterAmountLabel": "مقدار آب (میلی‌لیتر)",
+  "recipeCreationScreenWaterAmountLabel": "آب (میلی‌لیتر)",
   "recipeCreationScreenWaterTempLabel": "دمای آب (°C)",
   "recipeCreationScreenGrindSizeLabel": "درجه آسیاب",
   "recipeCreationScreenTotalBrewTimeLabel": "زمان کل دم‌آوری",
