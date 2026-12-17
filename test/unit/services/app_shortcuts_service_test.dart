@@ -81,7 +81,7 @@ void main() {
       {
         'type': 'brew_diary',
         'localizedTitle': 'Brew Diary',
-        'icon': 'coffeico_f11f',
+        'icon': 'material_library_books',
       },
     ]);
   });

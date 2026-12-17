@@ -119,17 +119,16 @@ class AppShortcutsService {
             (lastRecipe?.isCatalog == true || showPersonalRecipes)
         ? lastRecipe
         : null;
-    // The iOS plugin loads template images by asset name. The SVGs in
-    // Assets.xcassets/Shortcuts use Coffeico's stable font code points.
+    // The iOS plugin loads template images by asset name. Brew Diary uses
+    // Icons.library_books. The other assets use Coffeico's font code points.
     String iconName(String type) {
       if (defaultTargetPlatform == TargetPlatform.android) {
         return 'ic_shortcut_$type';
       }
-      final glyph = switch (type) {
-        shortcutMyBeans => Coffeico.bag_with_bean,
-        shortcutDiary => Coffeico.menu,
-        _ => getIconByBrewingMethod(details?.methodId).icon!,
-      };
+      if (type == shortcutDiary) return 'material_library_books';
+      final glyph = type == shortcutMyBeans
+          ? Coffeico.bag_with_bean
+          : getIconByBrewingMethod(details?.methodId).icon!;
       return 'coffeico_${glyph.codePoint.toRadixString(16)}';
     }
 
