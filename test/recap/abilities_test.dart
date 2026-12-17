@@ -4,6 +4,7 @@ import 'package:coffee_timer/recap/ability.dart';
 import 'package:coffee_timer/recap/album.dart';
 import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/edition.dart';
+import 'package:coffee_timer/recap/print_face.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,7 +136,9 @@ void main() {
       await t.pumpAndSettle(const Duration(milliseconds: 500));
       expect(find.byType(AbilityStage), findsOneWidget, reason: d.title);
       expect(find.text('Save PNG'), findsOneWidget);
-      if (d.no != 154) expect(find.textContaining(a.value), findsOneWidget);
+      if (d.no != 154) {
+        expect(find.text(cardStat(ctx, a)), findsOneWidget, reason: d.title);
+      }
       if (d.method != null) {
         expect(find.textContaining('12.5 g'), findsOneWidget);
         expect(find.textContaining('—'), findsOneWidget);
@@ -144,7 +147,7 @@ void main() {
         expect(find.text('Bags № 24'), findsOneWidget);
         expect(find.textContaining('private-bag'), findsNothing);
       }
-      if (d.no == 114) expect(find.text('December'), findsOneWidget);
+      if (d.no == 114) expect(find.textContaining('December'), findsOneWidget);
       expect(t.takeException(), isNull, reason: d.title);
       Navigator.pop(ctx);
       await t.pumpAndSettle();
@@ -215,4 +218,56 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'old frozen figures get consistent labels without changing their snapshots',
+    (t) async {
+      final ctx = await start(t);
+      final day = DateTime(2026, 1, 7);
+      final v60 = Award(
+        13,
+        day,
+        '5 × Hario V60 · 15.3 g',
+        trail: [154, 154, 154, 154, 154],
+      );
+      final saved = v60.encode();
+      expect(cardStat(ctx, v60), '5 × Hario V60\nMedian dose 15.4\u00a0g');
+      expect(v60.encode(), saved);
+      expect(
+        cardStat(
+          ctx,
+          Award(43, day, '15.3 → 30.7 g · 1∶16', trail: [154, 307]),
+        ),
+        '15.4 · 30.7 g · 1∶16',
+      );
+      expect(
+        cardStat(ctx, Award(43, day, '15 · 30 g · 1∶16')),
+        '15 · 30 g · 1∶16',
+      );
+      expect(
+        cardStat(
+          ctx,
+          Award(40, day, '15.3 · 16.4 · 17.4 g', trail: [154, 164, 174]),
+        ),
+        '15.4 · 16.4 · 17.4 g',
+      );
+      expect(
+        cardStat(ctx, Award(1, day, '10 · 19 ☕')),
+        '10 mornings · 19 early brews',
+      );
+      expect(cardStat(ctx, Award(41, day, '1 × 3')), '1 bag · 3 methods');
+      expect(cardStat(ctx, Award(42, day, '5 × 1')), '5 bags · 1 recipe');
+      expect(
+        cardStat(ctx, Award(114, DateTime(2025, 12, 30), '× 2', refs: ['1'])),
+        'Your busiest month of 2025\nJanuary · Brews × 2',
+      );
+      final peak = cardStat(
+        ctx,
+        Award(154, DateTime(2025, 1, 3), '✦ × 7', trail: [4]),
+      );
+      expect(peak, contains('Busiest day'));
+      expect(peak, endsWith('Brews × 4'));
+      expect(peak, isNot(contains('× 7')));
+    },
+  );
 }

@@ -18,6 +18,7 @@ class CardPager extends StatefulWidget {
     required this.onFlip,
     required this.onChange,
     required this.onFinish,
+    this.onAbility,
   });
 
   final List<Award> cards;
@@ -25,6 +26,7 @@ class CardPager extends StatefulWidget {
   final bool back;
   final ValueChanged<int> onChange;
   final VoidCallback onFlip, onFinish;
+  final VoidCallback? onAbility;
 
   @override
   State<CardPager> createState() => _CardPagerState();
@@ -136,6 +138,7 @@ class _CardPagerState extends State<CardPager>
                   item: item,
                   back: widget.back,
                   still: _still,
+                  onAbility: widget.onAbility,
                 ),
                 builder: (context, child) {
                   final offset = _slide.value;
@@ -179,9 +182,11 @@ class _Face extends StatelessWidget {
     required this.item,
     required this.back,
     required this.still,
+    required this.onAbility,
   });
   final Award item;
   final bool back, still;
+  final VoidCallback? onAbility;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +199,7 @@ class _Face extends StatelessWidget {
       builder: (context, value, _) {
         final reverse = value > .5;
         final angle = math.pi * (value - (reverse ? 1 : 0));
-        final face = PrintFace(item, back: reverse);
+        final face = PrintFace(item, back: reverse, onAbility: onAbility);
         return Transform(
           alignment: Alignment.center,
           transform: Matrix4.identity()

@@ -180,7 +180,9 @@ class _RecapScreenState extends State<RecapScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                const RecapSoundButton(),
+                                const Flexible(
+                                  child: RecapSoundButton(labelWhenMuted: true),
+                                ),
                                 IconButton(
                                   tooltip: l.dialogClose,
                                   onPressed: close,

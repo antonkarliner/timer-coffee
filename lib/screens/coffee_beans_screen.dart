@@ -34,15 +34,6 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
   bool _visitedExplore = false;
   bool _beansVisible = false;
 
-  bool get _inExplore => mounted && _exploring && _beansVisible;
-
-  void _checkScout() {
-    // Let Explore paint before presenting its one-time discovery.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_inExplore) discoverScout(context, () => _inExplore);
-    });
-  }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -50,7 +41,6 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
     final db = context.watch<AppDatabase?>();
     final tabs = TabsRouterScope.of(context, watch: true)?.controller;
     final visible = tabs == null || tabs.current.name == CoffeeBeansRoute.name;
-    final entering = visible && !_beansVisible;
     _beansVisible = visible;
     if (!visible) return;
     final requested = db != null && link?.take(db) == true;
@@ -60,8 +50,6 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
           _tabs.animateTo(1);
         }
       });
-    } else if ((entering || requested) && _exploring) {
-      _checkScout();
     }
   }
 
@@ -73,7 +61,6 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
       _exploring = exploring;
       _visitedExplore |= exploring;
     });
-    if (exploring) _checkScout();
   }
 
   @override
@@ -123,12 +110,19 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
                 children: [
                   _buildInventory(loc),
                   if (_visitedExplore)
-                    BeansExplore(
-                      active: _exploring,
-                      onBagAdded: () {
-                        _tabs.animateTo(0);
-                        _controller.clearAllFilters(context);
-                      },
+                    Column(
+                      children: [
+                        ScoutFeather(active: _exploring && _beansVisible),
+                        Expanded(
+                          child: BeansExplore(
+                            active: _exploring,
+                            onBagAdded: () {
+                              _tabs.animateTo(0);
+                              _controller.clearAllFilters(context);
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),

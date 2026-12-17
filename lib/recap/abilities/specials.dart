@@ -124,6 +124,12 @@ extension _Specials on _Stage {
       case 114 || 154:
         postmark();
       case 153:
+        if (award.singleShift) {
+          final k = arrive(0, 1);
+          circle(const Offset(160, 179), 23 * k, metal);
+          cup(const Offset(160, 179), 1.2 * k, ink);
+          return;
+        }
         line(const Offset(60, 179), Offset(60 + t * 200, 179), metal);
         for (int i = 0; i < 2; i++) {
           final p = Offset(60 + i * 200, 179);

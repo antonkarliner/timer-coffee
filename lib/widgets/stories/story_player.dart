@@ -207,7 +207,11 @@ class _StoryPlayerState extends State<StoryPlayer>
             pauseLabel: widget.pauseLabel,
             playLabel: widget.playLabel,
             paused: _userPaused,
-            onToggle: _manual || widget.paused || _clock.isCompleted
+            onToggle:
+                _manual ||
+                    widget.paused ||
+                    _clock.isCompleted ||
+                    (!_scene.autoAdvance && !_userPaused)
                 ? null
                 : () {
                     setState(() => _userPaused = !_userPaused);

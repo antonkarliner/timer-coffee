@@ -35,7 +35,8 @@ class Album extends ChangeNotifier {
   FigPost? _post;
   final _marks = <String, int>{};
   int get letterCount => _post?.letters.length ?? 0;
-  bool _readLetter(int i) => _marks.containsKey(FigPost.mark('read', i));
+  bool _readLetter(int i) =>
+      _marks.containsKey(FigPost.mark('read', i)) || contents(i).isEmpty;
   int? get nextLetter {
     if (!opened) return null;
     for (int i = 0; i < letterCount; i++) {
@@ -45,14 +46,16 @@ class Album extends ChangeNotifier {
   }
 
   bool ready(int i) => i == 0 || _marks.containsKey(FigPost.mark('ready', i));
-  List<int> contents(int i) => List.unmodifiable(_post!.letters[i]);
+  List<int> contents(int i) => List.unmodifiable(
+    _post!.letters[i].where((n) => !_marks.containsKey(FigPost.seen(n))),
+  );
   List<Award> get opening => _post == null
       ? highlights(cards.values)
       : [for (final n in _post!.first) ?cards[n]];
   Iterable<Award> get visible {
     final hidden = {
       for (int i = 0; i < letterCount; i++)
-        if (!_readLetter(i)) ..._post!.letters[i],
+        if (!_readLetter(i)) ...contents(i),
     };
     return cards.values.where(
       (c) => !hidden.contains(c.no) || pins.contains(c.no),
@@ -104,10 +107,17 @@ class Album extends ChangeNotifier {
       final beans = await (db.select(
         db.coffeeBeans,
       )..where((t) => t.isDeleted.equals(false))).get();
-      final recipes = await (db.select(
-        db.recipes,
-      )..where((t) => t.isDeleted.equals(false))).get();
-      final byId = {for (final r in recipes) r.id: r};
+      final recipes = await db.select(db.recipes).get();
+      final byId = {
+        for (final r in recipes)
+          if (!r.isDeleted) r.id: r,
+      };
+      // A soft-deleted recipe must not erase a logged Stagg brew. A saved
+      // import is also a custom recipe, unlike the built-in vendor recipes.
+      final custom = {
+        for (final r in recipes)
+          if (r.vendorId?.startsWith('usr-') == true) r.id,
+      };
       final names = await (db.select(
         db.recipeLocalizations,
       )..where((t) => t.locale.isIn(['en', locale]))).get();
@@ -128,7 +138,7 @@ class Album extends ChangeNotifier {
             balance: r.tasteBalance,
             bag: r.coffeeBeansUuid,
             timer: r.entrySource == 0,
-            custom: byId[r.recipeId]?.vendorId?.startsWith('usr-') == true,
+            custom: custom.contains(r.recipeId),
           ),
       ];
       final bags = <Bag>[
@@ -224,6 +234,13 @@ class Album extends ChangeNotifier {
     final ids = contents(index);
     final key = FigPost.mark('read', index);
     final inserted = await _prints.transaction(() async {
+      // A restore may have replaced the Host during the tear animation.
+      await _read();
+      if (index != nextLetter ||
+          !ready(index) ||
+          !listEquals(contents(index), ids)) {
+        return false;
+      }
       final row = await _prints
           .into(_prints.recapPrints)
           .insertReturningOrNull(
@@ -313,6 +330,16 @@ class Album extends ChangeNotifier {
   }
 
   int _request = 0;
+
+  /// The feather is just a hint. Watching it must never issue an award.
+  static Stream<bool> scoutAvailable(AppDatabase library) {
+    final db = printsFor(library);
+    final keys = [openKey, edition[112]!.key];
+    return (db.select(db.recapPrints)..where((r) => r.editionKey.isIn(keys)))
+        .watch()
+        .map((rows) => rows.length == 1 && rows.single.editionKey == openKey)
+        .distinct();
+  }
 
   /// Visiting Explore must never open or freeze the main pack. The check and
   /// insert share one local transaction, including when two visits coincide.

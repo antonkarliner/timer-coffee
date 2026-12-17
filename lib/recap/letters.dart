@@ -39,7 +39,18 @@ class FigPost {
   final List<int> first;
   final List<List<int>> letters;
   static const maxLetters = 20;
+  static const hostKey = '2026:wb.109';
+  static String seen(int no) => '2026:seen.${edition[no]!.number}';
+  static bool ordinal(String key) =>
+      key.startsWith('2026:read.') || key.startsWith('2026:ready.');
+
   static bool marker(String key, String snapshot) {
+    if (RegExp(r'^2026:seen\.[0-9]{3}$').hasMatch(key)) {
+      final no = int.parse(key.substring(key.length - 3));
+      return snapshot == '1' &&
+          edition[no]?.year == 2026 &&
+          !const {109, 110, 112}.contains(no);
+    }
     if (RegExp(r'^2026:read\.(0[1-9]|1[0-9]|20)$').hasMatch(key)) {
       return snapshot == '1';
     }
@@ -61,7 +72,7 @@ class FigPost {
             )
             .toList()
           ..sort();
-    if (rest.isEmpty) return host;
+    // A small opening must also survive a later union with a larger diary.
     for (final theme in LetterTheme.values) {
       final batch = rest.where((n) => themeOf(n) == theme).toList();
       var round = 0;
@@ -86,6 +97,59 @@ class FigPost {
     });
   }
 
+  /// Progress belongs to the contents of the accepted Host, never just
+  /// its letter number. A partial overlap must not unseal the other cards.
+  static Map<String, String> transfer(
+    Map<String, String> incoming,
+    String? retained,
+  ) {
+    final original = incoming[hostKey];
+    if (retained == null || original == retained) {
+      return {
+        for (final e in incoming.entries)
+          if (marker(e.key, e.value)) e.key: e.value,
+      };
+    }
+    final target = fromHost(retained);
+    if (target == null || target.letters.isEmpty || original == null) return {};
+    final source = fromHost(original);
+    final opened = <int>{
+      if (incoming['2026:opened'] == '1')
+        if (source != null)
+          ...source.first
+        else
+          for (final d in edition.values)
+            if (incoming.containsKey(d.key)) d.no,
+      for (final n in edition.keys)
+        if (incoming[seen(n)] == '1') n,
+    };
+    final ready = <String, String>{};
+    String identity(List<int> ids) => (ids.toList()..sort()).join(',');
+    if (source != null) {
+      for (int i = 0; i < source.letters.length; i++) {
+        final contents = source.letters[i];
+        if (incoming[mark('read', i)] == '1') opened.addAll(contents);
+        final key = mark('ready', i);
+        final at = incoming[key];
+        if (at != null && marker(key, at)) ready[identity(contents)] = at;
+      }
+    }
+    final result = <String, String>{};
+    for (int i = 0; i < target.letters.length; i++) {
+      final contents = target.letters[i];
+      if (contents.every(opened.contains)) {
+        result[mark('read', i)] = '1';
+      } else {
+        for (final n in contents.where(opened.contains)) {
+          result[seen(n)] = '1';
+        }
+      }
+      final at = ready[identity(contents)];
+      if (i > 0 && at != null) result[mark('ready', i)] = at;
+    }
+    return result;
+  }
+
   static FigPost? fromHost(String snapshot) {
     try {
       final post = jsonDecode(snapshot)['post'];
@@ -96,10 +160,11 @@ class FigPost {
         for (final v in post['letters'] as List) List<int>.from(v),
       ];
       final ids = [...first, ...letters.expand((e) => e)];
-      if (first.length != 8 ||
+      if (first.length < 2 ||
+          first.length > 8 ||
+          (letters.isNotEmpty && first.length != 8) ||
           first.first != 109 ||
           first.last != 110 ||
-          letters.isEmpty ||
           letters.length > maxLetters ||
           letters.any((e) => e.isEmpty || e.length > 4) ||
           ids.toSet().length != ids.length ||

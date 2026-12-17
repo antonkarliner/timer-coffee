@@ -62,6 +62,9 @@ class Award {
   final List<int> trail;
   final List<String> refs;
   Design get design => edition[no]!;
+  // Two brews on one day still have two endpoints. The frozen total is
+  // authoritative, including for prints created before the single-cup art.
+  bool get singleShift => no == 153 && value == '× 1';
   String encode() => jsonEncode({
     'v': 1,
     'n': no,

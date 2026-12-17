@@ -4,6 +4,7 @@ import 'package:coffee_timer/recap/collection.dart';
 import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/fig_letter.dart';
 import 'package:coffee_timer/recap/letters.dart';
+import 'package:coffee_timer/recap/pack.dart';
 import 'package:drift/drift.dart' show Value, InsertMode;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -233,6 +234,20 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.byType(FigLetter));
         await t.pumpAndSettle();
+        expect(find.byType(SealedLetter), findsOneWidget);
+        expect(a.nextLetter, 0);
+        Navigator.pop(t.element(find.byType(SealedLetter)));
+        await t.pumpAndSettle();
+        expect(a.nextLetter, 0);
+        await t.tap(find.byType(FigLetter));
+        await t.pumpAndSettle();
+        if (lang == 'en') {
+          await t.tap(find.text('Tear open the envelope'));
+        } else {
+          await t.drag(find.byType(SealedLetter), const Offset(165, 0));
+        }
+        await t.pumpAndSettle();
+        expect(find.byType(Pack), findsNothing);
         expect(find.text('Night Shift'), findsWidgets);
         await t.tap(find.byIcon(Icons.close));
         await t.pumpAndSettle();

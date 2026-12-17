@@ -143,6 +143,7 @@ void main() {
 
     await start(CafeStory(album: a, finish: () {}, close: () {}));
     expect(sound.cues, isEmpty);
+    expect(find.text('Turn sound on'), findsOneWidget);
     await tap(find.byTooltip('Turn sound on'));
     await press('Come inside');
     expect(sound.cues, [RecapCue.bell, RecapCue.pour]);
@@ -150,9 +151,7 @@ void main() {
     await t.tap(find.text('105'));
     await t.pump();
     expect(sound.cues.last, RecapCue.ticket);
-    await tap(find.byTooltip('Pause'));
-    expect(sound.stops, 1);
-    await tap(find.byTooltip('Play'));
+    expect(find.byTooltip('Pause'), findsNothing);
     await press('Next');
     await press('Spin the globe');
     await press('Meet Fig.');
@@ -192,6 +191,8 @@ void main() {
     expect(sound.cues.last, RecapCue.pin);
     await press('Turn over');
     expect(sound.cues.last, RecapCue.turn);
+    expect(find.text('Visit the year-end café.'), findsNothing);
+    expect(find.text('Paw print'), findsOneWidget);
     await press('Paw print');
     expect(sound.cues.last, RecapCue.purr);
     await press('Replay');
@@ -216,8 +217,13 @@ void main() {
     expect(sound.cues.last, RecapCue.delivery);
     await press('Reveal the postmark');
     expect(sound.cues.last, RecapCue.stamp);
+    await press('Replay');
+    expect(sound.cues.last, RecapCue.delivery);
+    await press('Reveal the postmark');
+    expect(sound.cues.last, RecapCue.stamp);
     await press('Done');
     await press('My album');
+    expect(find.text('Replay the 2025 story'), findsOneWidget);
     await press('There’s one more underneath');
     await press('Pull it out');
     await press('Open the pack');
@@ -228,7 +234,7 @@ void main() {
     await press('Next');
     expect(sound.cues.last, RecapCue.slide);
     await press('First shift');
-    expect(sound.cues.last, RecapCue.firstShift);
+    expect(sound.cues.last, RecapCue.singleCup);
     await press('Done');
     await tap(find.byTooltip('Mute sound'));
     final count = sound.cues.length;

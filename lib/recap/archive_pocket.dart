@@ -1,6 +1,8 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.gr.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
@@ -66,6 +68,26 @@ Future<bool> unwrapArchive(
 ) async {
   final sound = context.read<RecapSound?>();
   sound?.play(RecapCue.slide);
+  return _unwrap(
+    context,
+    (finish) => Pack(
+      year,
+      onOpen: () async {
+        await open();
+        await finish();
+      },
+    ),
+  );
+}
+
+Future<bool> unwrapLetter(BuildContext context) =>
+    _unwrap(context, (finish) => Pack.letter(onOpen: finish));
+
+Future<bool> _unwrap(
+  BuildContext context,
+  Widget Function(Future<void> Function()) wrapper,
+) async {
+  final sound = context.read<RecapSound?>();
   final opened = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
@@ -76,15 +98,11 @@ Future<bool> unwrapArchive(
       final pack = SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.base),
-          child: Pack(
-            year,
-            onOpen: () async {
-              await open();
-              if (sheet.mounted && ModalRoute.isCurrentOf(sheet) == true) {
-                Navigator.pop(sheet, true);
-              }
-            },
-          ),
+          child: wrapper(() async {
+            if (sheet.mounted && ModalRoute.isCurrentOf(sheet) == true) {
+              Navigator.pop(sheet, true);
+            }
+          }),
         ),
       );
       return sound == null
@@ -93,4 +111,32 @@ Future<bool> unwrapArchive(
     },
   );
   return opened == true;
+}
+
+class ArchiveStory extends StatelessWidget {
+  const ArchiveStory(this.year, {super.key});
+  final int year;
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return Column(
+      children: [
+        Text(
+          l.wbArchive('$year'),
+          style: AppTextStyles.body.copyWith(color: cream),
+          textAlign: TextAlign.center,
+        ),
+        AppTextButton(
+          label: l.wbReplayYear('$year'),
+          icon: Icons.replay_rounded,
+          foregroundColor: brass,
+          onPressed: () => context.router.push(
+            year == 2024
+                ? const YearlyStatsStoryRoute()
+                : const YearlyStatsStory25Route(),
+          ),
+        ),
+      ],
+    );
+  }
 }

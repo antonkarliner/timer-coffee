@@ -161,6 +161,62 @@ class FigLetter extends StatelessWidget {
   }
 }
 
+/// The flap and perforation follow the pack's slanted tear line.
+class SealedLetter extends StatelessWidget {
+  const SealedLetter({super.key});
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(AppRadius.card),
+    child: const ColoredBox(
+      color: cream,
+      child: CustomPaint(
+        painter: _Flap(),
+        foregroundPainter: _AirMail(),
+        child: Center(
+          child: CircleAvatar(
+            radius: 31,
+            backgroundColor: Color(0xff712119),
+            child: CircleAvatar(
+              radius: 27,
+              backgroundColor: _red,
+              child: Icon(Icons.pets, size: AppIconSize.large, color: brass),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Flap extends CustomPainter {
+  const _Flap();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final pen = Paint()
+      ..color = const Color(0xffc69065)
+      ..strokeWidth = 1.4;
+    canvas.drawLine(Offset(0, h), Offset(w * .5, h * .38), pen);
+    canvas.drawLine(Offset(w, h), Offset(w * .5, h * .38), pen);
+    final flap = Path()
+      ..lineTo(w, 0)
+      ..lineTo(w * .56, h * .54)
+      ..quadraticBezierTo(w * .5, h * .62, w * .44, h * .54)
+      ..close();
+    canvas.drawPath(flap, Paint()..color = const Color(0xffffe6b6));
+    canvas.drawPath(flap, pen..style = PaintingStyle.stroke);
+    pen.color = _red;
+    Offset seam(double x) => Offset(w * x, h * (.14 - .053 * x));
+    for (var i = 0; i < 26; i++) {
+      canvas.drawLine(seam(i / 26), seam((i + .54) / 26), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Flap oldDelegate) => false;
+}
+
 class _AirMail extends CustomPainter {
   const _AirMail();
   @override
@@ -246,7 +302,7 @@ class YearStamps extends StatelessWidget {
                         style: AppTextStyles.fieldLabel.copyWith(color: brass),
                       ),
                       Text(
-                        stamp.value,
+                        cardStat(context, stamp),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.caption.copyWith(color: cream),
                       ),

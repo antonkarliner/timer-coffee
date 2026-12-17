@@ -5,7 +5,9 @@ import 'package:coffee_timer/recap/album.dart';
 import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/earn.dart';
 import 'package:coffee_timer/recap/edition.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show driftRuntimeOptions, Value;
+import 'package:coffee_timer/recap/scene_art.dart' show Sky;
+import 'package:coffee_timer/recap/sound.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -230,6 +232,215 @@ void main() {
       expect(merged.opened, isTrue);
       await merged.collect();
       expect(merged.cards[109]!.at, DateTime(2026, 12, 1));
+    },
+  );
+
+  test('every dose label uses the frozen tenths, including reversed pairs', () {
+    final c = cards([
+      cup(1, dose: 30.7, water: 491.2),
+      cup(2, dose: 15.35, water: 245.6),
+      cup(3, dose: 16.35),
+      cup(4, dose: 17.35),
+    ]);
+    expect(c[43]!.value, '15.4 · 30.7 g · 1∶16');
+    expect(c[43]!.trail, [154, 307]);
+    final scales = cards([
+      cup(1, dose: 15.35),
+      cup(2, dose: 16.35),
+      cup(3, dose: 17.35),
+    ]);
+    expect(scales[40]!.value, '15.4 · 16.4 · 17.4 g');
+    for (final m in brewerCards.entries) {
+      final a = cards([
+        for (int i = 1; i <= 5; i++)
+          cup(i, dose: 15.35, method: m.key, custom: true),
+      ])[m.value]!;
+      expect(a.trail, everyElement(154));
+      expect(a.value, endsWith('15.4 g'));
+    }
+  });
+
+  test('even the outer points of the foil sky stay inside the circle', () {
+    for (final u in [0.0, 0.9, 1.0]) {
+      for (int i = 0; i <= 365; i++) {
+        final p = Sky.foilPoint(u, i / 365);
+        expect(
+          (p - const Offset(.5, .5)).distance + 3 * 2.8 / 340,
+          lessThan(.5),
+        );
+      }
+    }
+  });
+
+  test('one cup and two cups on the same day have different endpoints', () {
+    final c = Cup(DateTime(2024, 1, 1), 'v60', 'house', 15, 240);
+    final one = Award.decode(cards([c])[153]!.encode())!;
+    final two = cards([c, c])[153]!;
+    expect(one.singleShift, true);
+    expect(two.singleShift, false);
+    expect(RecapCue.forAward(one), RecapCue.singleCup);
+    expect(RecapCue.forAward(two), RecapCue.firstShift);
+  });
+  test(
+    'guest copy keeps a pinned Podium linked to its renamed recipe',
+    () async {
+      final scope = AccountDatabaseScope(
+        userId: 'guest',
+        partitionId: 'guest',
+        supabaseUrl: 'https://example.invalid',
+        supabaseKey: 'mock',
+        currentSession: () => null,
+        localPartitionIsActive: () => true,
+      );
+      final guest = AppDatabase(NativeDatabase.memory(), accountScope: scope);
+      final member = AppDatabase(NativeDatabase.memory());
+      addTearDown(scope.client.dispose);
+      addTearDown(guest.close);
+      addTearDown(member.close);
+      const id = 'usr-guest-brew';
+      await guest
+          .into(guest.brewingMethods)
+          .insert(
+            BrewingMethodsCompanion.insert(
+              brewingMethodId: 'v60',
+              brewingMethod: 'V60',
+            ),
+          );
+      await guest
+          .into(guest.supportedLocales)
+          .insert(
+            SupportedLocalesCompanion.insert(
+              locale: 'en',
+              localeName: 'English',
+            ),
+          );
+      await guest
+          .into(guest.recipes)
+          .insert(
+            RecipesCompanion.insert(
+              id: id,
+              brewingMethodId: 'v60',
+              coffeeAmount: 15,
+              waterAmount: 225,
+              waterTemp: 94,
+              brewTime: 180,
+              vendorId: const Value('usr-guest'),
+            ),
+          );
+      await guest
+          .into(guest.recipeLocalizations)
+          .insert(
+            RecipeLocalizationsCompanion.insert(
+              id: 'label',
+              recipeId: id,
+              locale: 'en',
+              name: 'January',
+              grindSize: 'medium',
+              shortDescription: '',
+            ),
+          );
+      final a = Album(
+        guest,
+        Diary([Cup(DateTime(2024, 1, 2), 'v60', id, 15, 225)], [], end),
+        {},
+        {},
+        {},
+        false,
+      );
+      await a.collect();
+      await a.collect(year: 2024);
+      await a.pin(113);
+      await copyAccountData(
+        source: guest,
+        destination: member,
+        sourceUserId: 'guest',
+        destinationUserId: 'member',
+        includePrivateRows: true,
+      );
+      final b = await Album.load(member, 'en', today: end);
+      expect(b.pins, contains(113));
+      expect(b.cards[113]!.refs.single, 'usr-member-brew');
+      expect(b.labels[b.cards[113]!.refs.single], 'January');
+      expect(b.cards[113]!.trail, a.cards[113]!.trail);
+    },
+  );
+
+  test(
+    'guest mail never reveals a different member letter or changes a small opening',
+    () async {
+      final scope = AccountDatabaseScope(
+        userId: 'guest',
+        partitionId: 'guest',
+        supabaseUrl: 'https://example.invalid',
+        supabaseKey: 'mock',
+        currentSession: () => null,
+        localPartitionIsActive: () => true,
+      );
+      final guest = AppDatabase(NativeDatabase.memory(), accountScope: scope);
+      addTearDown(scope.client.dispose);
+      addTearDown(guest.close);
+      final a = Album(
+        guest,
+        Diary(
+          [
+            for (final m in brewerCards.keys.take(12))
+              for (int i = 1; i <= 5; i++)
+                cup(i, method: m, recipe: m, bag: null),
+          ],
+          [],
+          end,
+        ),
+        {},
+        {},
+        {},
+        false,
+      );
+      await a.collect();
+      final opened = await a.openLetter(0);
+      expect(opened, isNotEmpty);
+      for (final small in [true, false]) {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final b = Album(
+          db,
+          Diary(
+            small
+                ? [cup(1)]
+                : [
+                    for (int i = 1; i <= 105; i++)
+                      for (final h in [7, 12, 15, 21]) cup(i, hour: h),
+                  ],
+            [],
+            end,
+          ),
+          {},
+          {},
+          {},
+          false,
+        );
+        await b.collect();
+        final first = b.opening.map((e) => e.no).toList();
+        final sealed = small ? <int>[] : b.contents(0);
+        expect(opened.toSet().intersection(sealed.toSet()), isEmpty);
+        await copyAccountData(
+          source: guest,
+          destination: db,
+          sourceUserId: 'guest',
+          destinationUserId: 'member',
+          includePrivateRows: true,
+        );
+        final after = await Album.load(db, 'en', today: end);
+        expect(after.opening.map((e) => e.no), first);
+        expect(after.visible.map((e) => e.no), containsAll(opened));
+        if (!small) {
+          expect(after.nextLetter, 0);
+          expect(after.contents(0), sealed);
+          expect(
+            after.visible.map((e) => e.no).toSet().intersection(sealed.toSet()),
+            isEmpty,
+          );
+        }
+      }
     },
   );
 }

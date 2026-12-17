@@ -22,6 +22,9 @@ Omit this flag from production builds.
 1. Build a single read of the active local library in `album.dart`. The
    diary uses local calendar dates, excludes deleted and future entries,
    and only counts newly logged bags whose UUIDv7 includes a date.
+   Rhythm uses logged timestamps (finish for a timer, chosen time for a
+   manual entry). Archive summaries use edition labels for retrospective
+   dates. Private recipe names stay out of exported statistics.
    The order to guess is the unique most frequent recipe, dose and water
    combination, with at least two matching entries. A tied order, a diary
    with only beans and a first visit each have a separate fallback.
@@ -37,7 +40,7 @@ Omit this flag from production builds.
 4. Evaluate the rules in time order in `earn.dart`. Store the first
    qualifying snapshot of each design when keeping or opening a pack.
    Reopening preserves the contents of an issued pack, its frozen dates,
-   figures and the original sky. The Host and Sunkeeper bookend up to
+   figures and the original sky. The Host and Starkeeper bookend up to
    six highlights. On new packs only, the Host stores a frozen list of
    opening prints and themed letters of up to four more cards each.
    The first letter is ready in the album. Each later brew or logged bag
@@ -46,22 +49,27 @@ Omit this flag from production builds.
    The original print stays pinned across years. Meeting its rule again
    adds one dated stamp per year from 2027, except for keepsakes and
    back issues. Stamps store the date and threshold figure only.
-   Apply the backend letters and stamps migration before distributing
-   this client. The previous constraint rejects the new progress keys.
+   Apply migrations 20261217120000 and 20261217150000 for mail, stamps
+   and partially read letters before distributing this client. The previous constraint rejects the new progress keys.
    Until then, letter progress and stamps wait locally for a retry.
-   Scout is a free extra for visiting Beans → Explore after opening the main pack.
-   The feather takes you there. It works without recommendations or consent.
+   A ready letter has a tearable envelope. Dismissing it leaves the cards sealed.
+   The album feather leads to Beans → Explore. Only tapping the feather there
+   after opening the main pack awards Scout. It works without recommendations or consent.
    Grand Prix 2024 pairs Podium with The Apprentice. Air Mail
    2025 pairs the busiest month with The Postmaster and the busiest day.
    The first day wins a tie. Each back issue needs a brew in that year.
    The newest unopened back issue peeks out under the grid. The clue
    scrolls to it. Only opening it adds its year tab and uncovers the next
    available issue. Dismissing a wrapper keeps it sealed. X on a print
-   returns to the current grid. Swipe to slide and tap to flip.
+   returns to the current grid. Swipe to slide and tap to flip. A year tab
+   links to its original story. The front has the rule and award date, the
+   back has a snapshot or keepsake story. The ability is playable on either side.
 5. Keep the 58 numbered designs and five extras in `edition.dart`.
    Never recycle a number. Preserve older assets, grading and rule
    semantics when adding an edition. The Stagg slot assumes method ID
-   `fellowstagg` and a user-created recipe. Confirm with its seed release.
+   `fellowstagg` and a custom recipe, including saved imports. A soft deletion of that
+   recipe leaves previous brews eligible. The method is still a reserved
+   slot until the separate seed release.
 6. Use the same PrintFace for a card and its PNG. The localized rule
    and Timer.Coffee mark stay on the print. Card statistics are opt-in.
    Invitations and the year image have separate previews. Initials and
@@ -71,14 +79,15 @@ Omit this flag from production builds.
 
 ## Sound and abilities
 
-Each visit starts muted. The speaker button in the café, pack and album
+Each visit starts muted with a labelled sound prompt. Café scenes wait
+for input and omit Pause. The sound button in the café, pack and album
 controls a single `RecapSound` for the route. Starting a new cue replaces
 the previous one. Muting, pausing the café, backgrounding, interruptions
 and leaving the route stop playback. The sound choice is local to the
 visit. No setting or event is uploaded. The [sound credits](../../tool/recap/SOUNDS.md)
-list the CC0 sources for all 52 clips. With FFmpeg on PATH, run
+list the CC0 sources for all 63 clips. With Python 3, NumPy and FFmpeg on PATH, run
 `python3 tool/recap/chimes.py --download --preview` to rebuild the WAVs
-and listen to `artifacts/cafe-sounds-v3.wav`.
+and listen to `artifacts/cafe-sounds-v4.wav`.
 
 Of the 63 designs, 62 open a replayable ability. The Scout opens coffee
 recommendations. `ability.dart` handles details, accessibility, replay
@@ -96,7 +105,13 @@ Drift schema 42 adds `recap_prints` per library. Each edition key holds
 a versioned frozen snapshot and the pin state, or an opened, sealed or
 reservation marker. During a verified private handoff the destination
 keeps its existing prints, combines pins and remaps the chosen recipe.
-Opened takes precedence over sealed. Schema 43 adds the acknowledged
+Podium recipe IDs follow the same recipe mapping as the transferred brews.
+Opened takes precedence over sealed. Even a small new pack has a fixed
+opening. A member’s existing Host wins. On a conflict, full letters are
+matched by their contents and individual opened prints in a partly shared
+letter use insert-only `2026:seen.NNN` markers. An offline client waits for
+the winning Host before sending positional progress. Previously issued
+albums without a manifest remain fully visible. Schema 43 adds the acknowledged
 revision and a pending pin edit token. A guest remains local until a
 verified handoff. January reservations and alerts remain device-local.
 

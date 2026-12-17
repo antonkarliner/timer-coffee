@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../config/network_timeouts.dart';
+import '../recap/diary.dart';
+import '../recap/letters.dart';
 import '../utils/app_logger.dart';
 import '../services/auth/project_session_storage.dart';
 import 'device_library_removal.dart';
@@ -574,12 +576,49 @@ Future<void> copyAccountData({
       await destination.coffeeBeansDao.mergeCoffeeBeans(
         beans.map((row) => row.toCompanion(false)),
       );
+      final progress = <String, String>{};
+      if (prints.isNotEmpty) {
+        final host =
+            await (destination.select(destination.recapPrints)
+                  ..where((p) => p.editionKey.equals(FigPost.hostKey)))
+                .getSingleOrNull();
+        progress.addAll(
+          FigPost.transfer({
+            for (final p in prints) p.editionKey: p.snapshot,
+          }, host?.snapshot),
+        );
+      }
       await destination.batch((batch) {
         const mode = InsertMode.insertOrIgnore;
+        for (final e in progress.entries) {
+          batch.insert(
+            destination.recapPrints,
+            RecapPrintsCompanion.insert(editionKey: e.key, snapshot: e.value),
+            mode: mode,
+          );
+        }
         for (final print in prints) {
-          final row = print.editionKey == '2026:reservation'
-              ? print.copyWith(snapshot: ids[print.snapshot] ?? print.snapshot)
-              : print;
+          if (FigPost.marker(print.editionKey, print.snapshot)) continue;
+          var row = print;
+          if (print.editionKey == '2026:reservation') {
+            row = print.copyWith(
+              snapshot: ids[print.snapshot] ?? print.snapshot,
+            );
+          } else if (print.editionKey == '2024:wb.113') {
+            final award = Award.decode(print.snapshot);
+            if (award != null &&
+                award.no == 113 &&
+                award.refs.any((id) => ids[id] != null && ids[id] != id)) {
+              final remapped = Award(
+                award.no,
+                award.at,
+                award.value,
+                trail: award.trail,
+                refs: [for (final id in award.refs) ids[id] ?? id],
+              );
+              row = print.copyWith(snapshot: remapped.encode());
+            }
+          }
           // Acknowledgements belong to the source account only.
           batch.insert(
             destination.recapPrints,

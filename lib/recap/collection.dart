@@ -14,6 +14,7 @@ import 'preview.dart';
 import 'print_face.dart';
 import 'print_studio.dart';
 import 'scene_art.dart';
+import 'scout.dart';
 import 'sound.dart';
 import 'sound_button.dart';
 
@@ -61,10 +62,15 @@ class _CollectionState extends State<Collection> {
   Future<void> readLetter(int index) async {
     if (opening) return;
     setState(() => opening = true);
-    context.read<RecapSound?>()?.play(RecapCue.delivery);
+    context.read<RecapSound?>()?.play(RecapCue.slide);
     try {
+      final torn = await unwrapLetter(context);
+      if (!torn || !mounted || !a.active) return;
       final cards = await a.openLetter(index);
       if (!mounted || !a.active || cards.isEmpty) return;
+      if (a.cards[cards.first]?.design.gold == true) {
+        context.read<RecapSound?>()?.play(RecapCue.gold);
+      }
       setState(() {
         delivery = cards;
         current = 0;
@@ -182,14 +188,20 @@ class _CollectionState extends State<Collection> {
       }
 
       void power(Award card) {
-        void play() => sound?.play(RecapCue.ability(card.no));
+        void play() => sound?.play(RecapCue.forAward(card));
         if (card.no == 154) {
           // Save the stamp for the moment the postmark is uncovered.
           sound?.play(RecapCue.delivery);
         } else {
           play();
         }
-        reveal(context, a, card, onReplay: play);
+        reveal(
+          context,
+          a,
+          card,
+          onReplay: play,
+          onCover: () => sound?.play(RecapCue.delivery),
+        );
       }
 
       void next() => more ? choose(index + 1) : grid();
@@ -296,6 +308,7 @@ class _CollectionState extends State<Collection> {
                                   ],
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
+                                if (!pinned && year != 2026) ArchiveStory(year),
                                 if (!a.signedIn || (!a.confirmed && !a.syncing))
                                   Padding(
                                     padding: const EdgeInsets.only(
@@ -383,12 +396,13 @@ class _CollectionState extends State<Collection> {
                                     onPull: () => findPack(hidden),
                                   ),
                                 const SizedBox(height: AppSpacing.base),
-                                AppTextButton(
+                                AppElevatedButton(
                                   label: a.cards.containsKey(112)
                                       ? l.explore
                                       : l.wbFeather,
-                                  foregroundColor: const Color(0xff9edcfe),
-                                  icon: Icons.flutter_dash,
+                                  backgroundColor: const Color(0xffd5efff),
+                                  foregroundColor: pine,
+                                  iconWidget: const BlueFeather(),
                                   onPressed: picks,
                                 ),
                                 if (a.diary.now.isBefore(DateTime(2027, 2)))
@@ -425,53 +439,23 @@ class _CollectionState extends State<Collection> {
                                   onFlip: flip,
                                   onChange: choose,
                                   onFinish: grid,
+                                  onAbility: item.no == 112
+                                      ? picks
+                                      : () => power(item),
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  item.design.title,
-                                  style: AppTextStyles.headline.copyWith(
-                                    fontFamily: 'serif',
-                                    fontStyle: FontStyle.italic,
-                                    color: brass,
+                                if (!back)
+                                  AppElevatedButton(
+                                    label: abilityName(l, item.design),
+                                    icon: item.no == 112
+                                        ? Icons.explore_outlined
+                                        : Icons.play_arrow_rounded,
+                                    foregroundColor: pine,
+                                    backgroundColor: brass,
+                                    onPressed: item.no == 112
+                                        ? picks
+                                        : () => power(item),
                                   ),
-                                ),
-                                Text(
-                                  item.no == 110 && !back
-                                      ? (item.refs.contains('shelf')
-                                            ? l.wbShelf
-                                            : item.trail.isEmpty
-                                            ? l.wbSeat
-                                            : l.wbSun)
-                                      : ruleFor(context, item.design),
-                                  textAlign: TextAlign.center,
-                                  style: AppTextStyles.body.copyWith(
-                                    color: cream,
-                                  ),
-                                ),
-                                if (a.stamps[item.no] case final dates?)
-                                  YearStamps([item, ...dates]),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: AppTextButton(
-                                        label: l.wbTurn,
-                                        foregroundColor: cream,
-                                        onPressed: flip,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: AppTextButton(
-                                        label: item.no == 112
-                                            ? l.explore
-                                            : item.design.power,
-                                        foregroundColor: brass,
-                                        onPressed: item.no == 112
-                                            ? picks
-                                            : () => power(item),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                                 Row(
                                   children: [
                                     if (index > 0)
@@ -483,15 +467,27 @@ class _CollectionState extends State<Collection> {
                                         icon: const Icon(Icons.arrow_back),
                                       ),
                                     Expanded(
-                                      child: AppElevatedButton(
+                                      child: AppTextButton(
+                                        label: l.wbTurn,
+                                        icon: Icons.flip_rounded,
+                                        foregroundColor: cream,
+                                        onPressed: flip,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: AppTextButton(
                                         label: more ? l.next : l.wbAlbum,
+                                        icon: more
+                                            ? Icons.arrow_forward
+                                            : Icons.grid_view_rounded,
                                         onPressed: next,
-                                        foregroundColor: pine,
-                                        backgroundColor: brass,
+                                        foregroundColor: brass,
                                       ),
                                     ),
                                   ],
                                 ),
+                                if (a.stamps[item.no] case final dates?)
+                                  YearStamps([item, ...dates]),
                                 const SizedBox(height: AppSpacing.base),
                               ],
                             ),

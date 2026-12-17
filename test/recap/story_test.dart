@@ -3,6 +3,7 @@ import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/recap/album.dart';
+import 'package:coffee_timer/recap/archive_pocket.dart';
 import 'package:coffee_timer/recap/collection.dart';
 import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/edition.dart';
@@ -15,6 +16,7 @@ import 'package:coffee_timer/recap/story.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:provider/provider.dart';
@@ -73,6 +75,7 @@ void main() {
       findsOneWidget,
     );
     await tap('Scratch Fig’s chin');
+    expect(find.text('Six stars, actually.'), findsOneWidget);
     await tap('To the window');
     await tap('Raise my cup');
     await tap('Leave the light on');
@@ -96,7 +99,7 @@ void main() {
     Navigator.pop(tester.element(find.text('Include stats and date')));
     await tester.pumpAndSettle();
     await tap('Next');
-    expect(find.text('Sunkeeper'), findsWidgets);
+    expect(find.text('Starkeeper'), findsWidgets);
     await tap('My album');
     await tap('See you in 2027.');
     expect(find.text('Fig is keeping watch from the window.'), findsOneWidget);
@@ -222,12 +225,27 @@ void main() {
     expect(a.openedArchives, isEmpty);
     await tap('Pull it out');
     expect(find.text('Air Mail  ·  2025'), findsOneWidget);
+    expect(
+      find.textContaining('You brewed with Timer.Coffee in 2025'),
+      findsOneWidget,
+    );
     await tap('Open the pack');
     await tap('Next');
     expect(find.text('The Postmaster'), findsWidgets);
+    await tap('Turn over');
+    expect(
+      find.textContaining('Fig was in charge of the café mail'),
+      findsOneWidget,
+    );
     await tap('Special delivery');
     await tap('Reveal the postmark');
-    expect(find.textContaining('Brews × 1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.textContaining('Brews × 1'),
+      ),
+      findsOneWidget,
+    );
     await tap('Done');
     await tap('My album');
     expect(find.text('2025'), findsOneWidget);
@@ -245,6 +263,8 @@ void main() {
     expect(find.text('Podium'), findsWidgets);
     await tap('Next');
     expect(find.text('The Apprentice'), findsWidgets);
+    await tap('Turn over');
+    expect(find.textContaining('His first shift began'), findsOneWidget);
     await tap('My album');
     expect(find.text('Pull it out'), findsNothing);
     expect(find.text('2024'), findsOneWidget);
@@ -394,6 +414,75 @@ void main() {
     },
   );
   testWidgets(
+    'Only card and year previews offer a tap to copy the Instagram handle',
+    (t) async {
+      const handle = '@timercoffeeapp';
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final writes = <String>[];
+      var fail = false;
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (fail) throw PlatformException(code: 'denied');
+          writes.add(call.arguments['text'] as String);
+        }
+        return null;
+      });
+      final d = Diary([], [], DateTime(2027));
+      await t.pumpWidget(harness(db, const Scaffold()));
+      final ctx = t.element(find.byType(Scaffold));
+      final l = AppLocalizations.of(ctx)!;
+      for (final mode in ['card', 'year', 'invite']) {
+        final card = mode == 'card';
+        openStudio(
+          ctx,
+          d,
+          card: card ? Award(8, DateTime(2026, 4, 9), '× 5') : null,
+          invite: mode == 'invite',
+        );
+        await t.pumpAndSettle();
+        final reminder = find.textContaining(handle);
+        final frame = find
+            .ancestor(
+              of: find.byType(card ? PrintFace : SceneArt),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first;
+        expect(find.descendant(of: frame, matching: reminder), findsNothing);
+        if (mode == 'invite') {
+          expect(reminder, findsNothing);
+        } else {
+          expect(
+            find.text(
+              card ? l.wbInstagramCard(handle) : l.wbInstagramYear(handle),
+            ),
+            findsOneWidget,
+          );
+          expect(writes, card ? isEmpty : equals([handle]));
+          expect(find.text('Save PNG').hitTestable(), findsOneWidget);
+          if (card) {
+            fail = true;
+            await t.tap(reminder);
+            await t.pumpAndSettle();
+            expect(find.text(l.wbInstagramCopyError), findsOneWidget);
+            expect(writes, isEmpty);
+            fail = false;
+          }
+          await t.tap(reminder);
+          await t.pumpAndSettle();
+          expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+          expect(find.text(l.wbInstagramCopyError), findsNothing);
+        }
+        Navigator.pop(ctx);
+        await t.pumpAndSettle();
+      }
+      expect(writes, [handle, handle]);
+    },
+  );
+
+  testWidgets(
     'Each star is a brew day or a bag, and the selected format matches the print',
     (t) async {
       t.view.physicalSize = const Size(402, 874);
@@ -419,7 +508,7 @@ void main() {
         expect(
           find.text(
             shelf
-                ? 'One star for every bag on your shelf.'
+                ? 'One star for each bag you logged.'
                 : 'One star for every day you brewed.',
           ),
           findsOneWidget,
@@ -455,6 +544,99 @@ void main() {
   );
 
   testWidgets(
+    'a back issue replays only the matching story and returns to the album',
+    (t) async {
+      final router = RootStackRouter.build(
+        routes: [
+          NamedRouteDef(
+            name: 'Album',
+            path: '/',
+            builder: (_, _) => const Scaffold(
+              body: Column(children: [ArchiveStory(2024), ArchiveStory(2025)]),
+            ),
+          ),
+          for (final name in [
+            YearlyStatsStoryRoute.name,
+            YearlyStatsStory25Route.name,
+          ])
+            NamedRouteDef(
+              name: name,
+              path: '/$name',
+              builder: (_, _) => Scaffold(body: Text(name)),
+            ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await t.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router.config(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
+      await t.pumpAndSettle();
+      for (final year in [2024, 2025]) {
+        await t.tap(find.text('Replay the $year story'));
+        await t.pumpAndSettle();
+        expect(
+          router.current.name,
+          year == 2024
+              ? YearlyStatsStoryRoute.name
+              : YearlyStatsStory25Route.name,
+        );
+        router.pop();
+        await t.pumpAndSettle();
+        expect(router.current.name, 'Album');
+      }
+    },
+  );
+
+  testWidgets(
+    'Split Shift keeps the condition on the front and five dates on the back',
+    (t) async {
+      final award = Award(
+        8,
+        DateTime(2026, 1, 5),
+        '× 5',
+        trail: [0, 1, 2, 3, 4],
+      );
+      int taps = 0;
+      Future<void> render(bool back) async {
+        await t.pumpWidget(
+          harness(
+            db,
+            Scaffold(
+              body: Center(
+                child: PrintFace(award, back: back, onAbility: () => taps++),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await render(false);
+      const rule = 'On 5 different days, brew twice at least 8 hours apart.';
+      expect(find.text(rule), findsOneWidget);
+      expect(find.textContaining('Earned on '), findsOneWidget);
+      await render(true);
+      expect(find.text(rule), findsNothing);
+      final ctx = t.element(find.byType(PrintFace));
+      expect(
+        find.text(
+          award.trail
+              .map((i) => dateLabel(ctx, DateTime(2026, 1, i + 1)))
+              .join('\n'),
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Double exposure'));
+      expect(taps, 1);
+    },
+  );
+
+  testWidgets(
     'print surfaces fit every design and keep the rule and mark on private exports',
     (tester) async {
       for (final d in edition.values) {
@@ -474,7 +656,13 @@ void main() {
         );
         await tester.pump();
         expect(find.text('Timer.Coffee'), findsOneWidget);
-        expect(find.text('How to earn it'), findsOneWidget);
+        expect(find.text('How to earn it'), findsNothing);
+        final rule = ruleFor(tester.element(find.byType(PrintFace)), d);
+        expect(rule, isNotEmpty, reason: d.title);
+        expect(find.text(rule), findsOneWidget);
+        expect(find.textContaining('Earned on'), findsNothing);
+        if (d.no == 13) expect(rule, 'Brew 5 times with Hario V60.');
+        if (d.no == 25) expect(rule, 'Brew 20 times with the same recipe.');
         expect(find.text('PRIVATE STATS'), findsNothing);
         expect(tester.takeException(), isNull, reason: d.title);
       }

@@ -7,10 +7,11 @@ import '../l10n/app_localizations.dart';
 import '../services/haptics_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
+import 'fig_letter.dart';
 import 'scene_art.dart';
 import 'sound.dart';
 
-/// All three wrappers can be torn, tapped or opened using the labelled button.
+/// The same seam, gesture and accessible alternative open packs and letters.
 class Pack extends StatefulWidget {
   const Pack(
     this.year, {
@@ -18,8 +19,16 @@ class Pack extends StatefulWidget {
     required this.onOpen,
     this.onKeep,
     this.keepLabel,
-  });
+  }) : letter = false;
+
+  const Pack.letter({super.key, required this.onOpen})
+    : year = 2026,
+      letter = true,
+      onKeep = null,
+      keepLabel = null;
+
   final int year;
+  final bool letter;
   final Future<void> Function() onOpen;
   final VoidCallback? onKeep;
   final String? keepLabel;
@@ -48,7 +57,9 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
     setState(() => busy = true);
     try {
       AppHaptics.tap();
-      context.read<RecapSound?>()?.play(RecapCue.wrapper(widget.year));
+      context.read<RecapSound?>()?.play(
+        widget.letter ? RecapCue.letter : RecapCue.wrapper(widget.year),
+      );
       if (!reduced) await strip.forward().orCancel;
       if (mounted) await widget.onOpen();
     } on TickerCanceled {
@@ -60,7 +71,8 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
         );
       }
     } finally {
-      if (mounted) {
+      // Keep the seam torn while a completed sheet slides out.
+      if (mounted && ModalRoute.of(context)?.isActive != false) {
         strip.reset();
         setState(() => busy = false);
       }
@@ -102,12 +114,22 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
             }
           },
           child: SizedBox(
-            width: archive ? 232 : 390,
+            width: widget.letter
+                ? 338
+                : archive
+                ? 232
+                : 390,
             child: AspectRatio(
-              aspectRatio: archive ? 214 / 318 : 400 / 456,
+              aspectRatio: widget.letter
+                  ? 1.8
+                  : archive
+                  ? 214 / 318
+                  : 400 / 456,
               child: AnimatedBuilder(
                 animation: strip,
-                child: archive
+                child: widget.letter
+                    ? const SealedLetter()
+                    : archive
                     ? Image.asset('assets/recap26/pack-$year.webp')
                     : const SceneArt('sealed'),
                 builder: (_, art) {
@@ -151,7 +173,7 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.base),
           child: Text(
-            '$name  ·  $year',
+            widget.letter ? l.wbFromFig : '$name  ·  $year',
             style: AppTextStyles.headline.copyWith(
               color: brass,
               fontFamily: 'serif',
@@ -159,8 +181,17 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
+        if (archive)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.base),
+            child: Text(
+              l.wbArchive('$year'),
+              textAlign: TextAlign.center,
+              style: AppTextStyles.body.copyWith(color: cream),
+            ),
+          ),
         AppElevatedButton(
-          label: l.wbOpen,
+          label: widget.letter ? l.wbTear : l.wbOpen,
           onPressed: busy ? null : tear,
           isLoading: busy,
           backgroundColor: brass,

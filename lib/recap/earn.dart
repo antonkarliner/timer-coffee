@@ -3,6 +3,16 @@ import 'edition.dart';
 
 String grams(double v) => v.toStringAsFixed(v.roundToDouble() == v ? 0 : 1);
 
+// Use the very same measured tenths for text and artwork. Existing
+// prints also carry these values even if the old text rounded differently.
+String? medianDose(List<int> doses) {
+  final measured = doses.where((v) => v > 0).toList();
+  return measured.isEmpty ? null : grams(_median(measured).round() / 10);
+}
+
+String doseSummary(List<int> tenths) =>
+    '${tenths.map((v) => grams(v / 10)).join(' · ')} g';
+
 /// Scan in time order. Test each threshold against the prefix that existed at
 /// that cup. Adding later entries must never rewrite an earned print.
 Map<int, Award> earn(Diary diary) {
@@ -60,7 +70,13 @@ Map<int, Award> earn(Diary diary) {
       counts.update(id, (n) => n + 1, ifAbsent: () => 1);
     }
     final ranked = counts.keys.toList()
-      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+      ..sort((a, b) {
+        final count = counts[b]!.compareTo(counts[a]!);
+        if (count != 0) return count;
+        return year == 2025
+            ? int.parse(a).compareTo(int.parse(b))
+            : a.compareTo(b);
+      });
     final winners = ranked.take(year == 2024 ? 3 : 1);
     give(
       year == 2024 ? 113 : 114,
@@ -151,16 +167,17 @@ Map<int, Award> earn(Diary diary) {
     if (brewer != null && (brewer != 151 || cup.custom)) {
       final five = instruments.putIfAbsent(method, () => [])..add(cup);
       if (five.length == 5) {
-        final valid = five
-            .map((c) => c.dose)
-            .where((g) => g.isFinite && g > 0)
-            .toList();
-        final median = valid.isEmpty ? '' : ' · ${grams(_median(valid))} g';
+        final trail = [
+          for (final c in five)
+            c.dose.isFinite && c.dose > 0 ? (c.dose * 10).round() : 0,
+        ];
+        final dose = medianDose(trail);
+        final median = dose == null ? '' : ' · $dose g';
         give(
           brewer,
           at,
           '5 × ${edition[brewer]!.instrument!}$median',
-          trail: five.map((e) => (e.dose * 10).round()).toList(),
+          trail: trail,
         );
       }
     }
@@ -179,12 +196,13 @@ Map<int, Award> earn(Diary diary) {
       final ratio = (cup.water / cup.dose * 10).round();
       final seen = ratios.putIfAbsent((recipe, ratio), () => {});
       if (seen.contains(dose * 2) || dose.isEven && seen.contains(dose ~/ 2)) {
-        final small = seen.contains(dose * 2) ? cup.dose : cup.dose / 2;
+        final small = seen.contains(dose * 2) ? dose : dose ~/ 2;
+        final pair = [(small / 100).round(), (small / 50).round()];
         give(
           43,
           at,
-          '${grams(small)} → ${grams(small * 2)} g · 1∶${grams(ratio / 10)}',
-          trail: [(small * 10).round(), (small * 20).round()],
+          '${doseSummary(pair)} · 1∶${grams(ratio / 10)}',
+          trail: pair,
         );
       }
       seen.add(dose);
@@ -203,13 +221,11 @@ Map<int, Award> earn(Diary diary) {
         final ordered = set.toList()..sort();
         for (final mid in ordered) {
           if (mid - ordered.first >= 1000 && ordered.last - mid >= 1000) {
-            final trio = [ordered.first, mid, ordered.last];
-            give(
-              40,
-              at,
-              '${trio.map((v) => grams(v / 1000)).join(' · ')} g',
-              trail: trio.map((v) => (v / 100).round()).toList(),
-            );
+            final trio = [
+              for (final v in [ordered.first, mid, ordered.last])
+                (v / 100).round(),
+            ];
+            give(40, at, doseSummary(trio), trail: trio);
             break;
           }
         }

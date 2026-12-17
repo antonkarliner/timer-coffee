@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data' show Endian;
 
 import 'package:audio_session/audio_session.dart';
 import 'package:coffee_timer/recap/edition.dart';
@@ -59,6 +60,25 @@ class _Player extends Fake implements AudioPlayer {
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Control Group plays one audible tick per bag', () async {
+    // The local renderer writes mono, signed 16-bit PCM, 44-byte WAV header.
+    final wave = await rootBundle.load(RecapCue.ability(42).asset);
+    final rate = wave.getUint32(24, Endian.little);
+    final samples = wave.buffer.asInt16List(
+      wave.offsetInBytes + 44,
+      (wave.lengthInBytes - 44) ~/ 2,
+    );
+    final peak = samples.fold<int>(0, (p, s) => s.abs() > p ? s.abs() : p);
+    final gap = (rate * .15).round();
+    int ticks = 0, last = -gap;
+    for (var i = 0; i < samples.length; i++) {
+      if (samples[i].abs() < peak * .4) continue;
+      if (i - last >= gap) ticks++;
+      last = i;
+    }
+    expect(ticks, 5);
+  });
+
   test(
     'every cue has a bundled PCM file and every edition can play an ability',
     () async {
@@ -70,7 +90,10 @@ void main() {
           String.fromCharCodes(data.buffer.asUint8List(data.offsetInBytes, 4)),
           'RIFF',
         );
-        expect(data.lengthInBytes, inInclusiveRange(4096, 100000));
+        expect(
+          data.lengthInBytes,
+          inInclusiveRange(4096, 44 + 24000 * 2 * 215 ~/ 100),
+        );
       }
       expect(
         edition.keys.map(RecapCue.ability).toSet().length,
@@ -79,6 +102,7 @@ void main() {
       expect(RecapCue.ability(1), RecapCue.dawn);
       expect(RecapCue.ability(18), RecapCue.espresso);
       expect(RecapCue.ability(25), RecapCue.regular);
+      expect(RecapCue.ability(42), RecapCue.lineup);
       expect(RecapCue.ability(11), RecapCue.woodpecker);
       expect(RecapCue.ability(13), RecapCue.fineStream);
       expect(RecapCue.ability(15), RecapCue.frenchPress);
@@ -92,7 +116,28 @@ void main() {
       expect(RecapCue.ability(114), RecapCue.postmark);
       expect(RecapCue.ability(153), RecapCue.firstShift);
       expect(RecapCue.ability(154), RecapCue.stamp);
-      expect(RecapCue.ability(110), RecapCue.lights);
+      expect(RecapCue.ability(110), RecapCue.goodnight);
+      final newVoices = [
+        8,
+        14,
+        21,
+        40,
+        46,
+        110,
+        114,
+        121,
+        133,
+        138,
+        141,
+        151,
+        152,
+        153,
+      ].map(RecapCue.ability);
+      expect(newVoices.toSet(), hasLength(14));
+      expect(
+        newVoices,
+        isNot(anyElement(isIn([RecapCue.pin, RecapCue.turn, RecapCue.slide]))),
+      );
       expect([121, 122, 123, 126, 152].map(RecapCue.ability), [
         RecapCue.lamplight,
         RecapCue.sunCrown,

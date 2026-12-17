@@ -271,7 +271,7 @@ const edition = {
   25: Design(
     25,
     'The Regular',
-    'The usual',
+    'Twenty cups',
     'Recipes',
     'Illustrated',
     0xff491e24,
@@ -342,7 +342,7 @@ const edition = {
   ),
   110: Design(
     110,
-    'Sunkeeper',
+    'Starkeeper',
     'Night sky',
     'Keepsakes',
     'SIGNATURE FOIL',
@@ -452,7 +452,7 @@ const edition = {
   138: Design(
     138,
     'Turning Tide',
-    'Turn over',
+    'Flip the pot',
     'Brewers',
     'Illustrated',
     0xff083c4e,

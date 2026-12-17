@@ -87,7 +87,7 @@ class _CafeStoryState extends State<CafeStory> {
       playLabel: l.wbPlay,
       onClose: widget.close,
       onFinished: widget.finish,
-      accessory: const RecapSoundButton(),
+      accessory: const RecapSoundButton(labelWhenMuted: true),
       onPausedChanged: (value) {
         paused = value;
         if (paused) sound?.stop();
@@ -278,7 +278,7 @@ class _CafeStoryState extends State<CafeStory> {
         primary = l.wbPet;
       case 'pet':
         title = l.wbSix;
-        body = '★★★★★  ✦';
+        body = '★★★★★★';
         primary = l.wbEnter;
       case 'toast':
         title = l.wbToast;

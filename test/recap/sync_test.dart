@@ -6,6 +6,8 @@ import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/recap/album.dart';
 import 'package:coffee_timer/recap/album_sync.dart';
 import 'package:coffee_timer/recap/diary.dart';
+import 'package:coffee_timer/recap/letters.dart';
+import 'package:coffee_timer/recap/edition.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +115,87 @@ void main() {
     {},
     {},
     false,
+  );
+  test(
+    'an offline letter cannot unseal a different remote letter at the same index',
+    () async {
+      final member = winterAlbum(phone());
+      await member.collect();
+      final sealed = member.contents(0);
+      final first = member.opening.map((e) => e.no).toList();
+      remote.offline = true;
+      final db = phone();
+      final other = Album(
+        db,
+        Diary(
+          [
+            for (final m in brewerCards.keys.take(12))
+              for (int i = 1; i <= 5; i++)
+                Cup(DateTime(2026, 1, i, 7, brewerCards[m]!), m, m, 15, 250),
+          ],
+          [],
+          DateTime(2026, 12, 24),
+        ),
+        {},
+        {},
+        {},
+        false,
+      );
+      await other.collect();
+      final letter = await other.openLetter(0);
+      await other.sync();
+      expect(letter, isNotEmpty);
+      expect(letter.toSet().intersection(sealed.toSet()), isEmpty);
+      remote.offline = false;
+      await other.sync();
+      expect(other.confirmed, isTrue);
+      expect(remote.rows.containsKey(FigPost.mark('read', 0)), isFalse);
+      for (final a in [other, await Album.load(phone(), 'en')]) {
+        expect(a.opening.map((e) => e.no), first);
+        expect(a.nextLetter, 0);
+        expect(a.visible.map((e) => e.no), containsAll(letter));
+        expect(
+          a.visible.map((e) => e.no).toSet().intersection(sealed.toSet()),
+          isEmpty,
+        );
+      }
+    },
+  );
+  test(
+    'a previously opened print survives in a partially overlapping envelope',
+    () async {
+      final member = winterAlbum(phone());
+      await member.collect();
+      final first = member.contents(0);
+      expect(first, contains(2));
+      remote.offline = true;
+      final other = Album(
+        phone(),
+        Diary(
+          [
+            for (int i = 1; i <= 10; i++)
+              Cup(DateTime(2026, 1, i, 21), 'v60', 'late', 15, 250),
+          ],
+          [],
+          DateTime(2026, 12, 24),
+        ),
+        {},
+        {},
+        {},
+        false,
+      );
+      await other.collect();
+      expect(other.opening.map((e) => e.no), contains(2));
+      remote.offline = false;
+      await other.sync();
+      expect(other.confirmed, true);
+      final restored = await Album.load(phone(), 'en');
+      expect(restored.visible.map((e) => e.no), contains(2));
+      expect(restored.nextLetter, 0);
+      expect(restored.contents(0), first.where((n) => n != 2));
+      expect(await restored.openLetter(0), first.where((n) => n != 2));
+      await restored.sync();
+    },
   );
   test(
     'fresh install restores sealed originals and two independent back issues without a diary',

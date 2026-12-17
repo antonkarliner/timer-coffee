@@ -4,6 +4,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
+import 'diary.dart';
 import 'edition.dart';
 
 enum RecapCue {
@@ -22,10 +23,20 @@ enum RecapCue {
   dawn,
   espresso,
   regular,
-  grind,
   stamp,
   rustle,
-  tick,
+  shift,
+  weigh,
+  balance,
+  press,
+  valve,
+  gate,
+  flipPot,
+  branch,
+  lift,
+  goodnight,
+  singleCup,
+  letter,
   grandPrix,
   podium,
   firstShift,
@@ -58,6 +69,7 @@ enum RecapCue {
   sunCrown,
   forest,
   binding,
+  lineup,
   wings;
 
   String get asset {
@@ -71,35 +83,45 @@ enum RecapCue {
     _ => tear,
   };
 
+  static RecapCue forAward(Award card) =>
+      card.singleShift ? singleCup : ability(card.no);
+
   /// Permanent print numbers, shared with the album and archive.
   static RecapCue ability(int no) => switch (no) {
     1 => dawn,
     2 => owl,
     3 => bell,
-    4 || 141 || 145 || 146 || 147 => foil,
+    4 || 145 || 146 || 147 => foil,
+    141 => lift,
     5 => bike,
     6 => pour,
     7 => curtains,
-    8 || 40 || 42 => tick,
+    8 => shift,
+    40 => weigh,
+    42 => lineup,
     9 || 134 => toast,
     10 => commute,
     11 => woodpecker,
     12 || 112 || 148 => wings,
     13 => fineStream,
-    14 || 21 || 133 => pin,
+    14 => press,
+    21 => valve,
+    133 => gate,
     15 => frenchPress,
     16 => decant,
     17 => moka,
     18 => espresso,
     20 => fold,
-    22 || 49 || 149 || 151 => rustle,
+    22 || 49 || 149 => rustle,
+    151 => branch,
     24 => phin,
     25 => regular,
     41 => triptych,
     43 => cupSizes,
-    46 => grind,
+    46 => balance,
     109 => purr,
-    110 || 140 => lights,
+    110 => goodnight,
+    140 => lights,
     111 => firstCup,
     113 => podium,
     114 => postmark,
@@ -109,7 +131,7 @@ enum RecapCue {
     126 => binding,
     136 => crease,
     137 => honey,
-    138 => turn,
+    138 => flipPot,
     139 => rain,
     143 => afterRain,
     144 => dip,

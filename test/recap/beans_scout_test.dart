@@ -145,6 +145,9 @@ void main() {
         }
         expect(tabs.activeIndex, 1);
         expect(find.byType(BeansExplore, skipOffstage: false), findsOneWidget);
+        expect(scout, findsNothing);
+        expect((await Album.load(db, 'en')).cards.containsKey(112), isFalse);
+        await tap('Pick up the feather');
         expect(scout, findsOneWidget);
         final saved = (await Album.load(db, 'en')).cards[112]!.encode();
         if (feather) {
@@ -165,7 +168,11 @@ void main() {
         await tap('My Beans');
         await tap('Explore');
         expect(scout, findsNothing);
+        expect(find.text('Pick up the feather'), findsNothing);
         expect((await Album.load(db, 'en')).cards[112]!.encode(), saved);
+        // Let Drift retire the last Explore subscription before closing the DB.
+        await t.pumpWidget(const SizedBox.shrink());
+        await t.pump(Duration.zero);
       },
     );
   }

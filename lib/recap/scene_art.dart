@@ -159,13 +159,26 @@ class Sky extends CustomPainter {
   final List<int> days;
   final double progress;
   final bool snow, foil;
+
+  // Preserve the seeded height and order of each light while fitting the
+  // entire sparkle inside the round medallion on both sides of the card.
+  static Offset foilPoint(double u, double v) {
+    final y = .04 + v * .247;
+    final half = math.sqrt(.47 * .47 - (y - .5) * (y - .5));
+    return Offset(.5 + (2 * u - 1) * half, y);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final brush = Paint()..color = cream;
     for (int j = 0; j < (snow ? 42 : days.length); j++) {
       final r = math.Random((snow ? j : days[j] * 773 + j) * 431 + 17);
-      final x = (.04 + r.nextDouble() * .92) * size.width;
-      double y = (.025 + r.nextDouble() * (foil ? .262 : .208)) * size.height;
+      final u = r.nextDouble(), v = r.nextDouble();
+      final point = foil
+          ? foilPoint(u, v)
+          : Offset(.04 + u * .92, .025 + v * .208);
+      final x = point.dx * size.width;
+      double y = point.dy * size.height;
       if (snow) y = (r.nextDouble() + progress * .33) % 1 * size.height * .92;
       if (!snow &&
           !foil &&

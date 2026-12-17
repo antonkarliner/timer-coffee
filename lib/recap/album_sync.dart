@@ -55,9 +55,13 @@ class AlbumSync {
       if (!signedIn(db)) return false;
       final rows = await db.select(db.recapPrints).get();
       final before = {for (final p in rows) p.editionKey: p};
+      // Until the server accepts our Host, local ordinals could describe
+      // completely different letters. First reconcile the immutable deal.
+      final pendingHost = before[FigPost.hostKey]?.cloudRevision == null;
       final changes = [
         for (final p in rows)
           if ((p.cloudRevision == null || p.pinEdit != null) &&
+              (!pendingHost || !FigPost.ordinal(p.editionKey)) &&
               _valid(p.editionKey, p.snapshot))
             {
               'edition_key': p.editionKey,
@@ -83,17 +87,27 @@ class AlbumSync {
         return result;
       }
 
-      List response;
-      try {
-        response = await send(changes);
-      } on PostgrestException catch (error) {
-        if (error.code != '23514') rethrow;
-        final legacy = changes.where((r) {
-          final key = r['edition_key'] as String;
-          return _marker(key) || key.contains(':wb.');
-        }).toList();
-        if (legacy.length == changes.length) rethrow;
-        response = await send(legacy);
+      // A server can support letters but not yet partial letters. Keep
+      // syncing everything it accepts without losing the remaining queue.
+      var supported = changes;
+      late List response;
+      while (true) {
+        try {
+          response = await send(supported);
+          break;
+        } on PostgrestException catch (error) {
+          if (error.code != '23514') rethrow;
+          final hasSeen = supported.any(
+            (r) => (r['edition_key'] as String).startsWith('2026:seen.'),
+          );
+          final fallback = supported.where((r) {
+            final key = r['edition_key'] as String;
+            if (hasSeen) return !key.startsWith('2026:seen.');
+            return _marker(key) || key.contains(':wb.');
+          }).toList();
+          if (fallback.length == supported.length) rethrow;
+          supported = fallback;
+        }
       }
       if (!signedIn(db)) return false;
       final remote = <String, RecapPrint>{};
@@ -112,17 +126,53 @@ class AlbumSync {
       }
 
       // Never hold a SQLite transaction open across the network.
-      return await db.transaction(() async {
+      var retryMail = false;
+      final ok = await db.transaction(() async {
         if (!signedIn(db)) return false;
         final current = {
           for (final p in await db.select(db.recapPrints).get())
             p.editionKey: p,
         };
         if (!signedIn(db)) return false;
+        final retained = remote[FigPost.hostKey]?.snapshot;
+        final localHost = current[FigPost.hostKey]?.snapshot;
+        if (retained != null && localHost != null && retained != localHost) {
+          final rekeyed = FigPost.transfer({
+            for (final p in current.values) p.editionKey: p.snapshot,
+          }, retained);
+          final old = current.keys.where(FigPost.ordinal).toList();
+          await (db.delete(
+            db.recapPrints,
+          )..where((p) => p.editionKey.isIn(old))).go();
+          for (final k in old) {
+            current.remove(k);
+          }
+          for (final e in rekeyed.entries) {
+            if (remote.containsKey(e.key)) continue;
+            await db
+                .into(db.recapPrints)
+                .insert(
+                  RecapPrintsCompanion.insert(
+                    editionKey: e.key,
+                    snapshot: e.value,
+                  ),
+                  mode: InsertMode.insertOrIgnore,
+                );
+            retryMail = true;
+          }
+        } else if (retained != null && pendingHost) {
+          retryMail = current.keys.any(
+            (key) => FigPost.ordinal(key) && !remote.containsKey(key),
+          );
+        }
         await db.batch((b) {
           for (final entry in remote.entries) {
             final key = entry.key, server = entry.value, local = current[key];
-            if (local == null && before.containsKey(key)) continue;
+            if (local == null &&
+                before.containsKey(key) &&
+                !FigPost.ordinal(key)) {
+              continue;
+            }
             if ((local?.cloudRevision ?? 0) > server.cloudRevision!) continue;
             // Another tap while we were waiting belongs to the next batch.
             final changed =
@@ -145,6 +195,8 @@ class AlbumSync {
         return signedIn(db) &&
             changes.every((c) => remote.containsKey(c['edition_key']));
       });
+      if (retryMail && signedIn(db)) return await _transfer(db, null);
+      return ok;
     } catch (_) {
       // The persisted rows are the retry queue. Never log the payload.
       return false;

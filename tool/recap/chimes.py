@@ -1,6 +1,6 @@
 """Edit the CC0 café recordings into short, local mono effects.
 
-Run python3 tool/recap/chimes.py --download --preview with FFmpeg on PATH.
+Run python3 tool/recap/chimes.py --download --preview with NumPy and FFmpeg on PATH.
 The app only needs the checked-in WAVs. Downloads are opt-in and hash-checked.
 """
 import argparse
@@ -13,6 +13,8 @@ import subprocess
 import sys
 import urllib.request
 import wave
+
+from ability_mixes import mixes
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = json.loads(Path(__file__).with_name("sound_sources.json").read_text())
@@ -83,7 +85,9 @@ CUTS = {
     "paper": (-26, [clip(772976, 1.06, 1.12, speed=1.05, tail=.12)]),
     "purr": (-22, [clip(473696, 8.86, 2.04, fade=.115, tail=.23,
                            eq="highpass=f=70,equalizer=f=290:t=q:w=.65:g=6,lowpass=f=2600")]),
-    "toast": (-25, [clip(835819, .444, .67, speed=.92)]),
+    "toast": (-25, [clip(547489, 4.292, .67, speed=.89, tail=.14,
+                         eq="highpass=f=110,lowpass=f=6200"),
+                     clip(835819, 1.57, .57, db=-11, speed=.82)]),
     "lights": (-27, [clip(336664, 44.98, 1.98, speed=.62, fade=.032, tail=.48)]),
     "gift": (-26, [clip(716928, .16, .89, speed=.87, fade=.048, tail=.19),
                      clip(614833, 0, 1.04, at=.46, speed=.72, db=-4, fade=.001, tail=.26)]),
@@ -190,6 +194,7 @@ CUTS = {
                        clip(677352, 5.79, 1.14, at=.35, speed=.90, tail=.14),
                        clip(433862, 27.64, .48, at=1.37, db=-3, tail=.11,
                             eq="highpass=f=165,lowpass=f=5200")]),
+    "lineup": (-28, [clip(468081, .006, 1.31, speed=.87, tail=.09)]),
 }
 
 
@@ -202,14 +207,16 @@ def main():
     args.cache.mkdir(parents=True, exist_ok=True)
     paths = {int(key): source(args.cache, key, args.download) for key in SOURCES}
     reel = []
-    for name, (level, layers) in CUTS.items():
-        samples = render(paths, layers, level)
+    originals = {name: render(paths, layers, level) for name, (level, layers) in CUTS.items()}
+    sounds = {name: take for name, take in originals.items() if name not in ("tick", "grind")}
+    sounds.update(mixes(originals, RATE))
+    for name, samples in sounds.items():
         write(ROOT / "assets" / "recap26" / f"{name}.wav", samples)
         print(f"{len(reel)/RATE:5.2f}s  {name:9s}  {len(samples)/RATE:.2f}s")
         reel.extend(samples)
         reel.extend([0] * round(.30 * RATE))
     if args.preview:
-        write(ROOT / "artifacts" / "cafe-sounds-v3.wav", reel)
+        write(ROOT / "artifacts" / "cafe-sounds-v4.wav", reel)
 
 
 if __name__ == "__main__":

@@ -85,8 +85,12 @@ class StoryToolbar extends StatelessWidget {
                 icon: const Icon(Icons.chevron_right),
                 onPressed: onNext,
               ),
-              const Spacer(),
-              ?accessory,
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: accessory,
+                ),
+              ),
               IconButton(
                 tooltip: loc.closeButtonTooltip,
                 icon: const Icon(Icons.close),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -37,23 +36,23 @@ List<String> _details(BuildContext context, Album album, Award a) {
       '${time(minute)} – ${time(minute + span)}';
   String rule() => ruleFor(context, a.design);
   final trail = a.trail;
-  final month = a.refs.isEmpty ? null : int.tryParse(a.refs.first);
+
   return switch (a.no) {
     109 => [l.wbSigned],
-    110 => [a.refs.contains('shelf') ? l.wbShelf : l.wbSun],
+    110 => [skyNote(l, a)],
     111 => [l.wbFirst, dateLabel(context, a.at)],
-    153 => [for (final day in trail.toSet()) date(day)],
-    154 => [
-      if (trail.isNotEmpty)
-        '${dateLabel(context, a.at)}  ·  ${l.wbBrew} × ${trail.first}',
+    7 => [l.wbSleepDetail],
+    153 => [
+      l.wbApprentice,
+      if (a.singleShift) l.wbJustOne,
+      for (final day in trail.toSet()) date(day),
     ],
+    154 => [l.wbPostmaster, '${l.wbDays} ${a.value}'],
     113 => [
       for (var i = 0; i < a.refs.length && i < trail.length; i++)
         '№ ${i + 1}   ${(album.active ? album.labels[a.refs[i]] : null) ?? l.unknownRecipe}  × ${trail[i]}',
     ],
-    114 when month != null && month >= 1 && month <= 12 => [
-      DateFormat.MMMM(l.localeName).format(DateTime(a.design.year, month)),
-    ],
+    114 => [l.wbMailStory],
     41 when a.refs.isNotEmpty => [
       bag(0),
       for (final id in a.refs.skip(1))
@@ -82,14 +81,11 @@ Future<void> reveal(
   Album album,
   Award a, {
   VoidCallback? onReplay,
+  VoidCallback? onCover,
 }) async {
   final l = AppLocalizations.of(context)!;
   final data = _details(context, album, a);
-  final stat = switch (a.no) {
-    153 || 114 => '${l.wbBrew} ${a.value}',
-    154 => '${l.wbDays} ${a.value}',
-    _ => a.value,
-  };
+  final stat = cardStat(context, a);
   int replay = 0;
   bool covered = a.no == 154;
   await showModalBottomSheet<void>(
@@ -112,7 +108,7 @@ Future<void> reveal(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  a.design.power,
+                  abilityName(l, a.design),
                   style: AppTextStyles.headline,
                   textAlign: TextAlign.center,
                 ),
@@ -176,7 +172,11 @@ Future<void> reveal(
                       label: l.wbAgain,
                       icon: Icons.replay,
                       onPressed: () {
-                        if (a.no != 154) onReplay?.call();
+                        if (a.no == 154) {
+                          onCover?.call();
+                        } else {
+                          onReplay?.call();
+                        }
                         set(() {
                           replay++;
                           covered = a.no == 154;

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:share_plus/share_plus.dart';
 
@@ -84,19 +87,26 @@ class _StudioState extends State<_Studio> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _sheet);
+
+  Widget _sheet(BuildContext context, BoxConstraints bounds) {
     final l = AppLocalizations.of(context)!, card = widget.card;
     final d = widget.diary;
     final seal = initials.trim().toUpperCase();
     final invite = widget.invite;
     final art = invite ? 'raised' : 'lights';
-    // Keep the preview and controls together. Export remains 1080 px wide.
-    final available =
-        MediaQuery.sizeOf(context).height -
-        MediaQuery.paddingOf(context).vertical;
-    final maxPreview = story
-        ? ((available - 288) * 9 / 16).clamp(160.0, 300.0)
-        : 300.0;
+    // Size only the preview. The full-resolution capture is independent
+    // of the handle, safe areas and controls in the rest of the sheet.
+    final ratio = card != null
+        ? 3 / 5
+        : story
+        ? 9 / 16
+        : 4 / 5;
+    final available = bounds.maxHeight - MediaQuery.paddingOf(context).vertical;
+    final controls = bounds.maxWidth < 360 ? 368.0 : 336.0;
+    final maxPreview = invite
+        ? 300.0
+        : ((available - controls) * ratio).clamp(112.0, 300.0);
     final publicStats = [
       if (d.cups.isNotEmpty) (l.wbBrew, d.cups.length),
       if (d.days.isNotEmpty) (l.wbDays, d.days.length),
@@ -123,9 +133,19 @@ class _StudioState extends State<_Studio> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: maxPreview),
                 child: card != null
-                    ? RepaintBoundary(
-                        key: frame,
-                        child: PrintFace(card, stats: stats, seal: seal),
+                    ? FittedBox(
+                        child: SizedBox(
+                          width: 300,
+                          child: RepaintBoundary(
+                            key: frame,
+                            child: PrintFace(
+                              card,
+                              stats: stats,
+                              seal: seal,
+                              forExport: true,
+                            ),
+                          ),
+                        ),
                       )
                     : AspectRatio(
                         aspectRatio: story ? 9 / 16 : 4 / 5,
@@ -252,9 +272,11 @@ class _StudioState extends State<_Studio> {
             ],
             LabeledField(
               label: l.wbSeal,
+              labelInsideField: !invite,
               maxLength: 3,
               onChanged: (v) => setState(() => initials = v),
             ),
+            if (!invite) _InstagramReminder(card: card != null),
             AppElevatedButton(
               label: '${l.save} PNG',
               icon: Icons.download_outlined,
@@ -263,6 +285,100 @@ class _StudioState extends State<_Studio> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The whole row copies the username. It lives outside the PNG boundary.
+class _InstagramReminder extends StatefulWidget {
+  const _InstagramReminder({required this.card});
+  final bool card;
+
+  @override
+  State<_InstagramReminder> createState() => _InstagramReminderState();
+}
+
+class _InstagramReminderState extends State<_InstagramReminder> {
+  static const _handle = '@timercoffeeapp';
+  Timer? _reset;
+  bool? _copied;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    bool success;
+    try {
+      await Clipboard.setData(const ClipboardData(text: _handle));
+      success = true;
+    } catch (_) {
+      success = false;
+    }
+    if (!mounted) return;
+    _reset?.cancel();
+    setState(() => _copied = success);
+    _reset = Timer(const Duration(seconds: 3), () {
+      setState(() => _copied = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    final message = widget.card
+        ? l.wbInstagramCard(_handle)
+        : l.wbInstagramYear(_handle);
+    final parts = message.split(_handle);
+    // Keep @ on the left in RTL paragraphs without copying direction marks.
+    final handle = Directionality.of(context) == TextDirection.rtl
+        ? '\u2066$_handle\u2069'
+        : _handle;
+    final copy = MaterialLocalizations.of(context).copyButtonLabel;
+    return Semantics(
+      liveRegion: _copied != null,
+      onTapHint: '$copy $handle',
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        horizontalTitleGap: AppSpacing.sm,
+        minLeadingWidth: AppIconSize.medium,
+        leading: const FaIcon(
+          FontAwesomeIcons.instagram,
+          size: AppIconSize.medium,
+        ),
+        title: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: parts.first),
+              TextSpan(
+                text: handle,
+                style: AppTextStyles.caption.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              TextSpan(text: parts.last),
+            ],
+          ),
+          style: AppTextStyles.caption.copyWith(color: colors.onSurfaceVariant),
+        ),
+        subtitle: _copied == false
+            ? Text(
+                l.wbInstagramCopyError,
+                style: AppTextStyles.caption.copyWith(color: colors.error),
+              )
+            : null,
+        trailing: Icon(
+          _copied == true ? Icons.check_rounded : Icons.copy_rounded,
+          semanticLabel: _copied == true ? l.wbInstagramCopied : copy,
+          size: AppIconSize.small,
+          color: colors.primary,
+        ),
+        onTap: _copy,
       ),
     );
   }
