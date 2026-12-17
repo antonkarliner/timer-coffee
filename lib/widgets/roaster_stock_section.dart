@@ -5,7 +5,6 @@ import 'package:coffee_timer/models/bean_recommendation_model.dart';
 import 'package:coffee_timer/providers/recommendation_provider.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/clients/roaster_stock_client.dart';
-import 'package:coffee_timer/services/feature_flags/feature_flags_repository.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/utils/country_names.dart';
 import 'package:coffee_timer/utils/stock_attribute_labels.dart';
@@ -21,10 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// beans the roaster currently sells, fetched from the public
 /// `get_roaster_stock` RPC.
 ///
-/// Renders NOTHING unless the feature is available (the `bean_recommendations`
-/// flag or `FOR_YOU_DEBUG`) and the fetch came back with at least one item —
-/// no skeleton, no spinner, no empty and no error state, exactly like the
-/// Hub's "For you" card. When the flag is off it also makes no network call.
+/// Stays hidden while loading, on errors and when no stock is available.
 ///
 /// The client and the sign-in lookup are injectable so tests can fake them;
 /// defaults read the real Supabase session.
@@ -88,26 +84,10 @@ class _RoasterStockSectionState extends State<RoasterStockSection> {
   /// [_collapsedCount] cards; expanding reveals everything fetched.
   bool _expanded = false;
 
-  /// Whether the feature is available, read the way
-  /// `settings_privacy_data_screen.dart` reads it.
-  bool get _featureAvailable {
-    final flags = context.watch<Map<String, bool>?>();
-    return const bool.fromEnvironment('FOR_YOU_DEBUG') ||
-        (flags?[FeatureFlagKeys.beanRecommendations] ?? false);
-  }
-
   @override
   void initState() {
     super.initState();
     // After the first frame, never inside build.
-    _scheduleLoad();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The feature flag is watched in build; when it flips on while the
-    // section is mounted, this re-schedules the (still once-per-slug) load.
     _scheduleLoad();
   }
 
@@ -124,15 +104,10 @@ class _RoasterStockSectionState extends State<RoasterStockSection> {
     });
   }
 
-  /// One fetch per slug. Quietly does nothing when the feature is off —
-  /// hidden sections must not touch the network.
+  /// One fetch per slug.
   Future<void> _loadOnce() async {
     final slug = widget.slug;
     if (_loadedSlug == slug || _loading) return;
-    final flags = context.read<Map<String, bool>?>();
-    final available = const bool.fromEnvironment('FOR_YOU_DEBUG') ||
-        (flags?[FeatureFlagKeys.beanRecommendations] ?? false);
-    if (!available) return;
     _loadedSlug = slug;
     _loading = true;
     try {
@@ -152,7 +127,6 @@ class _RoasterStockSectionState extends State<RoasterStockSection> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_featureAvailable) return const SizedBox.shrink();
     final items = _result?.items ?? const <RoasterStockItem>[];
     // Loading, error and empty all render nothing — no spinner, no empty
     // state, no error text.

@@ -18,6 +18,7 @@ import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/coffee_beans/coffee_beans_grid_view.dart';
 import 'package:coffee_timer/widgets/coffee_beans/for_you_bean_tile.dart';
 import 'package:coffee_timer/widgets/for_you_sheet.dart';
+import 'package:coffee_timer/widgets/roasters/roaster_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,7 +76,6 @@ class _CountingProvider extends RecommendationProvider {
   _CountingProvider({
     required super.client,
     required super.currentUserId,
-    required super.featureFlagEnabled,
     required super.countryCodeLookup,
     required super.prefs,
   });
@@ -138,7 +138,6 @@ Future<RecommendationProvider> _readyProvider(
   final provider = RecommendationProvider(
     client: client,
     currentUserId: () => 'user-1',
-    featureFlagEnabled: () => true,
     countryCodeLookup: (_) async => 'DE',
     prefs: prefs,
   );
@@ -178,15 +177,26 @@ Widget _app({
 
 class _Directory extends RoastersProvider {
   @override
-  Future<ExploreRoasters> loadExplore(int day) async => const ExploreRoasters(
+  Future<ExploreRoasters> loadExplore(int day) async => ExploreRoasters(
+    country: 'France',
     candidates: [
-      RoasterProfileModel(
+      const RoasterProfileModel(
+        country: 'France',
         id: '1',
         slug: 'ridge',
         coffeeRoasterId: 1,
         roasterName: 'Ridge',
         isActive: true,
       ),
+      for (var i = 0; i < 16; i++)
+        RoasterProfileModel(
+          id: 'extra-$i',
+          slug: 'extra-$i',
+          coffeeRoasterId: i + 2,
+          roasterName: 'Extra $i',
+          country: i.isEven ? 'Italy' : 'France',
+          isActive: true,
+        ),
     ],
   );
 }
@@ -195,6 +205,7 @@ void main() {
   Future<_RecordingStackRouter> openExplore(
     WidgetTester tester, {
     RecommendationProvider? recommendations,
+    double scale = 1,
   }) async {
     tester.view.physicalSize = const Size(375, 750);
     tester.view.devicePixelRatio = 1;
@@ -207,11 +218,9 @@ void main() {
         stateHash: 0,
         child: _app(
           recommendations: recommendations,
+          textScaler: TextScaler.linear(scale),
           home: MultiProvider(
             providers: [
-              Provider<Map<String, bool>>.value(
-                value: {'bean_recommendations': recommendations != null},
-              ),
               ChangeNotifierProvider(create: (_) => CoffeeBeansController()),
               ChangeNotifierProvider<RoastersProvider>(
                 create: (_) => _Directory(),
@@ -227,6 +236,84 @@ void main() {
     await tester.pumpAndSettle();
     return router;
   }
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('Explore aligns mixed title lengths at scale $scale', (
+      tester,
+    ) async {
+      final recommendations = await _readyProvider(
+        _FakeRecommendationClient([
+          const BeanRecommendation(
+            stockId: 'a',
+            beanName: 'Café Bogota',
+            roasterName: 'Dose',
+            flavorFamilies: ['chocolate', 'caramel_sweet'],
+          ),
+          _pick('b', name: 'Coffee beans | Peru Red Caturra', roaster: 'Muwad'),
+          _pick('c', name: 'Bogota', roaster: 'Ritual'),
+        ]),
+      );
+      await openExplore(tester, recommendations: recommendations, scale: scale);
+      final cards = find.byType(Card);
+      expect(cards, findsNWidgets(3));
+      final first = tester.getRect(cards.first);
+      for (final i in [1, 2]) {
+        final next = tester.getRect(cards.at(i));
+        expect(next.top, first.top);
+        expect(next.bottom, first.bottom);
+      }
+      expect(
+        tester.getTopLeft(find.text('Dose')).dy,
+        closeTo(tester.getTopLeft(find.text('Muwad')).dy, 0.01),
+      );
+      expect(tester.takeException(), isNull);
+      if (scale == 1) expect(find.byType(RoasterTile), findsNWidgets(3));
+    });
+  }
+
+  testWidgets('Explore fills the screen with roasters when picks are empty', (
+    tester,
+  ) async {
+    final recommendations = await _readyProvider(_FakeRecommendationClient([]));
+    final router = await openExplore(tester, recommendations: recommendations);
+    expect(find.text('Picked for you'), findsNothing);
+    final tiles = find.byType(RoasterTile);
+    expect(tester.widget<RoasterTile>(tiles.first).roaster.country, 'France');
+    expect(tester.getBottomLeft(tiles.last).dy, greaterThanOrEqualTo(750));
+    await tester.tap(find.text('Your taste profile'));
+    await tester.pumpAndSettle();
+    expect(router.pushedRoute, isA<TasteProfileRoute>());
+    await recommendations.setOptedOut(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Your taste profile'), findsNothing);
+    expect(tester.getBottomLeft(tiles.last).dy, greaterThanOrEqualTo(750));
+  });
+
+  testWidgets('Explore loads picks on its first visit without any flags', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final recommendations = RecommendationProvider(
+      client: _FakeRecommendationClient([
+        _pick('a', name: 'Kii', roaster: 'Dose'),
+      ]),
+      currentUserId: () => 'user-1',
+      countryCodeLookup: (_) async => 'FR',
+      prefs: await SharedPreferences.getInstance(),
+    );
+    addTearDown(recommendations.dispose);
+    expect(recommendations.state, RecommendationState.idle);
+    await openExplore(tester, recommendations: recommendations);
+    expect(find.text('Picked for you'), findsOneWidget);
+    expect(find.text('Kii'), findsOneWidget);
+    await recommendations.dismiss('a');
+    await tester.pumpAndSettle();
+    expect(find.text('Picked for you'), findsNothing);
+    expect(
+      tester.getBottomLeft(find.byType(RoasterTile).last).dy,
+      greaterThanOrEqualTo(750),
+    );
+  });
 
   testWidgets('Explore bookmarks a pick and opens an editable bag from Saved', (
     tester,
@@ -310,7 +397,6 @@ void main() {
       RecommendationProvider create() => RecommendationProvider(
         client: _FakeRecommendationClient([]),
         currentUserId: () => owner,
-        featureFlagEnabled: () => true,
         countryCodeLookup: (_) async => null,
         prefs: prefs,
       );
@@ -666,7 +752,6 @@ void main() {
         final provider = _CountingProvider(
           client: client,
           currentUserId: () => 'user-1',
-          featureFlagEnabled: () => true,
           countryCodeLookup: (_) async => 'DE',
           prefs: prefs,
         );

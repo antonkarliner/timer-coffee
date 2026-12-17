@@ -9,7 +9,6 @@ import '../../l10n/app_localizations.dart';
 import '../../models/bean_recommendation_model.dart';
 import '../../providers/recommendation_provider.dart';
 import '../../services/analytics_service.dart';
-import '../../services/feature_flags/feature_flags_repository.dart';
 import '../../services/personal_recipe_discovery.dart';
 import '../../services/settings_analytics.dart';
 import '../../theme/design_tokens.dart';
@@ -25,14 +24,6 @@ import '../../widgets/smart_back_button.dart';
 @RoutePage()
 class SettingsPrivacyDataScreen extends StatelessWidget {
   const SettingsPrivacyDataScreen({super.key});
-
-  /// Keeps the generated parameterless route intact while allowing widget
-  /// tests to exercise the build-time debug tool.
-  @visibleForTesting
-  static bool? forYouDebugOverride;
-
-  static bool get _forYouDebug =>
-      forYouDebugOverride ?? const bool.fromEnvironment('FOR_YOU_DEBUG');
 
   String _debugSubtitle(RecommendationProvider provider) {
     final at = provider.lastGenerateAt?.toLocal();
@@ -116,12 +107,7 @@ class SettingsPrivacyDataScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final analytics = context.watch<AnalyticsService>();
     final discovery = context.watch<PersonalRecipeDiscovery?>();
-    final flags = context.watch<Map<String, bool>?>();
-    final suggestionsAvailable =
-        _forYouDebug || (flags?[FeatureFlagKeys.beanRecommendations] ?? false);
-    final recommendations = suggestionsAvailable
-        ? context.watch<RecommendationProvider>()
-        : null;
+    final recommendations = context.watch<RecommendationProvider?>();
     recommendations?.ensurePreferenceLoaded();
 
     return SettingsPageScaffold(
@@ -181,7 +167,7 @@ class SettingsPrivacyDataScreen extends StatelessWidget {
               else
                 const SizedBox.shrink(),
               // Debug tools use hard-coded English, like DebugNotificationPanel.
-              if (_forYouDebug)
+              if (kDebugMode)
                 SettingsActionRow(
                   identifier: 'settingsDebugRefreshSuggestions',
                   title: 'Debug: refresh suggestions',

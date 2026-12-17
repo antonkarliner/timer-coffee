@@ -53,20 +53,20 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
     final entering = visible && !_beansVisible;
     _beansVisible = visible;
     if (!visible) return;
-    final requested = db != null && link?.take(db) == true;
-    if (requested && !_exploring) {
+    final requested = db == null ? null : link?.take(db);
+    if (requested != null && requested.index != _tabs.index) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _beansVisible && context.read<AppDatabase?>() == db) {
-          _tabs.animateTo(1);
+          _tabs.animateTo(requested.index);
         }
       });
-    } else if ((entering || requested) && _exploring) {
+    } else if ((entering || requested == BeansSection.explore) && _exploring) {
       _checkScout();
     }
   }
 
   void _selectSection() {
-    final exploring = _tabs.index == 1;
+    final exploring = _tabs.index == BeansSection.explore.index;
     if (_exploring == exploring) return;
     if (exploring) _controller.searchFocusNode.unfocus();
     setState(() {
@@ -79,7 +79,8 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this)..addListener(_selectSection);
+    _tabs = TabController(length: BeansSection.values.length, vsync: this)
+      ..addListener(_selectSection);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _controller.initialize(context);
     });
@@ -124,9 +125,9 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
                   _buildInventory(loc),
                   if (_visitedExplore)
                     BeansExplore(
-                      active: _exploring,
+                      active: _inExplore,
                       onBagAdded: () {
-                        _tabs.animateTo(0);
+                        _tabs.animateTo(BeansSection.inventory.index);
                         _controller.clearAllFilters(context);
                       },
                     ),

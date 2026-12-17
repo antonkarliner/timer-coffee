@@ -11,8 +11,9 @@ class ExploreRoasters {
 
   List<RoasterProfileModel> select(
     Iterable<String> inventory,
-    Iterable<BeanRecommendation> picks,
-  ) {
+    Iterable<BeanRecommendation> picks, {
+    int limit = 3,
+  }) {
     final names = {
       ...inventory.map(normalizeRoasterName),
       for (final item in picks) normalizeRoasterName(item.roasterName),
@@ -36,11 +37,15 @@ class ExploreRoasters {
     }
 
     if (country != null) {
-      take(candidates.where((row) => row.country == country), 2);
-      take(candidates.where((row) => row.country != country), 3);
+      // Keep about two thirds local, whether showing a preview or a full list.
+      take(
+        candidates.where((row) => row.country == country),
+        (limit * 2 / 3).ceil(),
+      );
+      take(candidates.where((row) => row.country != country), limit);
     }
     // A small market or an unknown region shouldn't leave blank slots.
-    take(candidates, 3);
+    take(candidates, limit);
     return result;
   }
 }

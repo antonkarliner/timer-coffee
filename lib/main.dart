@@ -1924,21 +1924,14 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
             ctx.read<CollectionNewBadgeService>(),
           ),
         ),
-        // Plan 017 Phase 4: bean recommendations data layer. Inert —
-        // nothing reads it yet, and the provider loads nothing on its own
-        // (the card calls ensureLoaded when it exists).
+        // Explore loads picks on first visit. Settings can load just the preference.
         ChangeNotifierProvider<RecommendationProvider>(
           create: (_) {
             final regionService = RegionService(Supabase.instance.client);
             final scope = widget.database.accountScope!;
             return RecommendationProvider(
-              debugMode: const bool.fromEnvironment('FOR_YOU_DEBUG'),
               client: SupabaseBeanRecommendationClient(scope.client),
               currentUserId: () => scope.currentUser?.id,
-              featureFlagEnabled: () =>
-                  // Build-time test switch: --dart-define=FOR_YOU_DEBUG=true.
-                  const bool.fromEnvironment('FOR_YOU_DEBUG') ||
-                  widget.featureFlagsRepository.beanRecommendations,
               countryCodeLookup: (localeCode) =>
                   regionService.getCountryCode(localeCode: localeCode),
               prefs: widget.prefs,

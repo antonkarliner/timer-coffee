@@ -133,10 +133,8 @@ Future<RecommendationProvider> _makeProvider(_FakeClient client) async {
   final provider = RecommendationProvider(
     client: client,
     currentUserId: () => 'user-1',
-    featureFlagEnabled: () => true,
     countryCodeLookup: (_) async => 'DE',
     prefs: prefs,
-    debugMode: true,
   );
   return provider;
 }

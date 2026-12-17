@@ -8,20 +8,23 @@ import '../app_router.gr.dart';
 import '../database/database.dart';
 import 'home_tab_shortcuts.dart';
 
+enum BeansSection { inventory, explore }
+
 /// Kept above the Home tabs so a lazy Beans tab can consume the request
 /// after it mounts. The request belongs only to the initiating library.
 class BeansExploreLink extends ChangeNotifier {
-  AppDatabase? _pending;
+  (AppDatabase, BeansSection)? _pending;
 
-  void request(AppDatabase db) {
-    _pending = db;
+  void request(AppDatabase db, {BeansSection section = BeansSection.explore}) {
+    _pending = (db, section);
     notifyListeners();
   }
 
-  bool take(AppDatabase db) {
-    if (_pending != db) return false;
+  BeansSection? take(AppDatabase db) {
+    final pending = _pending;
+    if (pending == null || pending.$1 != db) return null;
     _pending = null;
-    return true;
+    return pending.$2;
   }
 }
 
