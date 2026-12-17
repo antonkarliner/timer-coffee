@@ -10,7 +10,8 @@
 | Siri App Shortcuts | Recipe, method, Brew Again, Diary and Beans have localized phrases. For example, “Brew again with Timer.Coffee”. |
 | iOS 18+ Spotlight | Indexed recipe and method entities with stable IDs. Personal content uses a separate protected index. |
 | iOS 27 with a supporting compiler | Assistant-only system.open schema for the same catalog. Assistant availability depends on the device and OS. |
-| Android launcher | Start brewing, Last recipe and My beans keep their slots. Brew Again and Diary appear when available within the launcher limit. Android 8+ launchers that support pins can add a recipe from its detail screen. |
+| iOS Home Screen quick actions | Last recipe shows the recipe name and brewer icon. For personal recipes it uses a generic icon and no name when Personal recipes is off or unavailable. My Beans and Brew Diary are available even without a recent brew. |
+| Android launcher | Last recipe, My Beans, Brew Again and Brew Diary appear when available within the launcher limit. Android 8+ launchers that support pins can add a recipe from its detail screen. |
 | Android 12+ AppSearch | System-visible recipe documents with localized labels, aliases, method and a launch URL. Each launcher decides what it displays. Android pins remain limited to built-in recipes. |
 
 Android 16 AppFunctions are a public-catalog-only debug experiment. Enable them with `-PcatalogAppFunctions=true` to test search, details and amount calculation through AppFunctionManager. The release manifest excludes the service. Validate the official Jetpack toolchain, schema generation, Connected Apps enrollment and actual Gemini invocation before shipping this integration.
@@ -50,3 +51,4 @@ Before release, verify on actual devices.
 7. Switch accounts, remove the previous bag and try Brew Again. Check review values, the missing bag and the empty diary fallback.
 8. Add Last recipe and Brews today to the Home Screen, then add Brew and Brews today to the Lock Screen. Check a guest-created recipe and a saved import with Personal recipes both on and off. Verify a tap opens the live recipe exactly once after a cold launch, a rename or a change of method. Delete the recipe and check that a stale tap opens Brew.
 9. Check local midnight, a language change, right-to-left layout, larger text, and the Live Activity during an active brew.
+10. After opening the update, long-press the app icon on iOS and Android. Verify Start brewing is gone. On iPhone, brew a personal Chemex recipe and check its name and brewer. Turn off Personal recipes and check that Last recipe still opens it with no subtitle and the generic coffee maker icon. Switch libraries and check that no previous title or brewer remains.

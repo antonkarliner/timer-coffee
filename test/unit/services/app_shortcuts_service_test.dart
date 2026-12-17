@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:coffee_timer/services/app_shortcuts_service.dart';
 import 'package:flutter/foundation.dart';
@@ -26,8 +28,7 @@ void main() {
   /// Drives the Dart-side handler the plugin registers in `initialize`,
   /// the way a warm-start `launch` push arrives from native code.
   Future<void> simulateNativeLaunch(String type) {
-    return TestDefaultBinaryMessengerBinding
-        .instance.defaultBinaryMessenger
+    return TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           channel.name,
           const StandardMethodCodec().encodeMethodCall(
@@ -57,42 +58,117 @@ void main() {
     recordCalls();
     final service = AppShortcutsService();
     await service.setShortcuts(
-      startBrewingTitle: 'Start brewing',
       lastRecipeTitle: 'Last recipe',
       myBeansTitle: 'My Beans',
-      lastRecipeRoutePath: '/recipes/v60/recipe-1',
-      lastRecipeSubtitle: 'V60',
+      lastRecipe: (methodId: 'v60', name: 'V60', isCatalog: true),
+      diaryTitle: 'Brew Diary',
     );
 
     expect(channelCalls, hasLength(1));
     expect(channelCalls.single.method, 'setShortcutItems');
     expect(channelCalls.single.arguments, [
-      {'type': 'start_brewing', 'localizedTitle': 'Start brewing', 'icon': null},
       {
         'type': 'last_recipe',
         'localizedTitle': 'Last recipe',
         'localizedSubtitle': 'V60',
-        'icon': null,
+        'icon': 'coffeico_f105',
       },
-      {'type': 'my_beans', 'localizedTitle': 'My Beans', 'icon': null},
+      {
+        'type': 'my_beans',
+        'localizedTitle': 'My Beans',
+        'icon': 'coffeico_f10d',
+      },
+      {
+        'type': 'brew_diary',
+        'localizedTitle': 'Brew Diary',
+        'icon': 'coffeico_f11f',
+      },
     ]);
+  });
+
+  test(
+    'iOS hides both personal details on opt-out but keeps the action',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      recordCalls();
+      final service = AppShortcutsService(
+        resolveLastRecipePath: () async => '/recipes/chemex/local',
+      );
+      final delivered = <String>[];
+      await service.initialize(delivered.add);
+      service.routerReady();
+      for (final enabled in [true, false, true]) {
+        if (!enabled) {
+          await AppShortcutsService.clearIosMenu();
+          expect(channelCalls.last.method, 'clearShortcutItems');
+        }
+        await service.setShortcuts(
+          lastRecipeTitle: 'Last recipe',
+          myBeansTitle: 'My Beans',
+          lastRecipe: (methodId: 'chemex', name: 'My brew', isCatalog: false),
+          showPersonalRecipes: enabled,
+        );
+        final items = channelCalls.last.arguments as List<dynamic>;
+        expect(items.first, {
+          'type': 'last_recipe',
+          'localizedTitle': 'Last recipe',
+          if (enabled) 'localizedSubtitle': 'My brew',
+          'icon': enabled ? 'coffeico_f102' : 'coffeico_f10a',
+        });
+        if (!enabled) {
+          await simulateNativeLaunch('last_recipe');
+          await flushLaunchHandling();
+          expect(delivered, ['/recipes/chemex/local']);
+        }
+      }
+    },
+  );
+
+  test('iOS publishes bundled template assets for every brewer', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    recordCalls();
+    final service = AppShortcutsService();
+    final methods =
+        jsonDecode(
+              File('assets/data/seed/brewing_methods.json').readAsStringSync(),
+            )
+            as List<dynamic>;
+    final ids = methods.map((m) => m['brewing_method_id'] as String);
+    final checked = <String>{};
+    for (final method in [...ids, 'fellowstagg', 'unknown']) {
+      await service.setShortcuts(
+        lastRecipeTitle: 'Last recipe',
+        myBeansTitle: 'My Beans',
+        diaryTitle: 'Brew Diary',
+        lastRecipe: (methodId: method, name: '', isCatalog: true),
+      );
+      final items = channelCalls.last.arguments as List<dynamic>;
+      if (method == 'unknown') {
+        expect(items.first['icon'], 'coffeico_f10a');
+      }
+      for (final item in items) {
+        final icon = item['icon'] as String;
+        if (!checked.add(icon)) continue;
+        final dir = 'ios/Runner/Assets.xcassets/Shortcuts/$icon.imageset';
+        final asset = jsonDecode(File('$dir/Contents.json').readAsStringSync());
+        expect(asset['properties']['template-rendering-intent'], 'template');
+        final file = asset['images'].single['filename'];
+        expect(File('$dir/$file').readAsStringSync(), contains('<path'));
+      }
+    }
   });
 
   test('omits the last-recipe shortcut when there is no last brew', () async {
     recordCalls();
     final service = AppShortcutsService();
     await service.setShortcuts(
-      startBrewingTitle: 'Start brewing',
       lastRecipeTitle: 'Last recipe',
       myBeansTitle: 'My Beans',
     );
 
     final items = channelCalls.single.arguments as List<dynamic>;
-    expect(items, hasLength(2));
-    expect(
-      items.map((item) => item['type']),
-      ['start_brewing', 'my_beans'],
-    );
+    expect(items, hasLength(1));
+    expect(items.map((item) => item['type']), ['my_beans']);
   });
 
   test('unsupported platform makes no calls', () async {
@@ -103,7 +179,6 @@ void main() {
     );
     await service.initialize((path) {});
     await service.setShortcuts(
-      startBrewingTitle: 'Start brewing',
       lastRecipeTitle: 'Last recipe',
       myBeansTitle: 'My Beans',
     );
@@ -128,41 +203,45 @@ void main() {
     expect(delivered, ['/', '/recipes/v60/recipe-1', '/beans']);
   });
 
-  test('brew again and diary preserve cold launch ordering and fit the launcher', () async {
-    recordCalls();
-    final service = AppShortcutsService();
-    final delivered = <String>[];
-    await service.initialize(delivered.add);
-    await simulateNativeLaunch('brew_again');
-    await simulateNativeLaunch('brew_diary');
-    expect(delivered, isEmpty);
-    service.routerReady();
-    expect(delivered, [AppShortcutsService.shortcutBrewAgain, '/brewdiary']);
-    for (final limit in [3, 4]) {
-      await service.setShortcuts(
-        startBrewingTitle: 'Start brewing',
-        lastRecipeTitle: 'Last recipe',
-        myBeansTitle: 'Beans',
-        diaryTitle: 'Diary',
-        brewAgainTitle: 'Brew again',
-        limit: limit,
-      );
-      final items = channelCalls.last.arguments as List<dynamic>;
-      expect(items.map((item) => item['type']), [
-        'start_brewing', 'my_beans', 'brew_again', if (limit == 4) 'brew_diary',
-      ]);
-    }
-  });
+  test(
+    'brew again and diary preserve cold launch ordering and fit the launcher',
+    () async {
+      recordCalls();
+      final service = AppShortcutsService();
+      final delivered = <String>[];
+      await service.initialize(delivered.add);
+      await simulateNativeLaunch('brew_again');
+      await simulateNativeLaunch('brew_diary');
+      expect(delivered, isEmpty);
+      service.routerReady();
+      expect(delivered, [AppShortcutsService.shortcutBrewAgain, '/brewdiary']);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      for (final limit in [2, 3]) {
+        await service.setShortcuts(
+          lastRecipeTitle: 'Last recipe',
+          myBeansTitle: 'Beans',
+          diaryTitle: 'Diary',
+          brewAgainTitle: 'Brew again',
+          limit: limit,
+        );
+        final items = channelCalls.last.arguments as List<dynamic>;
+        expect(items.map((item) => item['type']), [
+          'my_beans',
+          'brew_again',
+          if (limit == 3) 'brew_diary',
+        ]);
+      }
+    },
+  );
 
-  test('the original launcher actions keep their slots on Android', () async {
+  test('Android fills the available slots without Start brewing', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     recordCalls();
     final service = AppShortcutsService();
-    for (final limit in [3, 4, 5]) {
+    for (final limit in [2, 3, 4]) {
       await service.setShortcuts(
-        startBrewingTitle: 'Start brewing',
         lastRecipeTitle: 'Last recipe',
-        lastRecipeRoutePath: '/recipes/v60/105',
+        lastRecipe: (methodId: 'v60', name: 'V60', isCatalog: true),
         myBeansTitle: 'Beans',
         diaryTitle: 'Diary',
         brewAgainTitle: 'Brew again',
@@ -170,14 +249,14 @@ void main() {
       );
       final items = channelCalls.last.arguments as List<dynamic>;
       expect(items.map((item) => item['type']), [
-        'start_brewing',
         'last_recipe',
         'my_beans',
-        if (limit >= 4) 'brew_again',
-        if (limit >= 5) 'brew_diary',
+        if (limit >= 3) 'brew_again',
+        if (limit >= 4) 'brew_diary',
       ]);
       for (final item in items) {
         expect(item['icon'], 'ic_shortcut_${item['type']}');
+        expect(item.containsKey('localizedSubtitle'), isFalse);
       }
     }
   });
@@ -370,7 +449,6 @@ void main() {
     recordCalls();
     final service = AppShortcutsService();
     await service.setShortcuts(
-      startBrewingTitle: 'Start brewing',
       lastRecipeTitle: 'Last recipe',
       myBeansTitle: 'My Beans',
     );

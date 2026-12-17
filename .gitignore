@@ -96,6 +96,7 @@ project_docs.txt
 !test/fixtures/recipe_expression_shared_cases.json
 !/ios-universal-links-aasa-config.json
 !/ios/Runner/Assets.xcassets/Legacy.appiconset/Contents.json
+!/ios/Runner/Assets.xcassets/Shortcuts/**/Contents.json
 !/ios/AppIcon.icon/icon.json
 # Build inputs caught by the blanket `*.json` above: the bundled offline seed
 # (pubspec `assets/data/seed/`), the widget extension's asset catalog, and the

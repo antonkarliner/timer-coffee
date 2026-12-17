@@ -572,6 +572,9 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
     // new partition is prepared; the new state's first write publishes the
     // new account's data, or an empty snapshot.
     unawaited(WidgetSnapshotService.clearPlatformSnapshot());
+    // The launcher keeps its own copy of the last recipe's title and icon
+    // while the incoming library loads. Clear it alongside the widget.
+    unawaited(AppShortcutsService.clearIosMenu());
     // Synchronously, before the rebuild: the leaving owner's handler is
     // detached now — it stays attached until its state is disposed, and a
     // tap in that gap must not run on the leaving router — and a link
@@ -897,6 +900,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   StreamSubscription<AuthState>? _authStateSubscription;
   StreamSubscription<bool>? _notificationMilestoneSubscription;
   AppShortcutsService? _appShortcuts;
+  PersonalRecipeDiscovery? _shortcutPrivacy;
   SystemDiscovery? _discovery;
   DiscoveryCatalog? _catalog;
   RecipeProvider? _discoveryRecipes;
@@ -956,6 +960,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       widget.userStatProvider.addListener(_onAppShortcutsRefreshTick);
       ResolvedAppLocale.languageCode.addListener(_onAppShortcutsRefreshTick);
       widget.onboardingService.addListener(_onAppShortcutsRefreshTick);
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        _shortcutPrivacy = context.read<PersonalRecipeDiscovery>()
+          ..addListener(_onShortcutPrivacyChanged);
+      }
     }
     // Not at this state's first frame: the router builds its first page
     // from an async deep-link builder, so it is still empty while this
@@ -1061,6 +1069,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     widget.userStatProvider.removeListener(_onAppShortcutsRefreshTick);
     ResolvedAppLocale.languageCode.removeListener(_onAppShortcutsRefreshTick);
     widget.onboardingService.removeListener(_onAppShortcutsRefreshTick);
+    _shortcutPrivacy?.removeListener(_onShortcutPrivacyChanged);
     _discoveryRecipes?.hiddenBrewingMethodIds.removeListener(
       _onAppShortcutsRefreshTick,
     );
@@ -1138,6 +1147,17 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         finalCheck: finalCheck,
       ),
     );
+  }
+
+  void _onShortcutPrivacyChanged() {
+    if (!mounted || widget.database.accountScope?.isLocalLibraryActive == false) {
+      return;
+    }
+    ++_appShortcutsRefreshGeneration;
+    if (_shortcutPrivacy?.enabled == false) {
+      unawaited(AppShortcutsService.clearIosMenu());
+    }
+    _onAppShortcutsRefreshTick();
   }
 
   /// Any brew history change moves "Last recipe", a locale change moves the
@@ -1246,7 +1266,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   }
 
   /// Opens a tapped home-screen shortcut, following the notification
-  /// deep-link machinery below. "Start brewing" and "My beans" are Home
+  /// deep-link machinery below. Legacy "Start brewing" and "My beans" are Home
   /// tabs: the pages above the topmost Home are closed the way the Back
   /// button closes them and its tab is switched to in place — pushing Home
   /// over Home would double the stack. A page that refuses to close ends
@@ -1358,18 +1378,20 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // A newer refresh, or this state's disposal, makes this run obsolete:
       // it carries an older last recipe, or one read from the database of
       // the account that was just switched away from.
-      if (generation != _appShortcutsRefreshGeneration || !mounted) return;
+      if (generation != _appShortcutsRefreshGeneration ||
+          !mounted ||
+          widget.database.accountScope?.isLocalLibraryActive == false) {
+        return;
+      }
       await shortcuts.setShortcuts(
-        startBrewingTitle: loc.shortcutStartBrewing,
         lastRecipeTitle: loc.shortcutLastRecipe,
         myBeansTitle: loc.myBeans,
         diaryTitle: loc.brewdiary,
         limit: limit,
         brewAgainTitle: canRepeat ? loc.brewAgain : null,
-        lastRecipeRoutePath: lastRecipe?.path,
-        lastRecipeSubtitle: lastRecipe == null || lastRecipe.name.isEmpty
-            ? null
-            : lastRecipe.name,
+        lastRecipe: lastRecipe?.details,
+        showPersonalRecipes: _shortcutPrivacy?.supported == true &&
+            _shortcutPrivacy?.enabled == true,
       );
     } catch (e) {
       AppLogger.warning('Failed to set home-screen shortcuts', errorObject: e);
@@ -1380,7 +1402,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   /// and the recipe name (the iOS subtitle). Null — dropping the shortcut —
   /// when there is no brew at all or the recipe is gone or tombstoned, the
   /// same two checks the coffee journey card makes for its last-brewed tile.
-  Future<({String path, String name})?> _lastRecipeShortcut() async {
+  Future<({String path, ShortcutRecipe details})?> _lastRecipeShortcut() async {
     try {
       final stats = await widget.database.userStatsDao.fetchRecentStats(
         limit: 1,
@@ -1408,7 +1430,11 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // The route needs the recipe's own method id, not the one of the brew.
       return (
         path: '/recipes/${recipe.brewingMethodId}/${recipe.id}',
-        name: SystemDiscovery.isCatalogRecipe(recipe) ? recipe.name : '',
+        details: (
+          methodId: recipe.brewingMethodId,
+          name: recipe.name,
+          isCatalog: SystemDiscovery.isCatalogRecipe(recipe),
+        ),
       );
     } catch (e) {
       // The plugin calls this without awaiting it, and a shortcut is never

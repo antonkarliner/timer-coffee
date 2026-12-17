@@ -1,8 +1,14 @@
 // lib/services/app_shortcuts_service.dart
 import 'dart:async';
 
+import 'package:coffeico_plus/coffeico_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:quick_actions/quick_actions.dart';
+
+import '../utils/app_logger.dart';
+import '../utils/icon_utils.dart';
+
+typedef ShortcutRecipe = ({String methodId, String name, bool isCatalog});
 
 /// Home-screen quick actions (iOS) and app shortcuts (Android) — audit
 /// finding S08-20. A thin wrapper over `package:quick_actions` so the app
@@ -57,6 +63,7 @@ class AppShortcutsService {
 
   // Shortcut types — the identity the native side stores for each item;
   // never shown to the user.
+  // Keep accepting old launcher entries after an upgrade.
   static const String shortcutStartBrewing = 'start_brewing';
   static const String shortcutLastRecipe = 'last_recipe';
   static const String shortcutMyBeans = 'my_beans';
@@ -95,36 +102,54 @@ class AppShortcutsService {
     }
   }
 
-  /// Publishes launcher shortcuts in their fixed order. When the most
-  /// recent brew has no usable recipe, [lastRecipeRoutePath] is null and the
-  /// last-recipe item is omitted entirely ([lastRecipeSubtitle] carries the
-  /// recipe name shown under the title on iOS; Android has no subtitles and
-  /// the plugin drops it). No-op on unsupported platforms.
+  /// Omits Last recipe only if the recipe itself is unavailable. A private
+  /// recipe can still be opened when its launcher details are hidden.
   Future<void> setShortcuts({
-    required String startBrewingTitle,
     required String lastRecipeTitle,
     required String myBeansTitle,
-    String? lastRecipeRoutePath,
-    String? lastRecipeSubtitle,
+    ShortcutRecipe? lastRecipe,
+    bool showPersonalRecipes = false,
     int limit = 4,
     String? diaryTitle,
     String? brewAgainTitle,
   }) async {
     if (!isPlatformSupported) return;
+    final details =
+        defaultTargetPlatform == TargetPlatform.iOS &&
+            (lastRecipe?.isCatalog == true || showPersonalRecipes)
+        ? lastRecipe
+        : null;
+    // The iOS plugin loads template images by asset name. The SVGs in
+    // Assets.xcassets/Shortcuts use Coffeico's stable font code points.
+    String iconName(String type) {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        return 'ic_shortcut_$type';
+      }
+      final glyph = switch (type) {
+        shortcutMyBeans => Coffeico.bag_with_bean,
+        shortcutDiary => Coffeico.menu,
+        _ => getIconByBrewingMethod(details?.methodId).icon!,
+      };
+      return 'coffeico_${glyph.codePoint.toRadixString(16)}';
+    }
+
     ShortcutItem item(String type, String title, {String? subtitle}) =>
         ShortcutItem(
           type: type,
           localizedTitle: title,
           localizedSubtitle: subtitle,
-          icon: defaultTargetPlatform == TargetPlatform.android
-              ? 'ic_shortcut_$type'
-              : null,
+          icon: iconName(type),
         );
 
     final items = <ShortcutItem>[
-      item(shortcutStartBrewing, startBrewingTitle),
-      if (lastRecipeRoutePath != null)
-        item(shortcutLastRecipe, lastRecipeTitle, subtitle: lastRecipeSubtitle),
+      if (lastRecipe != null)
+        item(
+          shortcutLastRecipe,
+          lastRecipeTitle,
+          subtitle: details == null || details.name.isEmpty
+              ? null
+              : details.name,
+        ),
       item(shortcutMyBeans, myBeansTitle),
       if (brewAgainTitle != null) item(shortcutBrewAgain, brewAgainTitle),
       if (diaryTitle != null) item(shortcutDiary, diaryTitle),
@@ -139,6 +164,20 @@ class AppShortcutsService {
   Future<void> clear() async {
     if (!isPlatformSupported) return;
     await _quickActions.clearShortcutItems();
+  }
+
+  /// Remove the previous iOS menu before a library change or privacy opt-out
+  /// can leave personal details visible during the next database read.
+  static Future<void> clearIosMenu() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      await AppShortcutsService().clear();
+    } catch (e) {
+      AppLogger.warning(
+        'Failed to clear home-screen shortcuts',
+        errorObject: e,
+      );
+    }
   }
 
   /// Maps a tapped shortcut's type to the route path it stands for and
