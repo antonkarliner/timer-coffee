@@ -7,6 +7,7 @@ import '../config/network_timeouts.dart';
 import '../database/database.dart';
 import 'diary.dart';
 import 'letters.dart';
+import 'preview.dart';
 
 /// A library owns its network credentials, local queue and outstanding calls.
 /// Only explicit pin edits and previously unacknowledged prints go upstream.
@@ -15,6 +16,7 @@ class AlbumSync {
   static final _tails = Expando<Future<bool>>();
 
   static bool signedIn(AppDatabase db) {
+    if (previewWildBrews) return false;
     final s = db.accountScope;
     return s != null &&
         s.isLocalLibraryActive &&

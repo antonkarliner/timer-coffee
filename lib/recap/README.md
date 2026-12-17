@@ -8,6 +8,15 @@ The invitation shows the café before a visit, a saved wrapper if sealed and
 a place setting for a January booking. Dismissing it hides that invitation
 while Home stays mounted. It shares a banner slot with contribution thanks.
 
+## Rehearsing a fresh album
+
+Build the native app with `--dart-define=WILD_BREWS_PREVIEW=true` to see the
+Home invitation today. This only changes the banner clock. The café reads
+the active diary and writes album progress to an in-memory database for
+that library. Album sync and January reminders are disabled. Reopening the
+screen keeps progress. Quitting the process starts a fresh rehearsal.
+Omit this flag from production builds.
+
 ## Implementation plan and boundaries
 
 1. Build a single read of the active local library in `album.dart`. The

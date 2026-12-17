@@ -21,6 +21,7 @@ import '../widgets/home_tab_bar.dart';
 import '../widgets/account/library_status_banner.dart';
 import '../database/account_data_store.dart';
 import '../recap/entry.dart';
+import '../recap/preview.dart';
 
 // Added import
 import 'package:http/http.dart' as http; // Import http package
@@ -321,8 +322,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             store.needsAccountSelection ||
             libraryPair != _dismissedLibraryPair);
     final showGiftBanner =
-        !libraryNotice && (flags[FeatureFlagKeys.holidayGiftBox] ?? false);
+        !previewWildBrews &&
+        !libraryNotice &&
+        (flags[FeatureFlagKeys.holidayGiftBox] ?? false);
     final showYearlyStats25Banner =
+        !previewWildBrews &&
         !libraryNotice &&
         (flags[FeatureFlagKeys.yearlyStatsStory25Banner] ?? false);
 

@@ -10,6 +10,7 @@ import 'archive_pocket.dart';
 import 'card_pager.dart';
 import 'diary.dart';
 import 'fig_letter.dart';
+import 'preview.dart';
 import 'print_face.dart';
 import 'print_studio.dart';
 import 'scene_art.dart';
@@ -301,7 +302,11 @@ class _CollectionState extends State<Collection> {
                                       bottom: AppSpacing.base,
                                     ),
                                     child: Text(
-                                      a.signedIn ? l.wbPending : l.wbGuest,
+                                      previewWildBrews
+                                          ? l.wbPreview
+                                          : a.signedIn
+                                          ? l.wbPending
+                                          : l.wbGuest,
                                       textAlign: TextAlign.center,
                                       style: AppTextStyles.caption.copyWith(
                                         color: cream,

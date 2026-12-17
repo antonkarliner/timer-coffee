@@ -16,6 +16,7 @@ import '../widgets/base_buttons.dart';
 import '../widgets/fields/date_field.dart';
 import '../widgets/fields/time_field.dart';
 import 'album.dart';
+import 'preview.dart';
 import 'scene_art.dart';
 
 class January extends StatefulWidget {
@@ -44,7 +45,7 @@ class _JanuaryState extends State<January> {
           ) ??
           0);
   Future<bool> schedule(AppLocalizations l) async {
-    if (kIsWeb) return false;
+    if (kIsWeb || previewWildBrews) return false;
     try {
       final api = NotificationService.instance;
       await api.cancelNotification(alarm);
@@ -183,7 +184,7 @@ class _JanuaryState extends State<January> {
                 ),
               ],
             ),
-            if (!kIsWeb && !january)
+            if (!kIsWeb && !previewWildBrews && !january)
               AppSwitchListTile(
                 title: l.wbRemind,
                 value: reminder,

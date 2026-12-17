@@ -5,6 +5,7 @@ import '../database/database.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/design_tokens.dart';
 import 'album.dart';
+import 'preview.dart';
 import 'recap_screen.dart';
 import 'scene_art.dart';
 
@@ -57,10 +58,12 @@ class _CafeEntryState extends State<CafeEntry> {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    // Change the banner window only. Diary timestamps stay on the real clock.
+    final now = previewWildBrews ? DateTime(2026, 12, 24) : DateTime.now();
     if (!CafeInvitation.inSeason(now)) return widget.fallback;
-    final db = context.watch<AppDatabase?>();
-    if (db == null) return widget.fallback;
+    final library = context.watch<AppDatabase?>();
+    if (library == null) return widget.fallback;
+    final db = printsFor(library);
     return StreamBuilder<List<RecapPrint>>(
       key: ObjectKey(db),
       stream:

@@ -12,6 +12,7 @@ import 'diary.dart';
 import 'earn.dart';
 import 'edition.dart';
 import 'letters.dart';
+import 'preview.dart';
 
 class Album extends ChangeNotifier {
   Album(
@@ -23,6 +24,7 @@ class Album extends ChangeNotifier {
     this.supported,
   );
   final AppDatabase db;
+  AppDatabase get _prints => printsFor(db);
   final Diary diary;
   final Map<String, String> labels, bagNames;
   final Map<String, Recipe> recipes;
@@ -80,7 +82,9 @@ class Album extends ChangeNotifier {
     DateTime? today,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final confirmed = await AlbumSync.run(db, refresh: true);
+    // Resolve the print store before the diary transaction. Its lifetime
+    // must follow the library, not the transaction's update stream.
+    final confirmed = await AlbumSync.run(printsFor(db), refresh: true);
     final now = today ?? DateTime.now();
     var updated = false;
     final result = await db.transaction(() async {
@@ -202,10 +206,10 @@ class Album extends ChangeNotifier {
       }
     }
     if (pending.isEmpty) return false;
-    await db.batch((b) {
+    await _prints.batch((b) {
       for (final e in pending.entries) {
         b.insert(
-          db.recapPrints,
+          _prints.recapPrints,
           RecapPrintsCompanion.insert(editionKey: e.key, snapshot: e.value),
           mode: InsertMode.insertOrIgnore,
         );
@@ -219,9 +223,9 @@ class Album extends ChangeNotifier {
     if (!active || index != nextLetter || !ready(index)) return [];
     final ids = contents(index);
     final key = FigPost.mark('read', index);
-    final inserted = await db.transaction(() async {
-      final row = await db
-          .into(db.recapPrints)
+    final inserted = await _prints.transaction(() async {
+      final row = await _prints
+          .into(_prints.recapPrints)
           .insertReturningOrNull(
             RecapPrintsCompanion.insert(editionKey: key, snapshot: '1'),
             mode: InsertMode.insertOrIgnore,
@@ -237,7 +241,7 @@ class Album extends ChangeNotifier {
   }
 
   Future<void> _read() async {
-    final rows = await db.select(db.recapPrints).get();
+    final rows = await _prints.select(_prints.recapPrints).get();
     cards.clear();
     pins.clear();
     stamps.clear();
@@ -313,11 +317,12 @@ class Album extends ChangeNotifier {
   /// Visiting Explore must never open or freeze the main pack. The check and
   /// insert share one local transaction, including when two visits coincide.
   static Future<Award?> discoverScout(
-    AppDatabase db, {
+    AppDatabase library, {
     required bool Function() visible,
   }) async {
+    final db = printsFor(library);
     bool active() =>
-        (db.accountScope?.isLocalLibraryActive ?? true) && visible();
+        (library.accountScope?.isLocalLibraryActive ?? true) && visible();
     if (!active()) return null;
     final key = edition[112]!.key;
     final award = await db.transaction<Award?>(() async {
@@ -355,11 +360,11 @@ class Album extends ChangeNotifier {
     // Store eligible back issues with the initial pack. Their independent
     // opened markers stay absent until the collector tears each wrapper.
     if (year != 2026) earned.removeWhere((_, a) => a.design.year != year);
-    await db.transaction(() async {
-      await db.batch((b) {
+    await _prints.transaction(() async {
+      await _prints.batch((b) {
         for (final a in earned.values) {
           b.insert(
-            db.recapPrints,
+            _prints.recapPrints,
             RecapPrintsCompanion.insert(
               editionKey: a.design.key,
               snapshot: a.no == 109
@@ -370,7 +375,7 @@ class Album extends ChangeNotifier {
           );
         }
         b.insert(
-          db.recapPrints,
+          _prints.recapPrints,
           RecapPrintsCompanion.insert(
             editionKey: keep ? keptKey : '$year:opened',
             snapshot: '1',
@@ -390,8 +395,8 @@ class Album extends ChangeNotifier {
   Future<void> pin(int no) async {
     if (!active || !cards.containsKey(no)) return;
     final add = !pins.contains(no);
-    await (db.update(
-      db.recapPrints,
+    await (_prints.update(
+      _prints.recapPrints,
     )..where((p) => p.editionKey.equals(edition[no]!.key))).write(
       RecapPrintsCompanion(
         pinned: Value(add),
@@ -411,12 +416,12 @@ class Album extends ChangeNotifier {
   Future<void> reserve(String? id) async {
     if (!active) return;
     if (id == null) {
-      await (db.delete(
-        db.recapPrints,
+      await (_prints.delete(
+        _prints.recapPrints,
       )..where((p) => p.editionKey.equals(reservationKey))).go();
     } else {
-      await db
-          .into(db.recapPrints)
+      await _prints
+          .into(_prints.recapPrints)
           .insertOnConflictUpdate(
             RecapPrintsCompanion.insert(
               editionKey: reservationKey,
