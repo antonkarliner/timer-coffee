@@ -1,4 +1,12 @@
 {
+  "wbFromFig": "Kirje Viikunalta",
+  "wbOpenLetter": "Avaa kirje",
+  "wbNextLetter": "Seuraava kirje saapuu, kun valmistat kahvia tai lisäät kahvipussin.",
+  "wbRhythmLetter": "Kahvihetkesi",
+  "wbToolsLetter": "Kahvivälineesi",
+  "wbNotesLetter": "Kahvipäiväkirjastasi",
+  "wbGoldLetter": "Ripaus kultaa",
+  "wbYearStamps": "Vuosileimat",
   "wbHome": "Kahvivuotesi",
   "wbLookUnder": "Kurkista albumin alle",
   "wbOneMore": "Alla on vielä yksi yllätys",

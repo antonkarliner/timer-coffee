@@ -29,8 +29,18 @@ while Home stays mounted. It shares a banner slot with contribution thanks.
    qualifying snapshot of each design when keeping or opening a pack.
    Reopening preserves the contents of an issued pack, its frozen dates,
    figures and the original sky. The Host and Sunkeeper bookend up to
-   six highlights. Every earned print goes into the album. Scout is a
-   free extra for visiting Beans → Explore after opening the main pack.
+   six highlights. On new packs only, the Host stores a frozen list of
+   opening prints and themed letters of up to four more cards each.
+   The first letter is ready in the album. Each later brew or logged bag
+   after issue makes another available on the next visit. Mail accumulates
+   without an expiry date. No letter is needed for eight or fewer prints.
+   The original print stays pinned across years. Meeting its rule again
+   adds one dated stamp per year from 2027, except for keepsakes and
+   back issues. Stamps store the date and threshold figure only.
+   Apply the backend letters and stamps migration before distributing
+   this client. The previous constraint rejects the new progress keys.
+   Until then, letter progress and stamps wait locally for a retry.
+   Scout is a free extra for visiting Beans → Explore after opening the main pack.
    The feather takes you there. It works without recommendations or consent.
    Grand Prix 2024 pairs Podium with The Apprentice. Air Mail
    2025 pairs the busiest month with The Postmaster and the busiest day.

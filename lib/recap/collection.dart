@@ -9,6 +9,7 @@ import 'album.dart';
 import 'archive_pocket.dart';
 import 'card_pager.dart';
 import 'diary.dart';
+import 'fig_letter.dart';
 import 'print_face.dart';
 import 'print_studio.dart';
 import 'scene_art.dart';
@@ -54,6 +55,33 @@ class _CollectionState extends State<Collection> {
   late int? current = pack ? 0 : null;
   bool back = false, pinned = false;
   int year = 2026;
+  List<int>? delivery;
+  bool opening = false;
+  Future<void> readLetter(int index) async {
+    if (opening) return;
+    setState(() => opening = true);
+    context.read<RecapSound?>()?.play(RecapCue.delivery);
+    try {
+      final cards = await a.openLetter(index);
+      if (!mounted || !a.active || cards.isEmpty) return;
+      setState(() {
+        delivery = cards;
+        current = 0;
+        back = false;
+        pinned = false;
+        year = 2026;
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context)!.wbSaveError)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => opening = false);
+    }
+  }
+
   final pocket = GlobalKey();
 
   void lookUnder() {
@@ -96,6 +124,7 @@ class _CollectionState extends State<Collection> {
   });
   void grid() => setState(() {
     pack = false;
+    delivery = null;
     current = null;
     back = false;
   });
@@ -110,7 +139,7 @@ class _CollectionState extends State<Collection> {
   }
 
   List<Award> sorted() =>
-      a.cards.values
+      a.visible
           .where((c) => pinned ? a.pins.contains(c.no) : c.design.year == year)
           .toList()
         ..sort((x, y) => x.no.compareTo(y.no));
@@ -119,7 +148,12 @@ class _CollectionState extends State<Collection> {
     listenable: a,
     builder: (context, _) {
       final l = AppLocalizations.of(context)!;
-      final entries = pack ? highlights(a.cards.values) : sorted();
+      final entries = pack
+          ? a.opening
+          : delivery == null
+          ? sorted()
+          : [for (final n in delivery!) ?a.cards[n]];
+      final letter = a.nextLetter;
       final index = current;
       final item = index != null && index >= 0 && index < entries.length
           ? entries[index]
@@ -182,7 +216,7 @@ class _CollectionState extends State<Collection> {
                     child: Text(
                       item == null
                           ? l.wbAlbum
-                          : 'Wild Brews  ·  ${index! + 1} / ${entries.length}',
+                          : 'Wild Brews · ${index! + 1}⁠/⁠${entries.length}',
                       style: AppTextStyles.itemTitle,
                       textAlign: TextAlign.center,
                     ),
@@ -274,6 +308,18 @@ class _CollectionState extends State<Collection> {
                                       ),
                                     ),
                                   ),
+                                if (!pinned && year == 2026 && letter != null)
+                                  FigLetter(
+                                    index: letter,
+                                    total: a.letterCount,
+                                    ids: a.contents(letter),
+                                    ready: a.ready(letter),
+                                    onOpen: opening
+                                        ? null
+                                        : () => readLetter(letter),
+                                  ),
+                                if (!pinned && year == 2026 && letter != null)
+                                  const SizedBox(height: AppSpacing.sm),
                                 if (!pinned && hidden != null)
                                   AppTextButton(
                                     label: a.openedArchives.isEmpty
@@ -304,6 +350,15 @@ class _CollectionState extends State<Collection> {
                                         fit: StackFit.expand,
                                         children: [
                                           PrintFace(entries[i], mini: true),
+                                          if (a.stamps[entries[i].no]
+                                              case final dates?)
+                                            Align(
+                                              alignment: AlignmentDirectional
+                                                  .centerStart,
+                                              child: YearMark(
+                                                dates.last.at.year,
+                                              ),
+                                            ),
                                           if (a.pins.contains(entries[i].no))
                                             const Align(
                                               alignment: Alignment.topRight,
@@ -388,6 +443,8 @@ class _CollectionState extends State<Collection> {
                                     color: cream,
                                   ),
                                 ),
+                                if (a.stamps[item.no] case final dates?)
+                                  YearStamps([item, ...dates]),
                                 Row(
                                   children: [
                                     Expanded(

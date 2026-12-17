@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../config/network_timeouts.dart';
 import '../database/database.dart';
 import 'diary.dart';
+import 'letters.dart';
 
 /// A library owns its network credentials, local queue and outstanding calls.
 /// Only explicit pin edits and previously unacknowledged prints go upstream.
@@ -39,6 +41,8 @@ class AlbumSync {
 
   static bool _valid(String key, String snapshot) {
     if (_marker(key)) return snapshot == '1';
+    if (FigPost.marker(key, snapshot)) return true;
+    if (key.contains(':stamp.')) return readStamp(key, snapshot) != null;
     if (!RegExp(r'^202[456]:wb\.[0-9]{3}$').hasMatch(key)) return false;
     return Award.decode(snapshot)?.design.key == key;
   }
@@ -60,11 +64,36 @@ class AlbumSync {
               'base_revision': p.cloudRevision,
             },
       ];
+      // The RPC accepts at most 256 writes and returns the complete album.
+      // Keep old prints and pins syncing even before the new constraint
+      // rolls out. Unacknowledged mail and stamps stay in the local queue.
+      Future<List> send(List<Map<String, Object?>> rows) async {
+        late List result;
+        for (int i = 0; i == 0 || i < rows.length; i += 256) {
+          if (!signedIn(db)) throw StateError('Inactive library');
+          final batch = rows.skip(i).take(256).toList();
+          result =
+              await db.accountScope!.client
+                      .rpc('sync_recap_prints', params: {'p_changes': batch})
+                      .timeout(NetworkTimeouts.smallSync)
+                  as List;
+        }
+        return result;
+      }
+
+      List response;
+      try {
+        response = await send(changes);
+      } on PostgrestException catch (error) {
+        if (error.code != '23514') rethrow;
+        final legacy = changes.where((r) {
+          final key = r['edition_key'] as String;
+          return _marker(key) || key.contains(':wb.');
+        }).toList();
+        if (legacy.length == changes.length) rethrow;
+        response = await send(legacy);
+      }
       if (!signedIn(db)) return false;
-      final response = await db.accountScope!.client
-          .rpc('sync_recap_prints', params: {'p_changes': changes})
-          .timeout(NetworkTimeouts.smallSync);
-      if (response is! List || !signedIn(db)) return false;
       final remote = <String, RecapPrint>{};
       for (final row in response) {
         final key = row['edition_key'] as String;

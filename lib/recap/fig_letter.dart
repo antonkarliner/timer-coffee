@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../theme/design_tokens.dart';
+import '../widgets/base_buttons.dart';
+import 'diary.dart';
+import 'edition.dart';
+import 'letters.dart';
+import 'print_face.dart';
+import 'scene_art.dart';
+
+const _red = Color(0xff933426);
+
+class FigLetter extends StatelessWidget {
+  const FigLetter({
+    super.key,
+    required this.index,
+    required this.total,
+    required this.ids,
+    required this.onOpen,
+    required this.ready,
+  });
+  final int index, total;
+  final List<int> ids;
+  final VoidCallback? onOpen;
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final title = switch (themeOf(ids.first)) {
+      LetterTheme.rhythm => l.wbRhythmLetter,
+      LetterTheme.tools => l.wbToolsLetter,
+      LetterTheme.gold => l.wbGoldLetter,
+      LetterTheme.notebook => l.wbNotesLetter,
+    };
+    if (!ready) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Row(
+          children: [
+            const Icon(Icons.mark_email_unread_outlined, color: brass),
+            const SizedBox(width: AppSpacing.base),
+            Expanded(
+              child: Text(
+                l.wbNextLetter,
+                style: AppTextStyles.caption.copyWith(color: cream),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final still =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(index),
+      tween: Tween(begin: still ? 1 : 0, end: 1),
+      duration: const Duration(milliseconds: 430),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, child) => Transform.translate(
+        offset: Offset(0, (1 - t) * 24),
+        child: Transform.rotate(angle: -.05 * (1 - t), child: child),
+      ),
+      child: Material(
+        color: cream,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          excludeFromSemantics: true,
+          child: CustomPaint(
+            painter: const _AirMail(),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.base,
+                AppSpacing.base,
+                AppSpacing.base,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${l.wbFromFig}   ·   ${index + 1} / $total',
+                              style: AppTextStyles.caption.copyWith(
+                                color: _red,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              title,
+                              style: AppTextStyles.title.copyWith(
+                                fontFamily: 'serif',
+                                fontStyle: FontStyle.italic,
+                                color: pine,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.style_outlined,
+                                  size: AppTokens.iconSmall,
+                                  color: pine,
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    ' × ${ids.length}   ·   2026',
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: pine,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Transform.rotate(
+                        angle: .095,
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.xs),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: _red),
+                          ),
+                          child: Image.asset(
+                            edition[109]!.art,
+                            width: 58,
+                            height: 62,
+                            fit: BoxFit.cover,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  AppTextButton(
+                    label: l.wbOpenLetter,
+                    icon: Icons.drafts_outlined,
+                    onPressed: onOpen,
+                    foregroundColor: _red,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AirMail extends CustomPainter {
+  const _AirMail();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..strokeWidth = 9;
+    for (final y in [0.0, size.height - 5]) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, y, size.width, 5));
+      for (var i = 0; i * 18 < size.width + 12; i++) {
+        paint.color = i.isEven ? _red : const Color(0xff326378);
+        final x = i * 18.0;
+        canvas.drawLine(Offset(x - 6, y + 9), Offset(x + 7, y - 4), paint);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AirMail oldDelegate) => false;
+}
+
+class YearMark extends StatelessWidget {
+  const YearMark(this.year, {super.key});
+  final int year;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: AppLocalizations.of(context)!.wbYearStamps,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: brass,
+        borderRadius: const BorderRadiusDirectional.horizontal(
+          end: Radius.circular(AppRadius.chip),
+        ),
+        border: Border.all(color: pine),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        child: Text(
+          '✦ $year',
+          style: AppTextStyles.badge.copyWith(color: pine),
+        ),
+      ),
+    ),
+  );
+}
+
+class YearStamps extends StatelessWidget {
+  const YearStamps(this.earned, {super.key});
+  final List<Award> earned;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.sm),
+    child: Column(
+      children: [
+        Text(
+          AppLocalizations.of(context)!.wbYearStamps,
+          style: AppTextStyles.caption.copyWith(color: cream),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final stamp in earned)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: pine,
+                  border: Border.all(color: brass),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.xs,
+                    horizontal: AppSpacing.sm,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        dateLabel(context, stamp.at),
+                        style: AppTextStyles.fieldLabel.copyWith(color: brass),
+                      ),
+                      Text(
+                        stamp.value,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.caption.copyWith(color: cream),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
