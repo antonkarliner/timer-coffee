@@ -92,6 +92,7 @@ class _CafeStoryState extends State<CafeStory> {
         if (id == 'usual' || id == 'world') company();
         if (paused) return;
         final cue = switch (id) {
+          'usual' when diary.usual != null => RecapCue.pour,
           'ticket' => RecapCue.ticket,
           'pet' => RecapCue.purr,
           'raised' => RecapCue.toast,
@@ -107,7 +108,11 @@ class _CafeStoryState extends State<CafeStory> {
             id: id,
             autoAdvance: false,
             duration: Duration(
-              milliseconds: id == 'street' || id == 'lights' ? 2700 : 850,
+              milliseconds: switch (id) {
+                'street' || 'lights' => 2700,
+                'usual' when diary.usual != null => 2400,
+                _ => 850,
+              },
             ),
             builder: (scene, progress) => page(scene, id, progress, l),
           ),
@@ -190,7 +195,6 @@ class _CafeStoryState extends State<CafeStory> {
           };
         }
       case 'ticket':
-        art = 'usual';
         final n = d.usual!.length;
         title = '$n ×';
         body =
@@ -329,7 +333,7 @@ class _CafeStoryState extends State<CafeStory> {
                                 country: code,
                                 turns: turns,
                                 stars: d.sky,
-                                progress: t,
+                                progress: art == 'usual' ? progress.value : t,
                               ),
                             ),
                           );

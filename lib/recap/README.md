@@ -47,9 +47,10 @@ Each visit starts muted. The speaker button in the café, pack and album
 controls a single `RecapSound` for the route. Starting a new cue replaces
 the previous one. Muting, pausing the café, backgrounding, interruptions
 and leaving the route stop playback. The sound choice is local to the
-visit. No setting or event is uploaded. Rebuild all 17 PCM clips with
-`python3 tool/recap/chimes.py --preview`. The audition file is written to
-`artifacts/cafe-sounds.wav`.
+visit. No setting or event is uploaded. The [sound credits](../../tool/recap/SOUNDS.md)
+list the CC0 sources for all 20 clips. With FFmpeg on PATH, run
+`python3 tool/recap/chimes.py --download --preview` to rebuild the WAVs
+and listen to `artifacts/cafe-sounds-v2.wav`.
 
 Of the 63 designs, 62 open a replayable ability. The Scout opens coffee
 recommendations. `ability.dart` handles details, accessibility, replay

@@ -76,6 +76,9 @@ void main() {
         edition.keys.map(RecapCue.ability).toSet().length,
         greaterThan(10),
       );
+      expect(RecapCue.ability(1), RecapCue.dawn);
+      expect(RecapCue.ability(18), RecapCue.espresso);
+      expect(RecapCue.ability(25), RecapCue.regular);
       expect(RecapCue.ability(11), RecapCue.tick);
       expect(RecapCue.ability(13), RecapCue.pour);
       expect(RecapCue.ability(114), RecapCue.stamp);

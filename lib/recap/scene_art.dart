@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/design_tokens.dart';
 import 'globe.dart';
+import 'kettle.dart';
 
 const cream = Color(0xffffefcf),
     brass = Color(0xffffd681),
@@ -71,14 +72,25 @@ class SceneArt extends StatelessWidget {
               ),
             ),
           );
+          final background = scene == 'ticket' ? 'usual' : scene;
           return Stack(
             fit: StackFit.expand,
             children: [
               Image.asset(
-                'assets/recap26/$scene.webp',
+                'assets/recap26/$background.webp',
                 excludeFromSemantics: true,
                 gaplessPlayback: true,
               ),
+              if (background == 'usual')
+                CustomPaint(
+                  painter: KettlePour(
+                    MediaQuery.disableAnimationsOf(context) ||
+                            MediaQuery.accessibleNavigationOf(context)
+                        ? .47
+                        : progress,
+                    finished: scene == 'ticket',
+                  ),
+                ),
               if (outside) text(sign, .28, .345, .44, .085, size: 33),
               if (scene == 'lights' || scene == 'street')
                 CustomPaint(

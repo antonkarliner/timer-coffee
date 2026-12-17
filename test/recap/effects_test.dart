@@ -26,6 +26,38 @@ class _Recorder extends RecapSound {
 }
 
 void main() {
+  for (final shelf in [false, true]) {
+    testWidgets('No pour without a usual order (shelf $shelf)', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final diary = Diary([], [
+        if (shelf) (id: 'bag', at: DateTime(2026, 5), roaster: 'Sample'),
+      ], DateTime(2027));
+      final album = Album(db, diary, {}, {}, {}, false);
+      final sound = _Recorder();
+      addTearDown(sound.dispose);
+      await t.pumpWidget(
+        harness(
+          db,
+          ChangeNotifierProvider<RecapSound>.value(
+            value: sound,
+            child: Scaffold(
+              body: CafeStory(album: album, finish: () {}, close: () {}),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Turn sound on'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Come inside'));
+      await t.tap(find.text('Come inside'));
+      await t.pumpAndSettle();
+      expect(sound.cues, [RecapCue.bell]);
+    });
+  }
+
   testWidgets('One opt-in spans the café, wrappers, powers and album', (
     t,
   ) async {
@@ -75,10 +107,10 @@ void main() {
     Future<void> press(String label) => tap(find.text(label).last);
 
     await start(CafeStory(album: a, finish: () {}, close: () {}));
-    await press('Come inside');
     expect(sound.cues, isEmpty);
     await tap(find.byTooltip('Turn sound on'));
-    expect(sound.cues, [RecapCue.bell]);
+    await press('Come inside');
+    expect(sound.cues, [RecapCue.bell, RecapCue.pour]);
     await t.ensureVisible(find.text('105'));
     await t.tap(find.text('105'));
     await t.pump();
@@ -96,6 +128,7 @@ void main() {
     await press('Next');
     expect(sound.cues, [
       RecapCue.bell,
+      RecapCue.pour,
       RecapCue.ticket,
       RecapCue.purr,
       RecapCue.toast,
