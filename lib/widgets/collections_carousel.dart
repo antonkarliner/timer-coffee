@@ -5,17 +5,15 @@ import 'package:provider/provider.dart';
 import '../providers/recipe_collection_provider.dart';
 import '../providers/recipe_provider.dart';
 import '../services/analytics_service.dart';
+import '../services/collection_new_badge_service.dart';
 import '../services/collections_preferences_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import 'collection_card.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 
-/// Collections section shown on the Brewing Methods home: a localized
-/// "Collections" header with collapse/dismiss controls, and a horizontal
-/// snap-carousel of [CollectionCard]s. The entire section auto-hides when
-/// no collections have synced yet, when the user collapses it (header
-/// stays), or when the user dismisses it (re-enable from Settings).
+/// A folded row by default. Opening the carousel exposes the hide action.
+/// A dismissed or empty section doesn't occupy space on the home screen.
 class CollectionsCarousel extends StatefulWidget {
   const CollectionsCarousel({super.key});
 
@@ -105,6 +103,89 @@ class _CollectionsCarouselState extends State<CollectionsCarousel> {
     await prefs.setCollapsed(nextCollapsed);
   }
 
+  Widget _header(
+    BuildContext context,
+    CollectionsPreferencesService prefs,
+    int collectionCount, {
+    required bool hasNew,
+  }) {
+    final collapsed = prefs.collapsed;
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              identifier: 'collectionsHeader',
+              button: true,
+              expanded: !collapsed,
+              child: InkWell(
+                onTap: () =>
+                    _toggleCollapsed(prefs, collapsed, collectionCount),
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minHeight: AppButton.heightMedium,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.base,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Coffeico.menu),
+                      const SizedBox(width: AppSpacing.base),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                l10n.collectionsTitle,
+                                style: AppTextStyles.body,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (hasNew) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              Semantics(
+                                label: l10n.collectionNewBadgeLabel,
+                                child: const CollectionNewDot(),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      AnimatedRotation(
+                        turns: collapsed ? 0 : 0.5,
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(
+                          Icons.keyboard_arrow_down,
+                          size: AppIconSize.medium,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          semanticLabel: collapsed
+                              ? l10n.collectionsExpandTooltip
+                              : l10n.collectionsCollapseTooltip,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (!collapsed)
+            IconButton(
+              tooltip: l10n.collectionsHideTooltip,
+              icon: const Icon(Icons.close),
+              iconSize: AppIconSize.medium,
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+              onPressed: () => _confirmDismiss(context, collectionCount),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final prefs = context.watch<CollectionsPreferencesService>();
@@ -123,74 +204,20 @@ class _CollectionsCarouselState extends State<CollectionsCarousel> {
     final collections = context.watch<RecipeCollectionProvider>().collections;
     if (collections.isEmpty) return const SizedBox.shrink();
 
-    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final collapsed = prefs.collapsed;
+    final hasNew =
+        collapsed &&
+        context.select<CollectionNewBadgeService, bool>(
+          (badges) =>
+              collections.any((collection) => badges.hasNew(collection.id)),
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          identifier: 'collectionsHeader',
-          button: true,
-          child: InkWell(
-            onTap: () => _toggleCollapsed(prefs, collapsed, collections.length),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.base,
-                AppSpacing.sm,
-                0,
-                AppSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  const Icon(Coffeico.menu),
-                  const SizedBox(width: AppSpacing.base),
-                  Flexible(
-                    child: Text(
-                      l10n.collectionsTitle,
-                      // Match the brewing-method ListTile titles further down
-                      // the screen: bodyLarge + w600.
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  AnimatedRotation(
-                    turns: collapsed ? -0.25 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.keyboard_arrow_down,
-                      size: AppIconSize.medium,
-                      color: theme.colorScheme.onSurfaceVariant,
-                      semanticLabel: collapsed
-                          ? l10n.collectionsExpandTooltip
-                          : l10n.collectionsCollapseTooltip,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: l10n.collectionsHideTooltip,
-                    icon: const Icon(Icons.close),
-                    iconSize: AppIconSize.medium,
-                    // Asymmetric padding so the icon's right edge lines up
-                    // with the divider's endIndent (AppSpacing.base) below.
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.sm,
-                      AppSpacing.sm,
-                      AppSpacing.base,
-                      AppSpacing.sm,
-                    ),
-                    onPressed: () =>
-                        _confirmDismiss(context, collections.length),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        _header(context, prefs, collections.length, hasNew: hasNew),
         AnimatedSize(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,

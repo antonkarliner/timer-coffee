@@ -24,6 +24,29 @@ class CollectionCard extends StatelessWidget {
     required this.collectionCount,
   });
 
+  Widget _buildDescription(BuildContext context, BoxConstraints constraints) {
+    // At larger text sizes, show only complete lines in the 124 pt carousel.
+    final theme = Theme.of(context);
+    final style = AppTextStyles.caption.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      height: MediaQuery.maybeLineHeightScaleFactorOverrideOf(context),
+    );
+    final painter = TextPainter(
+      text: TextSpan(style: DefaultTextStyle.of(context).style.merge(style)),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    );
+    final lines = (constraints.maxHeight / painter.preferredLineHeight).floor();
+    painter.dispose();
+    if (lines < 1) return const SizedBox.shrink();
+    return Text(
+      collection.description!,
+      maxLines: lines.clamp(1, 3),
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -111,15 +134,8 @@ class CollectionCard extends StatelessWidget {
                           ),
                           if (hasDescription) ...[
                             const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              collection.description!,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withAlpha((255 * 0.85).round()),
-                              ),
+                            Flexible(
+                              child: LayoutBuilder(builder: _buildDescription),
                             ),
                           ],
                         ],
@@ -129,25 +145,32 @@ class CollectionCard extends StatelessWidget {
                 ),
               ),
               if (hasNew)
-                Positioned(
+                const PositionedDirectional(
                   top: AppSpacing.sm,
-                  right: AppSpacing.sm,
-                  child: Container(
-                    width: AppSpacing.sm + AppStroke.focus,
-                    height: AppSpacing.sm + AppStroke.focus,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: theme.colorScheme.primary,
-                      border: Border.all(
-                        color: theme.colorScheme.surface,
-                        width: AppStroke.focus,
-                      ),
-                    ),
-                  ),
+                  end: AppSpacing.sm,
+                  child: CollectionNewDot(),
                 ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shared by the folded header and the individual cards it reveals.
+class CollectionNewDot extends StatelessWidget {
+  const CollectionNewDot({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: AppSpacing.sm,
+      height: AppSpacing.sm,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isDark ? Colors.orange.shade300 : const Color(0xFFD4660C),
       ),
     );
   }

@@ -9,7 +9,7 @@ class CollectionsPreferencesService extends ChangeNotifier {
   static const _kCollapsedKey = 'collections_section_collapsed';
   static const _kDismissedKey = 'collections_section_dismissed';
 
-  bool _collapsed = false;
+  bool _collapsed = true;
   bool _dismissed = false;
 
   bool get collapsed => _collapsed;
@@ -19,7 +19,7 @@ class CollectionsPreferencesService extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _collapsed = prefs.getBool(_kCollapsedKey) ?? false;
+    _collapsed = prefs.getBool(_kCollapsedKey) ?? true;
     _dismissed = prefs.getBool(_kDismissedKey) ?? false;
     notifyListeners();
   }

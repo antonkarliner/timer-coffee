@@ -5,9 +5,12 @@ import 'package:auto_route/auto_route.dart';
 import '../models/brewing_method_model.dart';
 import '../providers/recipe_provider.dart';
 import '../models/recipe_model.dart';
+import '../providers/user_stat_provider.dart';
 import '../app_router.gr.dart';
 import '../services/analytics_service.dart';
+import '../services/discovery_destinations.dart';
 import '../services/moments_service.dart';
+import '../services/recipe_publication.dart';
 import '../services/onboarding_service.dart';
 import '../services/settings_analytics.dart';
 import '../theme/design_tokens.dart';
@@ -26,19 +29,35 @@ class BrewingMethodsScreen extends StatefulWidget {
 }
 
 class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
-  /// Height (px) of a single quick-action row, used to size the pinned header.
-  /// One [ListTile] row when expanded; one icon-button row when compact.
-  static const double _actionRowHeight = 56.0;
+  static const double _actionRowHeight = AppButton.heightLarge;
 
-  /// Cached "last used recipe" so the pinned header's extent stays stable
-  /// across rebuilds (the future is re-fetched each build for freshness, but
-  /// we keep the last resolved value as [FutureBuilder.initialData] so the
-  /// action count — and therefore the header height — never thrashes).
-  RecipeModel? _lastRecipe;
+  late Future<_RecipeShortcut?> _shortcut;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh on diary edits and after a brew even if the recipe didn't change.
+    context.watch<UserStatProvider?>();
+    _shortcut = _RecipeShortcut.resolve(context.watch<RecipeProvider>());
+  }
 
   @override
   Widget build(BuildContext context) {
-    final recipeProvider = Provider.of<RecipeProvider>(context);
+    final recipeProvider = context.watch<RecipeProvider>();
+    return FutureBuilder<_RecipeShortcut?>(
+      // Retain the previous cup during refresh, never across account changes.
+      key: ObjectKey(recipeProvider.db),
+      future: _shortcut,
+      builder: (context, snapshot) =>
+          _buildMethods(context, recipeProvider, snapshot.data),
+    );
+  }
+
+  Widget _buildMethods(
+    BuildContext context,
+    RecipeProvider recipeProvider,
+    _RecipeShortcut? shortcut,
+  ) {
     final allBrewingMethods = Provider.of<List<BrewingMethodModel>>(context);
 
     // Determine which brewing methods have recipes
@@ -71,18 +90,11 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
         !(onboarding.shouldShowJourneyCard && !onboarding.journeyCollapsed);
 
     return SafeArea(
-      child: FutureBuilder<RecipeModel?>(
-        future: recipeProvider.getLastUsedRecipe(),
-        initialData: _lastRecipe,
-        builder: (context, snapshot) {
-          final RecipeModel? mostRecentRecipe = snapshot.data;
-          // Memoize so the next rebuild keeps a stable header extent.
-          if (snapshot.connectionState == ConnectionState.done) {
-            _lastRecipe = mostRecentRecipe;
-          }
-
-          final actionCount = mostRecentRecipe != null ? 3 : 2;
-
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tile = shortcut == null
+              ? null
+              : _BrewAgainTile(shortcut: shortcut, width: constraints.maxWidth);
           return CustomScrollView(
             slivers: [
               // Big header extras — these scroll away naturally as the user
@@ -105,13 +117,16 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _QuickActionsHeaderDelegate(
-                  maxExtentValue: actionCount * _actionRowHeight +
+                  maxExtentValue:
+                      2 * _actionRowHeight +
+                      (tile?.extent(context) ?? 0) +
                       _QuickActionsHeaderDelegate.dividerZoneHeight,
-                  minExtentValue: _actionRowHeight +
+                  minExtentValue:
+                      _actionRowHeight +
                       _QuickActionsHeaderDelegate.dividerZoneHeight,
                   background: Theme.of(context).scaffoldBackgroundColor,
-                  fullChild: _buildFullActions(context, mostRecentRecipe),
-                  compactChild: _buildCompactActions(context, mostRecentRecipe),
+                  fullChild: _buildFullActions(context, tile),
+                  compactChild: _buildCompactActions(context, shortcut),
                 ),
               ),
               SliverPadding(
@@ -182,13 +197,7 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
     );
   }
 
-  String _lastRecipeLabel(BuildContext context, RecipeModel recipe) =>
-      AppLocalizations.of(context)!.lastrecipe(isolateName(context, recipe.name));
-
-  /// Expanded quick actions: one full-width [ListTile] per action, each pinned
-  /// to [_actionRowHeight] so the column height exactly matches the header's
-  /// max extent.
-  Widget _buildFullActions(BuildContext context, RecipeModel? mostRecentRecipe) {
+  Widget _buildFullActions(BuildContext context, _BrewAgainTile? tile) {
     final l10n = AppLocalizations.of(context)!;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -217,36 +226,14 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
             ),
           ),
         ),
-        if (mostRecentRecipe != null)
-          SizedBox(
-            height: _actionRowHeight,
-            child: Semantics(
-              identifier: 'lastRecipe_${mostRecentRecipe.id}',
-              label: _lastRecipeLabel(context, mostRecentRecipe),
-              child: ListTile(
-                leading: getIconByBrewingMethod(
-                  mostRecentRecipe.brewingMethodId,
-                ),
-                title: Text(_lastRecipeLabel(context, mostRecentRecipe)),
-                onTap: () => context.router.push(
-                  RecipeDetailRoute(
-                    brewingMethodId: mostRecentRecipe.brewingMethodId,
-                    recipeId: mostRecentRecipe.id,
-                  ),
-                ),
-              ),
-            ),
-          ),
+        ?tile,
       ],
     );
   }
 
   /// Compact quick actions: a single icon-only row shown once the header has
   /// collapsed.
-  Widget _buildCompactActions(
-    BuildContext context,
-    RecipeModel? mostRecentRecipe,
-  ) {
+  Widget _buildCompactActions(BuildContext context, _RecipeShortcut? shortcut) {
     final l10n = AppLocalizations.of(context)!;
     return SizedBox(
       height: _actionRowHeight,
@@ -261,7 +248,8 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
               icon: const Icon(Icons.favorite),
               iconSize: AppIconSize.medium,
               tooltip: l10n.favoriterecipes,
-              onPressed: () => context.router.push(const FavoriteRecipesRoute()),
+              onPressed: () =>
+                  context.router.push(const FavoriteRecipesRoute()),
             ),
           ),
           Semantics(
@@ -275,24 +263,235 @@ class _BrewingMethodsScreenState extends State<BrewingMethodsScreen> {
               onPressed: () => context.router.push(RecipeCreationRoute()),
             ),
           ),
-          if (mostRecentRecipe != null)
+          if (shortcut != null)
             Semantics(
-              identifier: 'lastRecipeCompact_${mostRecentRecipe.id}',
-              label: _lastRecipeLabel(context, mostRecentRecipe),
-              button: true,
+              identifier: 'lastRecipeCompact_${shortcut.recipe.id}',
               child: IconButton(
-                icon: getIconByBrewingMethod(mostRecentRecipe.brewingMethodId),
+                icon: getIconByBrewingMethod(shortcut.recipe.brewingMethodId),
                 iconSize: AppIconSize.medium,
-                tooltip: _lastRecipeLabel(context, mostRecentRecipe),
-                onPressed: () => context.router.push(
-                  RecipeDetailRoute(
-                    brewingMethodId: mostRecentRecipe.brewingMethodId,
-                    recipeId: mostRecentRecipe.id,
-                  ),
-                ),
+                tooltip: shortcut.label(context),
+                onPressed: () => shortcut.open(context),
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Both presentations open the same review screen. A favorite or an edited
+/// preference alone doesn't mean the user has brewed the recipe.
+class _RecipeShortcut {
+  const _RecipeShortcut(this.recipe, this.brew);
+
+  final RecipeModel recipe;
+  final RecipeDetailRoute? brew;
+
+  String caption(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return brew == null ? l10n.shortcutLastRecipe : l10n.brewAgain;
+  }
+
+  String name(BuildContext context) => isolateName(context, recipe.name);
+  String label(BuildContext context) => '${caption(context)}, ${name(context)}';
+
+  static Future<_RecipeShortcut?> resolve(RecipeProvider provider) async {
+    final db = provider.db;
+    if (provider.recipes.isEmpty ||
+        db.accountScope?.isLocalLibraryActive == false) {
+      return null;
+    }
+    // Use the same ownership, deletion and prefill rules as the OS shortcut.
+    final brew = await DiscoveryDestinations(db).lastBrew();
+    // Favoriting can advance lastUsed in storage before the models reload.
+    final preference = brew == null
+        ? await db.userRecipePreferencesDao.getLastUsedRecipe()
+        : null;
+    if (db.accountScope?.isLocalLibraryActive == false) return null;
+    final owner = localRecipeOwner(db, null);
+    RecipeModel? recent;
+    for (final recipe in provider.recipes) {
+      final isLastPreference =
+          preference?.lastUsed != null && preference?.recipeId == recipe.id;
+      if ((recipe.id.startsWith('usr-') ||
+              recipe.vendorId?.startsWith('usr-') == true) &&
+          !ownsUserRecipe(recipe.id, recipe.vendorId, owner)) {
+        // A migrated library can retain a link to another author's recipe.
+        // Only usr- links go through the public snapshot check on open.
+        // Keep that Last recipe link, without any diary prefill.
+        if (isLastPreference && recipe.id.startsWith('usr-')) {
+          return _RecipeShortcut(recipe, null);
+        }
+        continue;
+      }
+      if (recipe.id == brew?.args?.recipeId) {
+        return _RecipeShortcut(recipe, brew);
+      }
+      if (isLastPreference) {
+        return _RecipeShortcut(recipe, null);
+      }
+      // A newer preference may belong to a removed recipe.
+      final used = recipe.lastUsed;
+      if (used != null && (recent == null || used.isAfter(recent.lastUsed!))) {
+        recent = recipe;
+      }
+    }
+    return recent == null ? null : _RecipeShortcut(recent, null);
+  }
+
+  void open(BuildContext context) {
+    context.router.push(
+      brew ??
+          RecipeDetailRoute(
+            brewingMethodId: recipe.brewingMethodId,
+            recipeId: recipe.id,
+          ),
+    );
+  }
+}
+
+class _BrewAgainTile extends StatelessWidget {
+  const _BrewAgainTile({required this.shortcut, required this.width});
+
+  final _RecipeShortcut shortcut;
+  final double width;
+
+  static const _minHeight = AppButton.heightLarge + 2 * AppSpacing.sm;
+  static const _gap = AppSpacing.sm + AppSpacing.xs;
+  static const _lineGap = AppSpacing.xs / 2;
+  static const _captionLines = 2;
+  static const _nameLines = 3;
+  double get _inset => width < 360 ? _gap : AppSpacing.base;
+
+  // The pinned header needs its expanded height before layout. Measure using
+  // the same text width, theme and accessibility settings as the visible row.
+  double extent(BuildContext context) {
+    final textWidth =
+        width -
+        2 * (AppSpacing.base + _inset + _gap) -
+        AppIconSize.large -
+        AppIconSize.medium;
+    double height(String text, TextStyle style, int lines) {
+      final base = Theme.of(context).textTheme.bodyMedium!;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: base
+              .merge(style)
+              .copyWith(
+                fontWeight: MediaQuery.boldTextOf(context)
+                    ? FontWeight.bold
+                    : null,
+                height: MediaQuery.maybeLineHeightScaleFactorOverrideOf(
+                  context,
+                ),
+                letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+                wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+              ),
+        ),
+        maxLines: lines,
+        ellipsis: '…',
+        locale: Localizations.localeOf(context),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: textWidth.clamp(0.0, double.infinity));
+      final result = painter.height;
+      painter.dispose();
+      return result;
+    }
+
+    final content =
+        height(
+          shortcut.caption(context),
+          AppTextStyles.caption,
+          _captionLines,
+        ) +
+        _lineGap +
+        height(shortcut.name(context), AppTextStyles.title, _nameLines) +
+        2 * AppSpacing.sm;
+    return (content < _minHeight ? _minHeight : content) + 2 * AppSpacing.sm;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = scheme.onPrimary;
+    void open() => shortcut.open(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.base,
+        vertical: AppSpacing.sm,
+      ),
+      child: Semantics(
+        identifier: 'lastRecipe_${shortcut.recipe.id}',
+        label: shortcut.label(context),
+        button: true,
+        onTap: open,
+        excludeSemantics: true,
+        child: Material(
+          color: scheme.primary,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: open,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.isEmpty ? null : foreground.withValues(alpha: 0.12),
+            ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: _minHeight),
+              padding: EdgeInsets.symmetric(
+                horizontal: _inset,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  IconTheme(
+                    data: IconThemeData(
+                      size: AppIconSize.large,
+                      color: foreground,
+                    ),
+                    child: getIconByBrewingMethod(
+                      shortcut.recipe.brewingMethodId,
+                    ),
+                  ),
+                  const SizedBox(width: _gap),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          shortcut.caption(context),
+                          style: AppTextStyles.caption.copyWith(
+                            color: foreground,
+                          ),
+                          maxLines: _captionLines,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: _lineGap),
+                        Text(
+                          shortcut.name(context),
+                          style: AppTextStyles.title.copyWith(
+                            color: foreground,
+                          ),
+                          maxLines: _nameLines,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: _gap),
+                  Icon(
+                    Icons.arrow_forward,
+                    size: AppIconSize.medium,
+                    color: foreground,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -330,7 +529,11 @@ class _QuickActionsHeaderDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => minExtentValue;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     final range = maxExtentValue - minExtentValue;
     // 0.0 = fully expanded, 1.0 = fully collapsed.
     final t = range <= 0 ? 1.0 : (shrinkOffset / range).clamp(0.0, 1.0);
