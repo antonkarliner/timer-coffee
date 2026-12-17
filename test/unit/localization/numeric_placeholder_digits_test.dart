@@ -106,6 +106,7 @@ void main() {
         l.dataExportIncorrectCodeAttempts(n),
     'accountEmailResendCountdown': (l, n) => l.accountEmailResendCountdown(n),
     'forYouMoreInStock': (l, n) => l.forYouMoreInStock(n),
+    'shareCardLegendMore': (l, n) => l.shareCardLegendMore(n),
   };
 
   Map<String, dynamic> readArb(String path) =>

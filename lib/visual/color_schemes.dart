@@ -76,6 +76,18 @@ class AppBrewColors {
 
 typedef AppSemanticColorPair = ({Color background, Color foreground});
 
+/// Colours of the shareable image cards. The paper is the opaque off-white
+/// the 2025 recap already paints (`yearly_stats_story_25_screen.dart`), named
+/// here once so the week share card does not copy that literal again; the
+/// recap's literals are deliberately left as they are.
+class AppShareColors {
+  AppShareColors._();
+
+  /// The cards' opaque background (`#F7F5F0`). Chat apps and Instagram
+  /// flatten transparency, so the paper must be opaque.
+  static const Color paper = Color(0xFFF7F5F0);
+}
+
 /// Color pairs for taste, extraction, and neutral chips. The shared accents
 /// come from the app's color schemes so they cannot drift apart.
 class AppSemanticColors {

@@ -121,6 +121,10 @@ dev_dependencies:
   # brew-export widget tests) is NOT part of share_plus's re-export `show`
   # clause, so it must be depended on directly.
   share_plus_platform_interface: ^6.1.0
+  # Test-only: `PathProviderPlatform` (used to answer getTemporaryDirectory()
+  # in the week-share flow tests) is NOT part of path_provider's re-export
+  # `show` clause, so it must be depended on directly.
+  path_provider_platform_interface: ^2.1.2
   # Test-only: the sign-in handoff tests elapse a timeout under FakeAsync
   # (test/unit/services/sign_in_handoff_test.dart).
   fake_async: ^1.3.3
