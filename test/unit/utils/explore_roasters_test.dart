@@ -35,6 +35,33 @@ void main() {
       expect(picks.map((p) => p.slug), ['A', 'B', 'E']);
     },
   );
+  test('full lists favor local roasters and backfill from either pool', () {
+    for (final local in [1, 10, 15]) {
+      final results = ExploreRoasters(
+        country: 'France',
+        candidates: [
+          ...List.generate(
+            15,
+            (i) => profile('Shop $i', i < local ? 'France' : 'Italy'),
+          ),
+          profile('Shop 1', 'France'),
+        ],
+      ).select(['Shop 1'], [], limit: 12);
+      expect(results.map((p) => p.slug).toSet(), hasLength(12));
+      expect(results.map((p) => p.slug), isNot(contains('Shop 1')));
+      expect(
+        results.where((p) => p.country == 'France'),
+        hasLength(
+          local == 1
+              ? 1
+              : local == 15
+              ? 12
+              : 8,
+        ),
+      );
+    }
+  });
+
   test('unknown and small markets fall back to other countries', () {
     for (final country in [null, 'Italy']) {
       final picks = ExploreRoasters(

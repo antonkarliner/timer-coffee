@@ -132,7 +132,6 @@ void main() {
     late SharedPreferences prefs;
     late _FakeClient client;
     String? userId = 'user-1';
-    bool flagOn = true;
     DateTime now = DateTime(2026, 11, 16, 12);
     final created = <RecommendationProvider>[];
     final disposed = <RecommendationProvider>{};
@@ -142,15 +141,12 @@ void main() {
 
     RecommendationProvider make({
       Future<String?> Function(String localeCode)? countryCodeLookup,
-      bool debugMode = false,
     }) {
       final c = _FakeClient();
       client = c;
       final p = RecommendationProvider(
-        debugMode: debugMode,
         client: c,
         currentUserId: () => userId,
-        featureFlagEnabled: () => flagOn,
         countryCodeLookup: countryCodeLookup ?? (localeCode) async => 'DE',
         prefs: prefs,
         clock: () => now,
@@ -167,7 +163,6 @@ void main() {
       final p = RecommendationProvider(
         client: existingClient,
         currentUserId: () => userId,
-        featureFlagEnabled: () => flagOn,
         countryCodeLookup: (localeCode) async => 'DE',
         prefs: prefs,
         clock: () => now,
@@ -180,7 +175,6 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       prefs = await SharedPreferences.getInstance();
       userId = 'user-1';
-      flagOn = true;
       now = DateTime(2026, 11, 16, 12);
     });
 
@@ -193,36 +187,8 @@ void main() {
       disposed.clear();
     });
 
-    group('tester mode and explicit refresh', () {
+    group('explicit refresh', () {
       const throttleKey = 'bean_recs_last_generate_user-1';
-
-      for (final seeded in [false, true]) {
-        test(
-          'debug ignores throttle without writing it (seeded: $seeded)',
-          () async {
-            final stamp = now
-                .subtract(const Duration(minutes: 1))
-                .millisecondsSinceEpoch;
-            if (seeded) await prefs.setInt(throttleKey, stamp);
-            final p = make(debugMode: true);
-            client.fetchResult = result(hasRecommendations: false);
-            client.generateStatus =
-                BeanRecommendationStatus.insufficientHistory;
-
-            await p.ensureLoaded('en');
-            await p.ensureLoaded('fr');
-            expect(client.generateCount, 2);
-            expect(client.forceRefreshCalls, [false, false]);
-            expect(prefs.getInt(throttleKey), seeded ? stamp : null);
-
-            await p.setOptedOut(true);
-            await p.setOptedOut(false);
-            await p.refresh('fr');
-            expect(client.generateCount, 3);
-            expect(prefs.getInt(throttleKey), seeded ? stamp : null);
-          },
-        );
-      }
 
       test(
         'refresh bypasses throttle and a previous decision, applies items',
@@ -265,9 +231,8 @@ void main() {
         });
       }
 
-      for (final gate in ['flag', 'user', 'opt-out']) {
+      for (final gate in ['user', 'opt-out']) {
         test('refresh is gated by $gate', () async {
-          if (gate == 'flag') flagOn = false;
           if (gate == 'user') userId = null;
           if (gate == 'opt-out') {
             await prefs.setBool(
@@ -275,7 +240,7 @@ void main() {
               true,
             );
           }
-          final p = make(debugMode: true);
+          final p = make();
           await p.refresh('en');
           expect(client.generateCount, 0);
           expect(client.fetchCount, 0);
@@ -328,7 +293,7 @@ void main() {
       );
 
       test('refresh joins an in-flight ensureLoaded', () async {
-        final p = make(debugMode: true);
+        final p = make();
         final gate = Completer<RecommendationResult?>();
         client.fetchImpl = (_) => gate.future;
         final load = p.ensureLoaded('en');
@@ -347,7 +312,7 @@ void main() {
       test(
         'ensureLoaded and another refresh join an in-flight refresh',
         () async {
-          final p = make(debugMode: true);
+          final p = make();
           final gate = Completer<BeanRecommendationStatus>();
           client.generateImpl = (_, cc) => gate.future;
           client.fetchResult = result(items: [item('shared')]);
@@ -365,8 +330,8 @@ void main() {
         },
       );
 
-      test('refresh joins stale background generation in debug mode', () async {
-        final p = make(debugMode: true);
+      test('refresh joins stale background generation', () async {
+        final p = make();
         final gate = Completer<BeanRecommendationStatus>();
         client.generateImpl = (_, cc) => gate.future;
         client.fetchImpl = (_) async => client.fetchCount == 1
@@ -473,17 +438,6 @@ void main() {
     });
 
     group('gates (hidden, no network)', () {
-      test('flag off → hidden, no network call', () async {
-        flagOn = false;
-        final p = make();
-        await p.ensureLoaded('en');
-
-        expect(p.state, RecommendationState.hidden);
-        expect(client.fetchCount, 0);
-        expect(client.generateCount, 0);
-        expect(p.unavailableStatus, isNull);
-      });
-
       test('no user id → hidden, no network call', () async {
         userId = null;
         final p = make();
@@ -505,21 +459,6 @@ void main() {
         expect(p.optedOut, isTrue);
         expect(p.state, RecommendationState.hidden);
         expect(client.fetchCount, 0);
-      });
-
-      test('flag turning on later lets the next call load for real', () async {
-        flagOn = false;
-        final p = make();
-        await p.ensureLoaded('en');
-        expect(p.state, RecommendationState.hidden);
-        expect(client.fetchCount, 0);
-
-        flagOn = true;
-        client.fetchResult = result(items: [item('s1')]);
-        await p.ensureLoaded('en');
-
-        expect(p.state, RecommendationState.ready);
-        expect(client.fetchCount, 1);
       });
     });
 
@@ -687,7 +626,6 @@ void main() {
           final p = RecommendationProvider(
             client: c,
             currentUserId: () => userId,
-            featureFlagEnabled: () => flagOn,
             countryCodeLookup: (localeCode) async => throw Exception('no geo'),
             prefs: prefs,
             clock: () => now,

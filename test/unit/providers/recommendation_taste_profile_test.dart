@@ -264,10 +264,8 @@ void main() {
       provider = RecommendationProvider(
         client: client,
         currentUserId: () => userId,
-        featureFlagEnabled: () => true,
         countryCodeLookup: (_) async => 'DE',
         prefs: prefs,
-        debugMode: true,
       )..addListener(() => notifications++);
     });
 
@@ -621,7 +619,6 @@ void main() {
           final prodProvider = RecommendationProvider(
             client: prodClient,
             currentUserId: () => userId,
-            featureFlagEnabled: () => true,
             countryCodeLookup: (_) async => 'DE',
             prefs: prefs,
             clock: () => now,
@@ -703,7 +700,6 @@ void main() {
       final prodProvider = RecommendationProvider(
         client: prodClient,
         currentUserId: () => userId,
-        featureFlagEnabled: () => true,
         countryCodeLookup: (_) async => 'DE',
         prefs: prefs,
         clock: () => now,
@@ -749,7 +745,6 @@ void main() {
       final prodProvider = RecommendationProvider(
         client: prodClient,
         currentUserId: () => userId,
-        featureFlagEnabled: () => true,
         countryCodeLookup: (_) async => 'DE',
         prefs: prefs,
         clock: () => now,
@@ -815,7 +810,6 @@ void main() {
       final prodProvider = RecommendationProvider(
         client: prodClient,
         currentUserId: () => userId,
-        featureFlagEnabled: () => true,
         countryCodeLookup: (_) async => 'DE',
         prefs: prefs,
         clock: () => now,
@@ -890,7 +884,6 @@ void main() {
         final prodProvider = RecommendationProvider(
           client: prodClient,
           currentUserId: () => userId,
-          featureFlagEnabled: () => true,
           countryCodeLookup: (_) async => 'DE',
           prefs: prefs,
           clock: () => now,
@@ -961,7 +954,6 @@ void main() {
         final prodProvider = RecommendationProvider(
           client: prodClient,
           currentUserId: () => userId,
-          featureFlagEnabled: () => true,
           countryCodeLookup: (_) async => 'DE',
           prefs: prefs,
           clock: () => now,

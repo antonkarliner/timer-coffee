@@ -6,7 +6,6 @@ import 'package:coffee_timer/providers/recommendation_provider.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/clients/bean_recommendation_client.dart';
 import 'package:coffee_timer/services/clients/roaster_stock_client.dart';
-import 'package:coffee_timer/services/feature_flags/feature_flags_repository.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:coffee_timer/widgets/containers/section_card.dart';
 import 'package:coffee_timer/widgets/roaster_stock_section.dart';
@@ -162,7 +161,6 @@ Future<RecommendationProvider> _picksProvider(
   final provider = RecommendationProvider(
     client: _FakeRecClient(items),
     currentUserId: () => 'user-1',
-    featureFlagEnabled: () => true,
     countryCodeLookup: (_) async => null,
     prefs: prefs,
   );
@@ -173,7 +171,6 @@ Future<RecommendationProvider> _picksProvider(
 Future<void> _pumpSection(
   WidgetTester tester, {
   required RoasterStockClient client,
-  Map<String, bool> flags = const {FeatureFlagKeys.beanRecommendations: true},
   RecommendationProvider? picks,
   String? highlightStockId,
   Widget Function(Widget)? wrapSection,
@@ -190,27 +187,23 @@ Future<void> _pumpSection(
     client: client,
     currentUserId: currentUserId ?? (() => 'user-1'),
   );
-  await tester.pumpWidget(
-    MultiProvider(
-      providers: [
-        Provider<Map<String, bool>>.value(value: flags),
-        if (picks != null)
-          ChangeNotifierProvider<RecommendationProvider>.value(value: picks),
-      ],
-      child: MaterialApp(
-        locale: locale,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-            child: Scaffold(
-              body: wrapSection?.call(section) ?? ListView(children: [section]),
-            ),
-          ),
+  final app = MaterialApp(
+    locale: locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+        child: Scaffold(
+          body: wrapSection?.call(section) ?? ListView(children: [section]),
         ),
       ),
     ),
+  );
+  await tester.pumpWidget(
+    picks == null
+        ? app
+        : ChangeNotifierProvider.value(value: picks, child: app),
   );
 }
 
@@ -295,21 +288,6 @@ void registerStockTests({bool securityCasesOnly = false}) {
   if (securityCasesOnly) return;
 
   group('visibility and fetching', () {
-    testWidgets('flag off → nothing rendered and no fetch', (tester) async {
-      final client = _FakeStockClient(
-        result: RoasterStockResult(items: [stock('s1')]),
-      );
-      await _pumpSection(tester, client: client, flags: const {});
-      await tester.pumpAndSettle();
-
-      expect(find.byType(SectionCard), findsNothing);
-      expect(find.text(_sectionTitle), findsNothing);
-      expect(client.fetchCount, 0,
-          reason: 'a hidden section must not touch the network');
-      expect(events('roaster_stock_shown'), isEmpty);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('loading → nothing rendered, then the section appears',
         (tester) async {
       final gate = Completer<RoasterStockResult?>();
@@ -537,12 +515,10 @@ void registerStockTests({bool securityCasesOnly = false}) {
       handle.dispose();
     });
 
-    testWidgets('goes with the section: absent when the flag is off',
+    testWidgets('absent when the roaster has no stock',
         (tester) async {
-      final client = _FakeStockClient(
-        result: RoasterStockResult(items: [stock('s1')]),
-      );
-      await _pumpSection(tester, client: client, flags: const {});
+      final client = _FakeStockClient(result: const RoasterStockResult(items: []));
+      await _pumpSection(tester, client: client);
       await tester.pumpAndSettle();
 
       expect(find.byType(SectionCard), findsNothing);

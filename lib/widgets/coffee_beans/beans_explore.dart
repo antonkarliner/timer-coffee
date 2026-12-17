@@ -11,7 +11,6 @@ import '../../models/bean_recommendation_model.dart';
 import '../../providers/recommendation_provider.dart';
 import '../../providers/roasters_provider.dart';
 import '../../services/analytics_service.dart';
-import '../../services/feature_flags/feature_flags_repository.dart';
 import '../../theme/design_tokens.dart';
 import '../../utils/country_names.dart';
 import '../../utils/explore_roasters.dart';
@@ -39,21 +38,15 @@ class _BeansExploreState extends State<BeansExplore> {
   ExploreRoasters? _directory;
   int? _day;
   String? _locale;
-  bool _enabled = false;
   bool _shown = false;
+  final _unavailableStatuses = <String>{};
   bool _loading = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final enabled =
-        const bool.fromEnvironment('FOR_YOU_DEBUG') ||
-        (context.watch<Map<String, bool>?>()?[FeatureFlagKeys
-                .beanRecommendations] ??
-            false);
     final locale = Localizations.localeOf(context).toLanguageTag();
-    if (_enabled != enabled || _locale != locale) {
-      _enabled = enabled;
+    if (_locale != locale) {
       _locale = locale;
       _scheduleLoad();
     }
@@ -75,7 +68,7 @@ class _BeansExploreState extends State<BeansExplore> {
     final day =
         DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
     final recommendations = context.read<RecommendationProvider?>();
-    if (_enabled && recommendations != null) {
+    if (recommendations != null) {
       unawaited(recommendations.ensureLoaded(_locale!));
     }
     if (_loading || (!refresh && day == _day)) return;
@@ -252,6 +245,82 @@ class _BeansExploreState extends State<BeansExplore> {
     );
   }
 
+  Widget _pickCard(
+    AppLocalizations loc,
+    BeanRecommendation item,
+    int index,
+    List<BeanRecommendation> saved,
+  ) {
+    final flavors = item.flavorFamilies
+        .map((f) => stockFlavorLabel(loc, f))
+        .whereType<String>()
+        .take(2)
+        .join(loc.summarySeparator);
+    return SizedBox(
+      width: (MediaQuery.sizeOf(context).width * .44)
+          .clamp(152.0, 224.0)
+          .toDouble(),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _sheet(item: item, index: index),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: RecommendationThumbnail(item: item),
+                  ),
+                  PositionedDirectional(
+                    top: AppSpacing.xs,
+                    end: AppSpacing.xs,
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      shape: const CircleBorder(),
+                      child: _saveButton(loc, item, saved),
+                    ),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.beanName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.itemTitle,
+                      ),
+                      const Spacer(),
+                      Text(
+                        item.roasterName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.body,
+                      ),
+                      Text(
+                        // An empty paragraph rounds differently at large text sizes.
+                        flavors.isEmpty ? ' ' : flavors,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
@@ -259,12 +328,36 @@ class _BeansExploreState extends State<BeansExplore> {
     final inventory = context.select<CoffeeBeansController, Set<String>>(
       (c) => c.inventoryRoasters,
     );
-    final picks = _enabled && provider?.state == RecommendationState.ready
+    final picks = provider?.state == RecommendationState.ready
         ? provider!.items.take(3).toList()
         : const <BeanRecommendation>[];
     final saved = provider?.savedCoffees ?? const <BeanRecommendation>[];
     final profiles = (_directory ?? const ExploreRoasters(candidates: []))
-        .select(inventory, picks);
+        .select(
+          inventory,
+          picks,
+          limit: picks.isEmpty
+              ? (MediaQuery.sizeOf(context).height / RoasterTile.minHeight)
+                    .ceil()
+              : 3,
+        );
+    final status = provider?.state == RecommendationState.hidden
+        ? provider?.unavailableStatus
+        : null;
+    if (widget.active &&
+        status != null &&
+        !_unavailableStatuses.contains(status)) {
+      final country = provider?.lastCountryCode;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.active || !_unavailableStatuses.add(status)) {
+          return;
+        }
+        AnalyticsService.maybeInstance?.track(
+          'for_you_unavailable',
+          properties: {'status': status, 'country': ?country},
+        );
+      });
+    }
     if (!_shown && widget.active && picks.isNotEmpty) {
       _shown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -298,80 +391,43 @@ class _BeansExploreState extends State<BeansExplore> {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.base - AppSpacing.xs,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (index, item) in picks.indexed)
-                    SizedBox(
-                      width: (MediaQuery.sizeOf(context).width * .44)
-                          .clamp(152.0, 224.0)
-                          .toDouble(),
-                      child: Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => _sheet(item: item, index: index),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Stack(
-                                children: [
-                                  AspectRatio(
-                                    aspectRatio: 1,
-                                    child: RecommendationThumbnail(item: item),
-                                  ),
-                                  PositionedDirectional(
-                                    top: AppSpacing.xs,
-                                    end: AppSpacing.xs,
-                                    child: Material(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.surface,
-                                      shape: const CircleBorder(),
-                                      child: _saveButton(loc, item, saved),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(AppSpacing.sm),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item.beanName,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.itemTitle,
-                                    ),
-                                    Text(
-                                      item.roasterName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.body,
-                                    ),
-                                    Text(
-                                      item.flavorFamilies
-                                          .map((f) => stockFlavorLabel(loc, f))
-                                          .whereType<String>()
-                                          .take(2)
-                                          .join(loc.summarySeparator),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.caption,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, item) in picks.indexed)
+                      _pickCard(loc, item, index, saved),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.base),
           ],
+          if (provider != null)
+            Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              children: [
+                if (saved.isNotEmpty || picks.isNotEmpty)
+                  AppTextButton(
+                    label: loc.savedCoffees,
+                    icon: Icons.bookmark_outline,
+                    isFullWidth: false,
+                    padding: AppButton.paddingSmall,
+                    onPressed: () => _sheet(saved: true),
+                  ),
+                if (provider.preferenceKnown && !provider.optedOut)
+                  AppTextButton(
+                    label: loc.tasteProfileTitle,
+                    icon: Icons.tune,
+                    isFullWidth: false,
+                    padding: AppButton.paddingSmall,
+                    onPressed: () async {
+                      await context.router.push(const TasteProfileRoute());
+                      if (mounted) await provider.ensureLoaded(_locale!);
+                    },
+                  ),
+              ],
+            ),
           _header(
             loc.roastersCatalogTitle,
             () => context.router.push(const RoastersRoute()),
@@ -389,32 +445,6 @@ class _BeansExploreState extends State<BeansExplore> {
               roaster: profile,
               onTap: () =>
                   context.router.push(RoasterProfileRoute(slug: profile.slug)),
-            ),
-          const SizedBox(height: AppSpacing.base),
-          if (provider != null)
-            Wrap(
-              alignment: WrapAlignment.spaceEvenly,
-              children: [
-                if (saved.isNotEmpty || picks.isNotEmpty)
-                  AppTextButton(
-                    label: loc.savedCoffees,
-                    icon: Icons.bookmark_outline,
-                    isFullWidth: false,
-                    padding: AppButton.paddingSmall,
-                    onPressed: () => _sheet(saved: true),
-                  ),
-                if (_enabled && provider.preferenceKnown && !provider.optedOut)
-                  AppTextButton(
-                    label: loc.tasteProfileTitle,
-                    icon: Icons.tune,
-                    isFullWidth: false,
-                    padding: AppButton.paddingSmall,
-                    onPressed: () async {
-                      await context.router.push(const TasteProfileRoute());
-                      if (mounted) await provider.ensureLoaded(_locale!);
-                    },
-                  ),
-              ],
             ),
         ],
       ),

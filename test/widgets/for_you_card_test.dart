@@ -84,7 +84,6 @@ class _CountingProvider extends RecommendationProvider {
   _CountingProvider({
     required super.client,
     required super.currentUserId,
-    required super.featureFlagEnabled,
     required super.countryCodeLookup,
     required super.prefs,
     super.clock,
@@ -187,7 +186,6 @@ Future<({_CountingProvider provider, _FakeClient client})> _pumpCard(
   List<BeanRecommendation> items = const [],
   Locale locale = const Locale('en'),
   int maxItems = 3,
-  bool flagOn = true,
   TextScaler textScaler = TextScaler.noScaling,
   DateTime Function()? clock,
   Future<String?> Function(String localeCode)? countryCodeLookup,
@@ -199,7 +197,6 @@ Future<({_CountingProvider provider, _FakeClient client})> _pumpCard(
   final provider = _CountingProvider(
     client: c,
     currentUserId: () => 'user-1',
-    featureFlagEnabled: () => flagOn,
     countryCodeLookup: countryCodeLookup ?? (localeCode) async => 'DE',
     prefs: prefs,
     clock: clock,
@@ -465,11 +462,9 @@ void main() {
       expect(events('for_you_unavailable'), hasLength(1));
     });
 
-    testWidgets('flag gate and an empty answer without status emit nothing', (
+    testWidgets('empty answer without status emits nothing', (
       tester,
     ) async {
-      await _pumpCard(tester, flagOn: false);
-      await tester.pumpAndSettle();
       await _pumpCard(
         tester,
         client: _FakeClient()
@@ -487,21 +482,6 @@ void main() {
   });
 
   group('non-ready states render nothing', () {
-    testWidgets('hidden (flag off) → empty, no exception', (tester) async {
-      final env = await _pumpCard(
-        tester,
-        flagOn: false,
-        items: [rec('s1', name: 'Bean 1')],
-      );
-      await tester.pumpAndSettle();
-
-      expect(env.provider.state, RecommendationState.hidden);
-      expect(env.client.fetchCount, 0, reason: 'gates fire before any fetch');
-      expect(find.text(_title), findsNothing);
-      expect(find.text(_dismissLabel), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('idle → empty, no exception', (tester) async {
       final env = await _pumpCard(tester, items: [rec('s1', name: 'Bean 1')]);
       await tester.pumpAndSettle();

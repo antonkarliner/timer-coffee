@@ -10,6 +10,7 @@ import 'package:coffee_timer/screens/coffee_beans_screen.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:coffee_timer/utils/beans_explore_link.dart';
 import 'package:coffee_timer/widgets/coffee_beans/beans_explore.dart';
+import 'package:coffee_timer/widgets/home_tab_bar.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +33,13 @@ class _Router extends RootStackRouter {
             CoffeeBeansRoute(),
             HubHomeRoute(),
           ],
-          builder: (_, child, _) => Scaffold(body: child),
+          builder: (context, child, controller) => Scaffold(
+            body: child,
+            bottomNavigationBar: HomeTabBar(
+              controller: controller,
+              onTap: (i) => AutoTabsRouter.of(context).setActiveIndex(i),
+            ),
+          ),
         ),
       ),
       children: [
@@ -165,7 +172,12 @@ void main() {
           await tap('Done');
         }
         expect(find.byType(BeansExplore), findsOneWidget);
-        await tap('My Beans');
+        await tap('More');
+        await tap('Beans');
+        expect(find.byType(BeansExplore), findsOneWidget);
+        await tap('Beans');
+        expect(find.byType(BeansExplore), findsNothing);
+        expect(find.byType(TextField), findsOneWidget);
         await tap('Explore');
         expect(scout, findsNothing);
         expect(find.text('Pick up the feather'), findsNothing);

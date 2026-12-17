@@ -6,6 +6,9 @@ import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/roaster_logo.dart';
 
 class RoasterTile extends StatelessWidget {
+  static const _logoSize = 56.0;
+  static const minHeight = _logoSize + 2 * AppSpacing.sm;
+
   final RoasterProfileModel roaster;
   final VoidCallback onTap;
 
@@ -33,8 +36,8 @@ class RoasterTile extends StatelessWidget {
           children: [
             // Logo container
             SizedBox(
-              width: 56,
-              height: 56,
+              width: _logoSize,
+              height: _logoSize,
               child: Container(
                 padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(

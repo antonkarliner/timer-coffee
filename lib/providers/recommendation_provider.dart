@@ -9,11 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lifecycle of the "For You" bean recommendations (plan 017).
 ///
-/// [hidden] deliberately covers every reason not to show the card: flag
-/// off, no signed-in user, opted out, "nothing to show right now" from the
-/// server, generation not possible (`insufficient_history` / `no_supply`),
-/// and any error. The UI never renders an error or an empty state — it only
-/// ever sees [hidden].
+/// [hidden] covers missing sessions, opt-outs, unavailable picks and errors.
+/// Explore can still show public roasters in all of these cases.
 enum RecommendationState { idle, loading, ready, hidden }
 
 /// Plan 086: lifecycle of the taste profile on its own screen. Unlike the
@@ -32,9 +29,7 @@ enum TastePreferenceWriteResult {
   failed,
 }
 
-/// Provides the "For You" bean recommendations. Phase 4 is data-layer only:
-/// nothing reads this provider yet, and it loads nothing on its own — the
-/// card (a later phase) calls [ensureLoaded] on first build.
+/// Provides the "For You" bean recommendations on Beans → Explore.
 ///
 /// All dependencies are injected so unit tests can fake them; this class
 /// never touches `Supabase.instance` directly.
@@ -42,21 +37,17 @@ class RecommendationProvider extends ChangeNotifier {
   RecommendationProvider({
     required BeanRecommendationClient client,
     required String? Function() currentUserId,
-    required bool Function() featureFlagEnabled,
     required Future<String?> Function(String localeCode) countryCodeLookup,
     required SharedPreferences prefs,
     TasteProfileClient? tasteClient,
     DateTime Function()? clock,
-    bool debugMode = false,
   }) : _client = client,
        _tasteClient =
            tasteClient ??
            (client is TasteProfileClient ? client as TasteProfileClient : null),
        _currentUserId = currentUserId,
-       _featureFlagEnabled = featureFlagEnabled,
        _countryCodeLookup = countryCodeLookup,
        _prefs = prefs,
-       _debugMode = debugMode,
        _clock = clock ?? DateTime.now {
     final ownerId = _refreshOwner();
     if (ownerId != null && _hasPendingDelete(ownerId)) {
@@ -76,7 +67,7 @@ class RecommendationProvider extends ChangeNotifier {
 
   /// At most one `generate` edge-function invocation per user per 6 hours.
   /// The server stores nothing for `insufficient_history`, so without this
-  /// every hub open would re-invoke the function for those users.
+  /// every visit to Explore would re-invoke the function for those users.
   static const generateThrottle = Duration(hours: 6);
 
   /// Cooldown when `generate` returned `ok` while the server's stored picks
@@ -90,10 +81,8 @@ class RecommendationProvider extends ChangeNotifier {
   final BeanRecommendationClient _client;
   final TasteProfileClient? _tasteClient;
   final String? Function() _currentUserId;
-  final bool Function() _featureFlagEnabled;
   final Future<String?> Function(String localeCode) _countryCodeLookup;
   final SharedPreferences _prefs;
-  final bool _debugMode;
   final DateTime Function() _clock;
 
   RecommendationPreferenceClient? get _preferencesClient {
@@ -200,9 +189,7 @@ class RecommendationProvider extends ChangeNotifier {
   bool _lastGenerateFailed = false;
 
   /// Set once the server has decided the state for
-  /// [_loadedUserId]/[_loadedLocale]. Gate-hiding (flag off, anonymous,
-  /// opted out) is NOT a decision, so the next [ensureLoaded] after e.g.
-  /// the flag flips on loads for real.
+  /// [_loadedUserId]/[_loadedLocale]. A missing user or opt-out is not a decision.
   bool _decided = false;
   DateTime? _staleRetryAt;
   String? _loadedUserId;
@@ -566,7 +553,7 @@ class RecommendationProvider extends ChangeNotifier {
     _notify();
   }
 
-  /// Called by the card on first build. Safe to call repeatedly; concurrent
+  /// Called when Explore becomes active. Safe to call repeatedly; concurrent
   /// calls share one in-flight load. Never throws.
   Future<void> ensureLoaded(String localeCode) => _ensureLoaded(localeCode);
 
@@ -580,7 +567,7 @@ class RecommendationProvider extends ChangeNotifier {
     bool forceRefresh = false,
   }) async {
     if (_disposed) return;
-    // The card calls this while it is being built. Everything below can
+    // Callers may still be building. Everything below can
     // notify listeners synchronously (the gates do), and notifying during a
     // build throws "setState() or markNeedsBuild() called during build".
     // Yield once so the first notification always lands after the build.
@@ -588,8 +575,7 @@ class RecommendationProvider extends ChangeNotifier {
     if (_disposed) return;
     try {
       final userId = _refreshOwner();
-      // Gates: flag off, opted out, or anonymous → hidden, no network.
-      if (!_featureFlagEnabled() || userId == null) {
+      if (userId == null) {
         if (_state != RecommendationState.hidden) _applyHidden();
         return;
       }
@@ -603,10 +589,7 @@ class RecommendationProvider extends ChangeNotifier {
       final inFlight = _inFlight ?? _backgroundInFlight;
       if (inFlight != null) {
         await inFlight;
-        if (_disposed ||
-            !_isOwner(userId) ||
-            _optedOut ||
-            !_featureFlagEnabled()) {
+        if (!_isOwner(userId) || _optedOut) {
           return;
         }
         // Only continue if a mutation (e.g. taste edit or dismissing the last
@@ -975,7 +958,7 @@ class RecommendationProvider extends ChangeNotifier {
     bool fromStaleRefresh = false,
     required int startInvalidationVersion,
   }) async {
-    if (!_debugMode && !forceRefresh && _isThrottled(userId)) {
+    if (!forceRefresh && _isThrottled(userId)) {
       if (fromStaleRefresh) {
         _staleRetryAt = _activeThrottleDeadline(userId);
       }
@@ -1101,20 +1084,17 @@ class RecommendationProvider extends ChangeNotifier {
   bool _isThrottled(String userId) => _activeThrottleDeadline(userId) != null;
 
   Future<void> _clearThrottle(String userId) async {
-    if (_debugMode) return;
     await _prefs.remove(_throttleKey(userId));
     await _prefs.remove(_cooldownUntilKey(userId));
   }
 
   Future<void> _recordFullThrottle(String userId) async {
     _staleRetryAt = null;
-    if (_debugMode) return;
     await _prefs.setInt(_throttleKey(userId), _clock().millisecondsSinceEpoch);
     await _prefs.remove(_cooldownUntilKey(userId));
   }
 
   Future<void> _recordStaleFloorBackoff(String userId) async {
-    if (_debugMode) return;
     final until = _clock().add(staleFloorThrottle);
     _staleRetryAt = until;
     await _prefs.remove(_throttleKey(userId));
@@ -1125,7 +1105,6 @@ class RecommendationProvider extends ChangeNotifier {
   }
 
   Future<void> _recordFailureBackoff(String userId) async {
-    if (_debugMode) return;
     final until = _clock().add(failureBackoff);
     await _prefs.setInt(
       _cooldownUntilKey(userId),

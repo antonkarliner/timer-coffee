@@ -2,8 +2,11 @@ import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffeico_plus/coffeico_plus.dart';
 import 'package:convex_bottom_bar/convex_bottom_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../database/database.dart';
 import '../theme/design_tokens.dart';
+import '../utils/beans_explore_link.dart';
 
 /// The main screen's bottom tab bar: brew, beans, hub.
 class HomeTabBar extends StatelessWidget {
@@ -15,6 +18,9 @@ class HomeTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // Home rebuilds on tab changes. Capture the selected tab before the
+    // bar updates its controller, and handle only actual taps (not swipes).
+    final selected = controller?.index;
     return ConvexAppBar.builder(
       count: 3,
       controller: controller, // <-- keep bar & swipes in sync
@@ -24,7 +30,15 @@ class HomeTabBar extends StatelessWidget {
         TabItem(icon: Coffeico.bag_with_bean, title: l10n.homescreenbeans),
         TabItem(icon: Icons.dashboard, title: l10n.homescreenmore),
       ]),
-      onTap: onTap, // taps still change page
+      onTap: (index) {
+        if (index == 1 && selected == index) {
+          context.read<BeansExploreLink>().request(
+            context.read<AppDatabase>(),
+            section: BeansSection.inventory,
+          );
+        }
+        onTap?.call(index);
+      },
     );
   }
 }

@@ -7,7 +7,6 @@ import 'package:coffee_timer/screens/settings/library_check_screen.dart';
 import 'package:coffee_timer/screens/settings/settings_privacy_data_screen.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/clients/bean_recommendation_client.dart';
-import 'package:coffee_timer/services/feature_flags/feature_flags_repository.dart';
 import 'package:coffee_timer/services/personal_recipe_discovery.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/settings/data_export_section.dart';
@@ -47,7 +46,6 @@ class _RecommendationProvider extends RecommendationProvider {
   _RecommendationProvider({required super.client, required super.prefs})
     : super(
         currentUserId: () => 'user-1',
-        featureFlagEnabled: () => true,
         countryCodeLookup: (_) async => null,
         clock: () => DateTime(2026, 11, 16, 19, 42),
       );
@@ -87,7 +85,6 @@ void main() {
   });
 
   tearDown(() {
-    SettingsPrivacyDataScreen.forYouDebugOverride = null;
     AnalyticsService.resetForTesting();
     initialPrefs = const {};
     // rootBundle caches the policy's load future; one created in an earlier
@@ -104,7 +101,6 @@ void main() {
 
   Widget app({
     Locale locale = const Locale('en'),
-    Map<String, bool> flags = const {},
     RecommendationProvider? recommendations,
     PersonalRecipeDiscovery? discovery,
   }) => MultiProvider(
@@ -112,7 +108,6 @@ void main() {
       ChangeNotifierProvider<AnalyticsService>.value(
         value: AnalyticsService.instance,
       ),
-      Provider<Map<String, bool>>.value(value: flags),
       if (discovery != null)
         ChangeNotifierProvider<PersonalRecipeDiscovery>.value(value: discovery),
       if (recommendations != null)
@@ -242,7 +237,10 @@ void main() {
     bool optedOut = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(RecommendationProvider.optOutKeyFor('user-1'), optedOut);
+    await prefs.setBool(
+      RecommendationProvider.optOutKeyFor('user-1'),
+      optedOut,
+    );
     final client = _RecommendationClient();
     final provider = _RecommendationProvider(client: client, prefs: prefs);
     addTearDown(provider.dispose);
@@ -255,25 +253,9 @@ void main() {
         widget.identifier == 'settingsDebugRefreshSuggestions',
   );
 
-  testWidgets('debug row absent by default even with feature flag on', (
-    tester,
-  ) async {
-    final (provider, _) = await recommendations();
-    await tester.pumpWidget(
-      app(
-        flags: {FeatureFlagKeys.beanRecommendations: true},
-        recommendations: provider,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(suggestionsRow(), findsOneWidget);
-    expect(debugRow(), findsNothing);
-  });
-
   testWidgets(
-    'debug flag alone shows row below switch and tap refreshes locale',
+    'debug builds show refresh below the permanent suggestions switch',
     (tester) async {
-      SettingsPrivacyDataScreen.forYouDebugOverride = true;
       final (provider, client) = await recommendations();
       await tester.pumpWidget(
         app(locale: const Locale('en', 'GB'), recommendations: provider),
@@ -329,12 +311,7 @@ void main() {
   testWidgets('suggestions switch reflects opt-out, persists toggles and '
       'reports enabled in the beans category', (tester) async {
     final (provider, client) = await recommendations();
-    await tester.pumpWidget(
-      app(
-        flags: {FeatureFlagKeys.beanRecommendations: true},
-        recommendations: provider,
-      ),
-    );
+    await tester.pumpWidget(app(recommendations: provider));
     await tester.pumpAndSettle();
 
     final row = tester.widget<SettingsSwitchRow>(suggestionsRow());
@@ -422,12 +399,7 @@ void main() {
     tester,
   ) async {
     final (provider, _) = await recommendations(optedOut: true);
-    await tester.pumpWidget(
-      app(
-        flags: {FeatureFlagKeys.beanRecommendations: true},
-        recommendations: provider,
-      ),
-    );
+    await tester.pumpWidget(app(recommendations: provider));
     await tester.pumpAndSettle();
     expect(tester.widget<SettingsSwitchRow>(suggestionsRow()).value, isFalse);
 
@@ -441,47 +413,12 @@ void main() {
     );
   });
 
-  testWidgets('flag off hides suggestions and preserves existing data rows', (
-    tester,
-  ) async {
-    final (provider, _) = await recommendations();
-    await tester.pumpWidget(
-      app(
-        flags: {FeatureFlagKeys.beanRecommendations: true},
-        recommendations: provider,
-      ),
-    );
-    await tester.pumpAndSettle();
-    final exportElement = tester.element(find.byType(DataExportSection));
-    expect(suggestionsRow(), findsOneWidget);
-
-    await tester.pumpWidget(
-      app(
-        flags: {FeatureFlagKeys.beanRecommendations: false},
-        recommendations: provider,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(suggestionsRow(), findsNothing);
-    expect(debugRow(), findsNothing);
-    expect(find.byType(SettingsSection), findsNWidgets(2));
-    expect(find.byType(SettingsSwitchRow), findsNWidgets(3));
-    expect(tester.element(find.byType(DataExportSection)), same(exportElement));
-    expect(provider.optOutCalls, isEmpty);
-    expect(allEvents(), isEmpty);
-  });
-
   testWidgets('bean analytics opt-out suppresses suggestion toggle events', (
     tester,
   ) async {
     final (provider, client) = await recommendations();
     await AnalyticsService.instance.setBeansEnabled(false);
-    await tester.pumpWidget(
-      app(
-        flags: {FeatureFlagKeys.beanRecommendations: true},
-        recommendations: provider,
-      ),
-    );
+    await tester.pumpWidget(app(recommendations: provider));
     await tester.pumpAndSettle();
     await tester.ensureVisible(suggestionsRow());
     final row = tester.widget<SettingsSwitchRow>(suggestionsRow());
@@ -541,12 +478,15 @@ void main() {
     expect(find.bySemanticsIdentifier('dataExportListTile'), findsOneWidget);
     expect(find.text('Export your data'), findsOneWidget);
     // The export row is a grammar-v2 nav row carrying its subtitle.
-    final exportRow = tester.widgetList<SettingsNavRow>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is SettingsNavRow && widget.identifier == 'dataExportListTile',
-      ),
-    ).single;
+    final exportRow = tester
+        .widgetList<SettingsNavRow>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is SettingsNavRow &&
+                widget.identifier == 'dataExportListTile',
+          ),
+        )
+        .single;
     expect(exportRow.title, 'Export your data');
     expect(
       exportRow.subtitle,
@@ -559,13 +499,15 @@ void main() {
     );
     expect(find.text('Privacy policy'), findsOneWidget);
     // No decorative icons on page rows: the policy row has no leading icon.
-    final policyRow = tester.widgetList<SettingsNavRow>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is SettingsNavRow &&
-            widget.identifier == 'settingsPrivacyPolicyRow',
-      ),
-    ).single;
+    final policyRow = tester
+        .widgetList<SettingsNavRow>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is SettingsNavRow &&
+                widget.identifier == 'settingsPrivacyPolicyRow',
+          ),
+        )
+        .single;
     expect(policyRow.icon, isNull);
     expect(allEvents(), isEmpty);
   });
@@ -670,8 +612,9 @@ void main() {
     final h1RichText = tester.widget<RichText>(
       find.text('Privacy Policy for Timer.Coffee', findRichText: true).first,
     );
-    final h1Span =
-        (h1RichText.text as TextSpan).children!.whereType<TextSpan>().single;
+    final h1Span = (h1RichText.text as TextSpan).children!
+        .whereType<TextSpan>()
+        .single;
     expect(h1Span.style?.fontSize, AppTextStyles.headline.fontSize);
     expect(h1Span.style?.fontWeight, AppTextStyles.headline.fontWeight);
   });
