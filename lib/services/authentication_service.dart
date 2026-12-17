@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/recap/album_sync.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -658,6 +659,7 @@ class AuthenticationService {
         if (store.currentUserId != newUserId) return;
         // Local guest data was copied only after the guest proof was accepted.
         // Sync through the destination database and its own credentials.
+        unawaited(AlbumSync.run(database));
         await databaseProvider.syncUserRecipes(newUserId);
         await databaseProvider.syncImportedRecipes(newUserId);
         await databaseProvider.reconcileUserPreferences();

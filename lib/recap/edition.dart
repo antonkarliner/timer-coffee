@@ -17,8 +17,8 @@ class Design {
   final String? method, instrument;
 
   int get year => switch (no) {
-    113 => 2024,
-    114 => 2025,
+    113 || 153 => 2024,
+    114 || 154 => 2025,
     _ => 2026,
   };
   bool get gold => group == 'Gold';
@@ -638,6 +638,24 @@ const edition = {
     'ARCHIVE',
     0xff173b42,
     0xffffda81,
+  ),
+  153: Design(
+    153,
+    'The Apprentice',
+    'First shift',
+    'Keepsakes',
+    'ARCHIVE',
+    0xff631c28,
+    0xffffdf88,
+  ),
+  154: Design(
+    154,
+    'The Postmaster',
+    'Special delivery',
+    'Keepsakes',
+    'ARCHIVE',
+    0xff193369,
+    0xffacebeb,
   ),
 };
 

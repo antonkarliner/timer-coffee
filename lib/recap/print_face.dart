@@ -51,7 +51,7 @@ String ruleFor(BuildContext context, Design d) {
     109 || 110 => l.wbEdition,
     111 => '$first · 2026',
     112 => '${l.wbFeather} · ${l.forYouTitle}',
-    113 || 114 => '${d.year} · ${l.wbBrew} ≥ 1',
+    113 || 114 || 153 || 154 => '${d.year} · ${l.wbBrew} ≥ 1',
     121 || 122 => l.wbStreak + (d.no == 121 ? ' × 50' : ' × 100'),
     123 => '${l.wbDays} × 250',
     152 => '${l.wbBags} × 24',

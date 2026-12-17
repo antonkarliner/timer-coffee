@@ -62,10 +62,10 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
             header: l10n.hubSectionYourCoffee,
             children: [
               HubListTile(
-                identifier: 'wildBrews2026',
+                identifier: 'wildBrews',
                 label: l10n.wbYear,
                 icon: Icons.style_outlined,
-                title: 'Wild Brews · 2026',
+                title: 'Wild Brews',
                 subtitle: l10n.wbAlbum,
                 onTap: () => openRecap(context, album: true),
               ),

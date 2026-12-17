@@ -7,6 +7,7 @@ import '../widgets/base_buttons.dart';
 import 'ability.dart';
 import 'album.dart';
 import 'diary.dart';
+import 'pack.dart';
 import 'print_face.dart';
 import 'print_studio.dart';
 import 'scene_art.dart';
@@ -32,10 +33,30 @@ class Collection extends StatefulWidget {
 
 class _CollectionState extends State<Collection> {
   Album get a => widget.album;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => a.sync(refresh: true));
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   late bool pack = widget.pack;
   late int? current = pack ? 0 : null;
   bool back = false, pinned = false;
-  int? year = 2026;
+  int year = 2026;
+  Future<void> openArchive(int selected) async {
+    await a.collect(year: selected);
+    if (!mounted || !a.active || year != selected || pinned) return;
+    choose(0);
+  }
+
   void choose(int? i) => setState(() {
     current = i;
     back = false;
@@ -75,8 +96,8 @@ class _CollectionState extends State<Collection> {
       final isPinned = item != null && a.pins.contains(item.no);
       final more = index != null && index < entries.length - 1;
       void next() => more ? choose(index + 1) : grid();
-      final years = a.cards.values.map((c) => c.design.year).toSet().toList()
-        ..sort((a, b) => b.compareTo(a));
+      final years = [2026, ...a.archives];
+      bool wrapped(int y) => y != 2026 && !a.openedArchives.contains(y);
       return PopScope(
         canPop: item == null,
         onPopInvokedWithResult: (popped, result) {
@@ -102,6 +123,18 @@ class _CollectionState extends State<Collection> {
                       textAlign: TextAlign.center,
                     ),
                   ),
+                  if (item == null && a.signedIn)
+                    IconButton(
+                      tooltip: a.confirmed ? l.wbSynced : l.wbPending,
+                      onPressed: a.syncing ? null : a.sync,
+                      icon: Icon(
+                        a.syncing
+                            ? Icons.sync
+                            : a.confirmed
+                            ? Icons.cloud_done_outlined
+                            : Icons.cloud_off_outlined,
+                      ),
+                    ),
                   if (item != null) ...[
                     IconButton(
                       tooltip: isPinned ? l.wbUnpin : l.wbPin,
@@ -144,6 +177,12 @@ class _CollectionState extends State<Collection> {
                                   children: [
                                     for (final v in years)
                                       ChoiceChip(
+                                        avatar: wrapped(v)
+                                            ? const Icon(
+                                                Icons.mail_outline,
+                                                size: AppIconSize.small,
+                                              )
+                                            : null,
                                         label: Text('$v'),
                                         selected: !pinned && year == v,
                                         onSelected: (_) => setState(() {
@@ -160,36 +199,58 @@ class _CollectionState extends State<Collection> {
                                   ],
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
-                                if (entries.isEmpty) Text(l.wbPin),
-                                GridView.builder(
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  shrinkWrap: true,
-                                  itemCount: entries.length,
-                                  gridDelegate:
-                                      const SliverGridDelegateWithMaxCrossAxisExtent(
-                                        maxCrossAxisExtent: 185,
-                                        childAspectRatio: .6,
-                                        mainAxisSpacing: AppSpacing.sm,
-                                        crossAxisSpacing: AppSpacing.sm,
+                                if (!a.signedIn || (!a.confirmed && !a.syncing))
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.base,
+                                    ),
+                                    child: Text(
+                                      a.signedIn ? l.wbPending : l.wbGuest,
+                                      textAlign: TextAlign.center,
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: cream,
                                       ),
-                                  itemBuilder: (_, i) => InkWell(
-                                    onTap: () => choose(i),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        PrintFace(entries[i], mini: true),
-                                        if (a.pins.contains(entries[i].no))
-                                          const Align(
-                                            alignment: Alignment.topRight,
-                                            child: Icon(
-                                              Icons.push_pin,
-                                              color: cream,
-                                            ),
-                                          ),
-                                      ],
                                     ),
                                   ),
-                                ),
+                                if (!pinned && wrapped(year))
+                                  Pack(
+                                    year,
+                                    key: ValueKey(year),
+                                    onOpen: () => openArchive(year),
+                                  )
+                                else if (entries.isEmpty)
+                                  Text(l.wbPin)
+                                else
+                                  GridView.builder(
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    shrinkWrap: true,
+                                    itemCount: entries.length,
+                                    gridDelegate:
+                                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                                          maxCrossAxisExtent: 185,
+                                          childAspectRatio: .6,
+                                          mainAxisSpacing: AppSpacing.sm,
+                                          crossAxisSpacing: AppSpacing.sm,
+                                        ),
+                                    itemBuilder: (_, i) => InkWell(
+                                      onTap: () => choose(i),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          PrintFace(entries[i], mini: true),
+                                          if (a.pins.contains(entries[i].no))
+                                            const Align(
+                                              alignment: Alignment.topRight,
+                                              child: Icon(
+                                                Icons.push_pin,
+                                                color: cream,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 const SizedBox(height: AppSpacing.base),
                                 AppTextButton(
                                   label: l.wbFeather,
@@ -246,17 +307,37 @@ class _CollectionState extends State<Collection> {
                                             context,
                                           )
                                           ? Duration.zero
-                                          : const Duration(milliseconds: 420),
+                                          : Duration(
+                                              milliseconds:
+                                                  item.design.gold ||
+                                                      item.no == 110
+                                                  ? 940
+                                                  : 420,
+                                            ),
                                       tween: Tween(begin: 0, end: 1),
                                       builder: (_, t, child) => Transform(
                                         alignment: Alignment.center,
                                         transform: Matrix4.identity()
                                           ..setEntry(3, 2, .001)
                                           ..rotateY(
-                                            (1 - Curves.easeOut.transform(t)) *
+                                            (1 -
+                                                    Curves.easeOut.transform(
+                                                      (t * 2).clamp(0, 1),
+                                                    )) *
                                                 1.4,
                                           ),
-                                        child: child,
+                                        child: CustomPaint(
+                                          foregroundPainter:
+                                              (item.design.gold ||
+                                                      item.no == 110) &&
+                                                  !back
+                                              ? Foil(
+                                                  ((t - .2) / .8).clamp(0, 1),
+                                                  item.no == 110,
+                                                )
+                                              : null,
+                                          child: child,
+                                        ),
                                       ),
                                       child: PrintFace(item, back: back),
                                     ),

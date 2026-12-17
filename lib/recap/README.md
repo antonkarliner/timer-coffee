@@ -1,7 +1,7 @@
 # Café 2026 and Wild Brews
 
 Open Wild Brews in More → Your Coffee. After the first opening this goes to
-the album. A sealed pack goes back to its seam. About → Seasonal specials
+the album. A sealed pack goes back to its seam. About → Season Specials
 replays the story at `/yearly_stats_story_26`. The home invitation runs from
 24 December through 15 January, with a January reservation taking priority.
 
@@ -23,11 +23,14 @@ replays the story at `/yearly_stats_story_26`. The home invitation runs from
    the inclusive 2026 range. A missing result never implies a local match.
 4. Evaluate the rules in time order in `earn.dart`. Store the first
    qualifying snapshot of each design when keeping or opening a pack.
-   Reopening adds newly qualifying designs and preserves frozen dates,
+   Reopening preserves the contents of an issued pack, its frozen dates,
    figures and the original sky. The Host and Sunkeeper bookend up to
    six highlights. Every earned print goes into the album. Scout is a
-   free extra. Podium and Air Mail are back issues for 2024 and 2025.
-5. Keep the 58 numbered designs and three extras in `edition.dart`.
+   free extra. Grand Prix 2024 pairs Podium with The Apprentice. Air Mail
+   2025 pairs the busiest month with The Postmaster and the busiest day.
+   The first day wins a tie. Each back issue needs a brew in that year.
+   Earned back issues stay sealed until opened independently in the album.
+5. Keep the 58 numbered designs and five extras in `edition.dart`.
    Never recycle a number. Preserve older assets, grading and rule
    semantics when adding an edition. The Stagg slot assumes method ID
    `fellowstagg` and a user-created recipe. Confirm with its seed release.
@@ -44,14 +47,23 @@ Drift schema 42 adds `recap_prints` per library. Each edition key holds
 a versioned frozen snapshot and the pin state, or an opened, sealed or
 reservation marker. During a verified private handoff the destination
 keeps its existing prints, combines pins and remaps the chosen recipe.
-Opened takes precedence over sealed. Explicit library removal includes
-these rows in the local loss warning and deletion.
+Opened takes precedence over sealed. Schema 43 adds the acknowledged
+revision and a pending pin edit token. A guest remains local until a
+verified handoff. January reservations and alerts remain device-local.
 
-The synced diary can reconstruct achievements on another device. Exact
-prints, pins, reservations and discovery state currently stay on-device.
-For cross-device preservation, plan a separate owner-scoped backend
-migration and test duplicate prints, conflicting pins and offline retries
-before enabling any upload. No remote schema changes are part of this version.
+The companion backend migration creates `public.user_recap_prints` and
+`sync_recap_prints`. Roll it out before the client and account export.
+Only a signed-in owner can sync. The first server snapshot wins for each
+print. Distinct prints merge. Pins use a per-print revision. The first
+edit based on the current revision wins and a stale writer receives
+the accepted state. A newer local tap during upload remains pending.
+New installs pull the original serialized prints even without a diary.
+
+Sync runs after verified sign-in, at startup, on foregrounding, on album
+entry and after edits. Tap the cloud to retry. Check for the cloud with
+a tick before uninstalling. A failed transfer leaves the data in Drift.
+Device removal warns about unsent prints and pins and removes the local
+copy. Deleting the account cascades to its server prints.
 
 ## Verification before release
 

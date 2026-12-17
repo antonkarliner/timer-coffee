@@ -351,6 +351,10 @@ class RecapPrints extends Table {
   TextColumn get editionKey => text()();
   TextColumn get snapshot => text()();
   BoolColumn get pinned => boolean().withDefault(const Constant(false))();
+  // Null until the first server acknowledgement. A unique local edit token
+  // prevents a response in flight from clearing a subsequent pin or unpin.
+  IntColumn get cloudRevision => integer().nullable()();
+  TextColumn get pinEdit => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {editionKey};
@@ -412,7 +416,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.fromExecutor(QueryExecutor e) => AppDatabase(e);
 
   @override
-  int get schemaVersion => 42;
+  int get schemaVersion => 43;
 
   String _generateUuidV7() {
     return _uuid.v7();
@@ -936,6 +940,10 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(schema.coffeeBeans, schema.coffeeBeans.deletedAt);
         },
         from41To42: (m, schema) => m.createTable(schema.recapPrints),
+        from42To43: (m, schema) async {
+          await m.addColumn(schema.recapPrints, schema.recapPrints.cloudRevision);
+          await m.addColumn(schema.recapPrints, schema.recapPrints.pinEdit);
+        },
       )(m, oldVersion, newVersion);
     },
     onCreate: (m) async {

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../database/database.dart';
 import '../services/supporter_status_service.dart';
+import 'album_sync.dart';
 import 'diary.dart';
 import 'earn.dart';
 import 'edition.dart';
@@ -28,6 +30,15 @@ class Album extends ChangeNotifier {
   final pins = <int>{};
   bool opened = false;
   bool kept = false;
+  final openedArchives = <int>{};
+  bool confirmed = false;
+  bool syncing = false;
+  bool get signedIn => AlbumSync.signedIn(db);
+  Iterable<int> get archives => [2025, 2024].where(
+    (year) =>
+        diary.earlier.containsKey(year) ||
+        cards.values.any((p) => p.design.year == year),
+  );
   String? booking;
   static const reservationKey = '2026:reservation';
   static const openKey = '2026:opened';
@@ -40,6 +51,7 @@ class Album extends ChangeNotifier {
     DateTime? today,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    final confirmed = await AlbumSync.run(db, refresh: true);
     final now = today ?? DateTime.now();
     return db.transaction(() async {
       final rows =
@@ -102,6 +114,7 @@ class Album extends ChangeNotifier {
         SupporterStatusService(prefs: prefs).hasSupported,
       );
       await album._read();
+      album.confirmed = confirmed;
       return album;
     });
   }
@@ -110,10 +123,15 @@ class Album extends ChangeNotifier {
     final rows = await db.select(db.recapPrints).get();
     cards.clear();
     pins.clear();
+    openedArchives.clear();
     opened = false;
     kept = false;
     booking = null;
     for (final r in rows) {
+      if (r.editionKey == '2024:opened' || r.editionKey == '2025:opened') {
+        openedArchives.add(int.parse(r.editionKey.substring(0, 4)));
+        continue;
+      }
       if (r.editionKey == keptKey) {
         kept = true;
         continue;
@@ -133,9 +151,42 @@ class Album extends ChangeNotifier {
     }
   }
 
-  Future<void> collect({bool scout = false, bool keep = false}) async {
+  Future<void> sync({bool refresh = false}) async {
+    if (!active || !signedIn) return;
+    final token = ++_request;
+    syncing = true;
+    notifyListeners();
+    final ok = await AlbumSync.run(db, refresh: refresh);
+    if (token != _request || !active) return;
+    try {
+      await _read();
+      confirmed = ok;
+    } finally {
+      if (token == _request) {
+        syncing = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  int _request = 0;
+
+  Future<void> collect({
+    bool scout = false,
+    bool keep = false,
+    int year = 2026,
+  }) async {
     if (!active) return;
-    final earned = earn(diary);
+    if (year != 2026 && !archives.contains(year)) return;
+    // Replaying on a fresh install must never issue a replacement pack
+    // against an empty, partially restored or differently zoned diary.
+    final frozen = year == 2026
+        ? opened || kept
+        : openedArchives.contains(year);
+    final earned = frozen ? <int, Award>{} : earn(diary);
+    // Store eligible back issues with the initial pack. Their independent
+    // opened markers stay absent until the collector tears each wrapper.
+    if (year != 2026) earned.removeWhere((_, a) => a.design.year != year);
     if (scout) earned[112] = Award(112, DateTime.now(), '✦');
     await db.transaction(() async {
       await db.batch((b) {
@@ -152,7 +203,7 @@ class Album extends ChangeNotifier {
         b.insert(
           db.recapPrints,
           RecapPrintsCompanion.insert(
-            editionKey: keep ? keptKey : openKey,
+            editionKey: keep ? keptKey : '$year:opened',
             snapshot: '1',
           ),
           mode: InsertMode.insertOrIgnore,
@@ -160,21 +211,32 @@ class Album extends ChangeNotifier {
       });
       await _read();
     });
-    if (active) notifyListeners();
+    if (active) {
+      confirmed = false;
+      notifyListeners();
+      await sync();
+    }
   }
 
   Future<void> pin(int no) async {
     if (!active || !cards.containsKey(no)) return;
     final add = !pins.contains(no);
-    await (db.update(db.recapPrints)
-          ..where((p) => p.editionKey.equals(edition[no]!.key)))
-        .write(RecapPrintsCompanion(pinned: Value(add)));
+    await (db.update(
+      db.recapPrints,
+    )..where((p) => p.editionKey.equals(edition[no]!.key))).write(
+      RecapPrintsCompanion(
+        pinned: Value(add),
+        pinEdit: Value(const Uuid().v4()),
+      ),
+    );
     if (add) {
       pins.add(no);
     } else {
       pins.remove(no);
     }
+    confirmed = false;
     notifyListeners();
+    await sync();
   }
 
   Future<void> reserve(String? id) async {

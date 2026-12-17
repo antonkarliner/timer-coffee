@@ -22,17 +22,23 @@ Future<void> reveal(BuildContext context, Album album, Award a) async {
   final data = switch (a.no) {
     109 => [l.wbSigned, l.wbCritic, '🐾'],
     110 => [a.refs.contains('shelf') ? l.wbShelf : l.wbSun],
+    153 => ['${l.wbBrew} ${a.value}', for (final day in a.trail) date(day)],
+    154 => [
+      '${l.wbDays} ${a.value}',
+      if (a.trail.isNotEmpty)
+        '${dateLabel(context, a.at)}  ·  ${l.wbBrew} × ${a.trail.first}',
+    ],
     113 => [
-      for (var i = 0; i < a.refs.length; i++)
+      for (var i = 0; i < a.refs.length && i < a.trail.length; i++)
         '№ ${i + 1}   ${album.labels[a.refs[i]] ?? l.unknownRecipe}  × ${a.trail[i]}',
     ],
-    114 => [
+    114 when a.refs.isNotEmpty && int.tryParse(a.refs.first) != null => [
       DateFormat.MMMM(
         l.localeName,
       ).format(DateTime(2025, int.parse(a.refs.first))),
       a.value,
     ],
-    41 => [
+    41 when a.refs.isNotEmpty => [
       bag(0),
       for (final id in a.refs.skip(1))
         edition[brewerCards[id]]?.instrument ?? id,
@@ -53,6 +59,7 @@ Future<void> reveal(BuildContext context, Album album, Award a) async {
           : [for (final day in a.trail) date(day)],
   };
   int replay = 0;
+  bool covered = a.no == 154;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -119,21 +126,31 @@ Future<void> reveal(BuildContext context, Album album, Award a) async {
                         ),
                       ),
                     const SizedBox(height: AppSpacing.base),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: [
-                        for (int i = 0; i < data.length; i++)
-                          Opacity(
-                            opacity: (t * 2 - i / data.length).clamp(0, 1),
-                            child: Transform.translate(
-                              offset: Offset(0, (1 - t) * 18),
-                              child: Chip(label: Text(data[i])),
+                    if (covered)
+                      GestureDetector(
+                        onHorizontalDragEnd: (_) => set(() => covered = false),
+                        child: AppElevatedButton(
+                          label: l.wbPostmark,
+                          icon: Icons.local_post_office_outlined,
+                          onPressed: () => set(() => covered = false),
+                        ),
+                      )
+                    else
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: [
+                          for (int i = 0; i < data.length; i++)
+                            Opacity(
+                              opacity: (t * 2 - i / data.length).clamp(0, 1),
+                              child: Transform.translate(
+                                offset: Offset(0, (1 - t) * 18),
+                                child: Chip(label: Text(data[i])),
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -146,7 +163,10 @@ Future<void> reveal(BuildContext context, Album album, Award a) async {
               AppTextButton(
                 label: l.wbAgain,
                 icon: Icons.replay,
-                onPressed: () => set(() => replay++),
+                onPressed: () => set(() {
+                  replay++;
+                  covered = a.no == 154;
+                }),
               ),
               AppElevatedButton(
                 label: l.done,

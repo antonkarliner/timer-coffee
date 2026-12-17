@@ -39,7 +39,7 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test(
-    '41 to 42 adds an empty album without replacing existing data',
+    '41 to 43 adds an empty syncable album without replacing existing data',
     () async {
       final db = AppDatabase(
         NativeDatabase.memory(
@@ -62,7 +62,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        42,
+        43,
       );
     },
   );
@@ -82,8 +82,8 @@ void main() {
   test(
     'every 2026 brewer has a unique fifth-brew award, including custom-only Stagg',
     () {
-      expect(edition.length, 61);
-      expect(edition.values.map((d) => d.key).toSet().length, 61);
+      expect(edition.length, 63);
+      expect(edition.values.map((d) => d.key).toSet().length, 63);
       expect(brewerCards.length, 31);
       for (final entry in brewerCards.entries) {
         final five = List.generate(
@@ -106,7 +106,7 @@ void main() {
       Cup(DateTime(2024, 2, 29), 'a', 'b', 10, 130),
       cup(366),
     ]);
-    expect(c.keys, unorderedEquals([109, 110, 113, 114]));
+    expect(c.keys, unorderedEquals([109, 110, 113, 114, 153, 154]));
     expect(highlights(c.values).map((a) => a.no), [109, 110]);
   });
   test('all cadence thresholds use first brews and civil dates', () {

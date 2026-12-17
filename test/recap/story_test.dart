@@ -1,6 +1,7 @@
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/recap/album.dart';
+import 'package:coffee_timer/recap/collection.dart';
 import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/edition.dart';
 import 'package:coffee_timer/recap/print_face.dart';
@@ -80,6 +81,69 @@ void main() {
     await tap('My album');
     await tap('See you in 2027.');
     expect(find.text('Fig is keeping watch from the window.'), findsOneWidget);
+  });
+  testWidgets('tear Grand Prix, tap Air Mail, reveal the postmark and reopen', (
+    t,
+  ) async {
+    final a = Album(
+      db,
+      Diary(
+        [
+          Cup(DateTime(2024, 2, 29), 'v60', 'a', 15, 250),
+          Cup(DateTime(2025, 10, 18), 'v60', 'b', 15, 250),
+        ],
+        [],
+        DateTime(2027),
+      ),
+      {},
+      {},
+      {},
+      false,
+    );
+    await a.collect();
+    t.view.physicalSize = const Size(375, 812);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      harness(
+        db,
+        Scaffold(
+          body: Collection(
+            a,
+            onEnd: () {},
+            onPicks: () async {},
+            onReserve: () {},
+            onReplay: () {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String s) async {
+      final f = find.text(s).last;
+      await t.ensureVisible(f);
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    await tap('2024');
+    expect(find.text('Grand Prix  ·  2024'), findsOneWidget);
+    await t.drag(find.byType(Image).first, const Offset(135, 0));
+    await t.pumpAndSettle();
+    expect(find.text('Podium'), findsWidgets);
+    await tap('Next');
+    expect(find.text('The Apprentice'), findsWidgets);
+    await tap('My album');
+    await tap('2025');
+    expect(find.text('Air Mail  ·  2025'), findsOneWidget);
+    await tap('Open the pack');
+    await tap('Next');
+    expect(find.text('The Postmaster'), findsWidgets);
+    await tap('Special delivery');
+    await tap('Reveal the postmark');
+    expect(find.textContaining('Brews × 1'), findsOneWidget);
+    expect((await Album.load(db, 'en')).openedArchives, {2024, 2025});
   });
   testWidgets('A repeated order offers the correct answer with two decoys', (
     tester,

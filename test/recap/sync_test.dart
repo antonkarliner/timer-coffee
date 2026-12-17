@@ -1,0 +1,238 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:coffee_timer/database/account_database_scope.dart';
+import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/recap/album.dart';
+import 'package:coffee_timer/recap/album_sync.dart';
+import 'package:coffee_timer/recap/diary.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Session, User;
+
+class Replica {
+  final rows = <String, Map<String, dynamic>>{};
+  bool offline = false;
+  int requests = 0;
+  Future<void> Function()? pause;
+  Future<http.Response> call(http.Request r) async {
+    requests++;
+    expect(r.url.path, endsWith('/rpc/sync_recap_prints'));
+    if (offline) return http.Response('', 503, request: r);
+    final changes = jsonDecode(r.body)['p_changes'] as List;
+    for (final op in changes) {
+      final key = op['edition_key'] as String;
+      expect(op.containsKey('user_id'), false);
+      expect(key, isNot(contains('reservation')));
+      final prior = rows[key];
+      if (prior == null) {
+        rows[key] = {
+          'edition_key': key,
+          'snapshot': op['snapshot'],
+          'pinned': op['pinned'],
+          'revision': 1,
+        };
+      } else if (op['base_revision'] == prior['revision']) {
+        expect(op.containsKey('snapshot'), false);
+        prior['pinned'] = op['pinned'];
+        prior['revision']++;
+      }
+    }
+    await pause?.call();
+    return http.Response(
+      jsonEncode(rows.values.toList()),
+      200,
+      request: r,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late Replica remote;
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    remote = Replica();
+  });
+  AppDatabase phone({bool guest = false, bool Function()? active}) {
+    final scope = AccountDatabaseScope(
+      userId: 'user',
+      partitionId: 'user',
+      supabaseUrl: 'https://example.invalid',
+      supabaseKey: 'mock',
+      localPartitionIsActive: active,
+      currentSession: () => Session(
+        accessToken: 'mock',
+        tokenType: 'bearer',
+        user: User(
+          id: 'user',
+          aud: 'authenticated',
+          appMetadata: const {},
+          userMetadata: const {},
+          createdAt: '',
+          isAnonymous: guest,
+        ),
+      ),
+      httpClient: MockClient(remote.call),
+    );
+    final db = AppDatabase(NativeDatabase.memory(), accountScope: scope);
+    addTearDown(db.close);
+    addTearDown(scope.client.dispose);
+    return db;
+  }
+
+  Album regular(AppDatabase db) => Album(
+    db,
+    Diary(
+      [
+        Cup(DateTime(2024, 2, 29), 'v60', 'recipe24', 16, 240),
+        Cup(DateTime(2025, 3, 14), 'chemex', 'recipe25', 30, 500),
+        for (int i = 1; i <= 53; i++)
+          Cup(DateTime(2026, 1, i, 7), 'v60', 'house', 15, 250),
+      ],
+      [],
+      DateTime(2026, 12, 16),
+    ),
+    {},
+    {},
+    {},
+    false,
+  );
+  test(
+    'fresh install restores sealed originals and two independent back issues without a diary',
+    () async {
+      final first = regular(phone());
+      await first.reserve('device-local');
+      await first.collect(keep: true);
+      expect(first.confirmed, true);
+      final second = await Album.load(phone(), 'fr');
+      expect(second.diary.empty, true);
+      expect(second.booking, isNull);
+      expect(second.kept, true);
+      expect(second.opened, false);
+      expect(second.archives, [2025, 2024]);
+      expect(second.openedArchives, isEmpty);
+      await second.collect();
+      await second.collect(year: 2025);
+      await second.pin(154);
+      final third = await Album.load(phone(), 'uk');
+      expect(third.opened, true);
+      expect(third.openedArchives, {2025});
+      expect(third.pins, {154});
+      expect(third.cards[154]!.at, DateTime(2025, 3, 14));
+      expect(third.cards[121]!.at, DateTime(2026, 1, 50));
+      expect(
+        {for (final a in third.cards.values) a.no: a.encode()},
+        {for (final a in first.cards.values) a.no: a.encode()},
+      );
+      await third.collect(year: 2024);
+      await first.sync();
+      expect(first.openedArchives, {2024, 2025});
+      expect(first.cards[153]!.at, DateTime(2024, 2, 29));
+    },
+  );
+  test(
+    'offline pins survive restart, stale clients cannot resurrect cleared pins',
+    () async {
+      final db = phone(), a = regular(db);
+      await a.collect();
+      final b = await Album.load(phone(), 'en');
+      remote.offline = true;
+      await a.pin(110);
+      expect(a.confirmed, false);
+      expect(a.pins, {110});
+      remote.offline = false;
+      final resumed = await Album.load(db, 'en');
+      expect(resumed.pins, {110});
+      await resumed.pin(110);
+      await b.pin(110);
+      expect(b.pins, isEmpty);
+      expect(remote.rows['2026:wb.110']!['revision'], 3);
+      final duplicate = Album(
+        phone(),
+        Diary([], [], DateTime(2027)),
+        {},
+        {},
+        {},
+        false,
+      );
+      await duplicate.collect();
+      expect(duplicate.cards[110]!.trail, hasLength(53));
+      expect(duplicate.pins, isEmpty);
+    },
+  );
+  test('a second tap during upload is not erased by the response', () async {
+    final a = regular(phone());
+    await a.collect();
+    final entered = Completer<void>(), release = Completer<void>();
+    remote.pause = () {
+      entered.complete();
+      return release.future;
+    };
+    final first = a.pin(109);
+    await entered.future;
+    final second = a.pin(109);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    remote.pause = null;
+    release.complete();
+    await Future.wait([first, second]);
+    expect(a.pins, isEmpty);
+    expect(remote.rows['2026:wb.109']!['pinned'], false);
+    expect(remote.rows['2026:wb.109']!['revision'], 3);
+  });
+  test(
+    'guest cannot upload, a changed session never accepts an old response',
+    () async {
+      final a = regular(phone(guest: true));
+      await a.collect();
+      await a.pin(110);
+      expect(remote.requests, 0);
+      await regular(phone()).collect();
+      bool active = true;
+      final db = phone(active: () => active);
+      remote.pause = () async {
+        active = false;
+      };
+      expect(await AlbumSync.run(db), false);
+      expect(await db.select(db.recapPrints).get(), isEmpty);
+    },
+  );
+  test(
+    'upgrading a v42 album keeps the original print and pin pending upload',
+    () async {
+      final snapshot = Award(
+        110,
+        DateTime(2026, 12, 15),
+        '143',
+        trail: [1, 2, 3],
+      ).encode();
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute(
+              'CREATE TABLE recap_prints (edition_key TEXT PRIMARY KEY, snapshot TEXT NOT NULL, pinned INTEGER NOT NULL)',
+            );
+            raw.execute('INSERT INTO recap_prints VALUES (?, ?, ?)', [
+              '2026:wb.110',
+              snapshot,
+              1,
+            ]);
+            raw.execute('PRAGMA user_version=42');
+          },
+        ),
+      );
+      addTearDown(db.close);
+      final row = await db.select(db.recapPrints).getSingle();
+      expect(row.snapshot, snapshot);
+      expect(row.pinned, true);
+      expect(row.cloudRevision, isNull);
+      expect(row.pinEdit, isNull);
+    },
+  );
+}

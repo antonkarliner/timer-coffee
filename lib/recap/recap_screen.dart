@@ -13,6 +13,7 @@ import '../widgets/for_you_sheet.dart';
 import 'album.dart';
 import 'collection.dart';
 import 'january.dart';
+import 'pack.dart';
 import 'scene_art.dart';
 import 'story.dart';
 
@@ -62,7 +63,6 @@ class _RecapScreenState extends State<RecapScreen> {
       Localizations.localeOf(context).languageCode,
     );
     if (!mounted || db != this.db || !a.active) return a;
-    if (a.opened) await a.collect();
     if (mounted && db == this.db) {
       room = widget.reservation && a.booking != null
           ? _Room.january
@@ -230,31 +230,31 @@ class _RecapScreenState extends State<RecapScreen> {
                                 icon: const Icon(Icons.close),
                               ),
                             ),
-                            GestureDetector(
-                              onHorizontalDragEnd: sealed
-                                  ? (e) {
-                                      if ((e.primaryVelocity ?? 0).abs() >
-                                          100) {
-                                        open(a);
-                                      }
-                                    }
-                                  : null,
-                              onTap: sealed ? () => open(a) : null,
-                              child: SceneArt(
-                                sealed ? 'sealed' : 'lights',
-                                stars: d.sky,
-                                sign: d.sign,
+                            if (sealed)
+                              Pack(
+                                2026,
+                                onOpen: () => open(a),
+                                keepLabel: a.opened ? l.wbAlbum : l.wbKeep,
+                                onKeep: busy
+                                    ? null
+                                    : () => a.opened
+                                          ? move(_Room.album)
+                                          : open(a, keep: true),
+                              )
+                            else ...[
+                              SceneArt(
+                                'lights',
+                                stars: a.cards[110]?.trail ?? d.sky,
+                                sign: a.cards[109]?.value ?? d.sign,
                               ),
-                            ),
-                            Text(
-                              sealed ? 'Wild Brews  ·  2026' : l.wbBye,
-                              style: AppTextStyles.headline.copyWith(
-                                color: brass,
-                                fontFamily: 'serif',
-                                fontStyle: FontStyle.italic,
+                              Text(
+                                l.wbBye,
+                                style: AppTextStyles.headline.copyWith(
+                                  color: brass,
+                                  fontFamily: 'serif',
+                                  fontStyle: FontStyle.italic,
+                                ),
                               ),
-                            ),
-                            if (!sealed)
                               Padding(
                                 padding: const EdgeInsets.all(AppSpacing.base),
                                 child: Text(
@@ -262,26 +262,12 @@ class _RecapScreenState extends State<RecapScreen> {
                                   textAlign: TextAlign.center,
                                 ),
                               ),
-                            AppElevatedButton(
-                              label: sealed || !a.opened ? l.wbOpen : l.wbAlbum,
-                              onPressed: busy
-                                  ? null
-                                  : () => sealed
-                                        ? open(a)
-                                        : move(
-                                            a.opened ? _Room.album : _Room.pack,
-                                          ),
-                              isLoading: busy,
-                            ),
-                            if (sealed)
-                              AppTextButton(
-                                label: a.opened ? l.wbAlbum : l.wbKeep,
-                                onPressed: busy
-                                    ? null
-                                    : () => a.opened
-                                          ? move(_Room.album)
-                                          : open(a, keep: true),
+                              AppElevatedButton(
+                                label: a.opened ? l.wbAlbum : l.wbOpen,
+                                onPressed: () =>
+                                    move(a.opened ? _Room.album : _Room.pack),
                               ),
+                            ],
                             if (!sealed) ...[
                               if (a.opened && d.now.isBefore(DateTime(2027, 2)))
                                 AppTextButton(

@@ -75,8 +75,11 @@ extension DeviceLibraryRemoval on AccountDataStore {
           'strength_slider_position,coffee_chronicler_slider_position,custom_coffee_amount,'
           'custom_water_amount,custom_grind_size,custom_water_temp';
       final counts = await Future.wait([
-        // Keepsakes are device-local. Include them in the loss warning.
-        db.select(db.recapPrints).get().then((rows) => rows.length),
+        // Reservations stay local. Unsent cards and pins need a loss warning.
+        (db.select(db.recapPrints)
+              ..where((p) => p.cloudRevision.isNull() | p.pinEdit.isNotNull()))
+            .get()
+            .then((rows) => rows.length),
         check(
           localQuery:
               'SELECT stat_uuid, version_vector, is_deleted FROM user_stats',

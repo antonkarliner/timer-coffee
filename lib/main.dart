@@ -9,6 +9,7 @@ import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/device_library_removal.dart';
 import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/recap/album_sync.dart';
 import 'package:coffee_timer/env/env.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:coffee_timer/models/supported_locale_model.dart';
@@ -734,6 +735,7 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
   if (!isCurrent()) return null;
   final analyticsService = AnalyticsService.instance;
   analyticsService.setCatalogRecipeIds(catalogRecipes.keys);
+  unawaited(AlbumSync.run(database));
   try {
     await Future.wait([
       databaseProvider
@@ -1034,6 +1036,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // frame follows it, so it does not go through the deferred tick.
       if (state == AppLifecycleState.paused) unawaited(_refreshAppShortcuts());
     } else if (state == AppLifecycleState.resumed) {
+      unawaited(AlbumSync.run(widget.database, refresh: true));
       // Returning to the foreground re-publishes the shortcuts so "Last
       // recipe" reflects anything that changed while the app was away.
       _onAppShortcutsRefreshTick();

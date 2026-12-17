@@ -33,6 +33,27 @@ Map<int, Award> earn(Diary diary) {
     give(152, bags.last.at, '24 / 24', refs: bags.map((e) => e.id));
   }
   for (final year in diary.earlier.keys) {
+    final cups = diary.earlier[year]!;
+    if (year == 2024) {
+      give(
+        153,
+        cups.first.at,
+        '× ${cups.length}',
+        trail: [cups.first.day, cups.last.day],
+      );
+    } else {
+      final days = <int, int>{};
+      for (final c in cups) {
+        days.update(c.day, (n) => n + 1, ifAbsent: () => 1);
+      }
+      final busiest = days.keys.reduce((a, b) => days[a]! >= days[b]! ? a : b);
+      give(
+        154,
+        DateTime(year, 1, 1 + busiest),
+        '✦ × ${days.length}',
+        trail: [days[busiest]!],
+      );
+    }
     final counts = <String, int>{};
     for (final cup in diary.earlier[year]!) {
       final id = year == 2024 ? cup.recipe : cup.at.month.toString();

@@ -580,12 +580,24 @@ Future<void> copyAccountData({
           final row = print.editionKey == '2026:reservation'
               ? print.copyWith(snapshot: ids[print.snapshot] ?? print.snapshot)
               : print;
-          batch.insert(destination.recapPrints, row, mode: mode);
+          // Acknowledgements belong to the source account only.
+          batch.insert(
+            destination.recapPrints,
+            row.copyWith(
+              cloudRevision: const Value(null),
+              pinEdit: const Value(null),
+            ),
+            mode: mode,
+          );
           if (row.pinned) {
             batch.update(
               destination.recapPrints,
-              const RecapPrintsCompanion(pinned: Value(true)),
-              where: (p) => p.editionKey.equals(row.editionKey),
+              RecapPrintsCompanion(
+                pinned: const Value(true),
+                pinEdit: Value(const Uuid().v4()),
+              ),
+              where: (p) =>
+                  p.editionKey.equals(row.editionKey) & p.pinned.equals(false),
             );
           }
         }

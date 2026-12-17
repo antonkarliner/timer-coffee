@@ -1,0 +1,122 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart';
+
+import '../config/network_timeouts.dart';
+import '../database/database.dart';
+import 'diary.dart';
+
+/// A library owns its network credentials, local queue and outstanding calls.
+/// Only explicit pin edits and previously unacknowledged prints go upstream.
+/// An empty batch restores a new device without relying on its diary.
+class AlbumSync {
+  static final _tails = Expando<Future<bool>>();
+
+  static bool signedIn(AppDatabase db) {
+    final s = db.accountScope;
+    return s != null &&
+        s.isLocalLibraryActive &&
+        s.isActive &&
+        s.currentUser?.isAnonymous == false;
+  }
+
+  static Future<bool> run(AppDatabase db, {bool refresh = false}) {
+    if (!signedIn(db)) return Future.value(false);
+    final prior = _tails[db];
+    if (refresh && prior != null) return prior;
+    final next = _transfer(db, prior);
+    _tails[db] = next;
+    unawaited(
+      next.then((_) {
+        if (identical(_tails[db], next)) _tails[db] = null;
+      }),
+    );
+    return next;
+  }
+
+  static bool _marker(String key) =>
+      RegExp(r'^202[456]:(opened|sealed)$').hasMatch(key);
+
+  static bool _valid(String key, String snapshot) {
+    if (_marker(key)) return snapshot == '1';
+    if (!RegExp(r'^202[456]:wb\.[0-9]{3}$').hasMatch(key)) return false;
+    return Award.decode(snapshot)?.design.key == key;
+  }
+
+  static Future<bool> _transfer(AppDatabase db, Future<bool>? prior) async {
+    try {
+      if (prior != null) await prior;
+      if (!signedIn(db)) return false;
+      final rows = await db.select(db.recapPrints).get();
+      final before = {for (final p in rows) p.editionKey: p};
+      final changes = [
+        for (final p in rows)
+          if ((p.cloudRevision == null || p.pinEdit != null) &&
+              _valid(p.editionKey, p.snapshot))
+            {
+              'edition_key': p.editionKey,
+              if (p.cloudRevision == null) 'snapshot': p.snapshot,
+              'pinned': p.pinned,
+              'base_revision': p.cloudRevision,
+            },
+      ];
+      if (!signedIn(db)) return false;
+      final response = await db.accountScope!.client
+          .rpc('sync_recap_prints', params: {'p_changes': changes})
+          .timeout(NetworkTimeouts.smallSync);
+      if (response is! List || !signedIn(db)) return false;
+      final remote = <String, RecapPrint>{};
+      for (final row in response) {
+        final key = row['edition_key'] as String;
+        final snapshot = row['snapshot'] as String;
+        final revision = row['revision'] as int;
+        // A newer client can have extra designs. Never replace or delete them.
+        if (revision < 1 || !_valid(key, snapshot)) continue;
+        remote[key] = RecapPrint(
+          editionKey: key,
+          snapshot: snapshot,
+          cloudRevision: revision,
+          pinned: row['pinned'] as bool,
+        );
+      }
+
+      // Never hold a SQLite transaction open across the network.
+      return await db.transaction(() async {
+        if (!signedIn(db)) return false;
+        final current = {
+          for (final p in await db.select(db.recapPrints).get())
+            p.editionKey: p,
+        };
+        if (!signedIn(db)) return false;
+        await db.batch((b) {
+          for (final entry in remote.entries) {
+            final key = entry.key, server = entry.value, local = current[key];
+            if (local == null && before.containsKey(key)) continue;
+            if ((local?.cloudRevision ?? 0) > server.cloudRevision!) continue;
+            // Another tap while we were waiting belongs to the next batch.
+            final changed =
+                local != null && local.pinEdit != before[key]?.pinEdit;
+            final merged = changed
+                ? server.copyWith(
+                    pinned: local.pinned,
+                    pinEdit: Value(local.pinEdit),
+                  )
+                : server;
+            if (local != merged) {
+              b.insert(
+                db.recapPrints,
+                merged,
+                mode: InsertMode.insertOrReplace,
+              );
+            }
+          }
+        });
+        return signedIn(db) &&
+            changes.every((c) => remote.containsKey(c['edition_key']));
+      });
+    } catch (_) {
+      // The persisted rows are the retry queue. Never log the payload.
+      return false;
+    }
+  }
+}
