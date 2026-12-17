@@ -5,11 +5,9 @@ import 'package:provider/provider.dart';
 import '../app_router.gr.dart';
 import '../database/database.dart';
 import '../l10n/app_localizations.dart';
-import '../providers/recommendation_provider.dart';
-import '../services/feature_flags/feature_flags_repository.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
-import '../widgets/for_you_sheet.dart';
+import '../utils/beans_explore_link.dart';
 import 'album.dart';
 import 'collection.dart';
 import 'january.dart';
@@ -104,57 +102,6 @@ class _RecapScreenState extends State<RecapScreen> {
     }
   }
 
-  Future<void> picks(Album a) async {
-    final provider = context.read<RecommendationProvider?>();
-    final enabled =
-        context
-            .read<Map<String, bool>?>()?[FeatureFlagKeys.beanRecommendations] ??
-        false;
-    final l = AppLocalizations.of(context)!;
-    if (enabled && provider != null && !provider.optedOut) {
-      await provider.ensureLoaded(
-        Localizations.localeOf(context).toLanguageTag(),
-      );
-    }
-    if (!mounted || !a.active) return;
-    final available =
-        enabled &&
-        provider != null &&
-        !provider.optedOut &&
-        provider.state == RecommendationState.ready &&
-        provider.items.isNotEmpty;
-    // The blue feather is free even when recommendations are unavailable.
-    final found = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.base),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipOval(
-                child: Image.asset('assets/recap26/112.webp', width: 185),
-              ),
-              Text('The Scout', style: AppTextStyles.headline),
-              if (available)
-                AppTextButton(
-                  label: l.forYouTitle,
-                  onPressed: () => showForYouSheet(ctx, surface: 'wild_brews'),
-                ),
-              AppElevatedButton(
-                label: a.cards.containsKey(112) ? l.wbAlbum : l.wbOpen,
-                onPressed: () => Navigator.pop(ctx, true),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (mounted && found == true && a.active) await a.collect(scout: true);
-  }
-
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
     key: ObjectKey(db),
@@ -211,7 +158,7 @@ class _RecapScreenState extends State<RecapScreen> {
                   key: ValueKey(room),
                   pack: room == _Room.cards,
                   onEnd: () => move(_Room.closing),
-                  onPicks: () => picks(a),
+                  onPicks: () => openBeansExplore(context, a.db),
                   onReserve: () => move(_Room.january),
                   onReplay: () => move(_Room.cafe),
                   onClose: close,

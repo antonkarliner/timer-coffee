@@ -71,6 +71,7 @@ void main() {
       db,
       Diary(
         [
+          Cup(DateTime(2024, 3, 1), 'v60', 'old', 15, 250),
           Cup(DateTime(2025, 3, 1), 'v60', 'old', 15, 250),
           for (var i = 1; i <= 105; i++)
             Cup(DateTime(2026, 1, i, 7), 'v60', 'house', 16, 260),
@@ -168,13 +169,31 @@ void main() {
     expect(sound.cues, contains(RecapCue.gold));
     expect(sound.cues.last, RecapCue.foil);
     await press('My album');
-    await press('2025');
+    await press('Look under the album');
+    await press('Pull it out');
     await press('Open the pack');
+    expect(sound.cues.last, RecapCue.airMail);
+    await press('Postmark');
+    expect(sound.cues.last, RecapCue.postmark);
+    await press('Done');
     await press('Next');
     await press('Special delivery');
-    expect(sound.cues.last, RecapCue.rustle);
+    expect(sound.cues.last, RecapCue.delivery);
     await press('Reveal the postmark');
     expect(sound.cues.last, RecapCue.stamp);
+    await press('Done');
+    await press('My album');
+    await press('There’s one more underneath');
+    await press('Pull it out');
+    await press('Open the pack');
+    expect(sound.cues.last, RecapCue.grandPrix);
+    await press('Medal stand');
+    expect(sound.cues.last, RecapCue.podium);
+    await press('Done');
+    await press('Next');
+    expect(sound.cues.last, RecapCue.slide);
+    await press('First shift');
+    expect(sound.cues.last, RecapCue.firstShift);
     await press('Done');
     await tap(find.byTooltip('Mute sound'));
     final count = sound.cues.length;

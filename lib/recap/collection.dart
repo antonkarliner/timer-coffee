@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,8 +6,9 @@ import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import 'ability.dart';
 import 'album.dart';
+import 'archive_pocket.dart';
+import 'card_pager.dart';
 import 'diary.dart';
-import 'pack.dart';
 import 'print_face.dart';
 import 'print_studio.dart';
 import 'scene_art.dart';
@@ -54,11 +54,40 @@ class _CollectionState extends State<Collection> {
   late int? current = pack ? 0 : null;
   bool back = false, pinned = false;
   int year = 2026;
-  Future<void> openArchive(int selected) async {
-    await a.collect(year: selected);
-    if (!mounted || !a.active || year != selected || pinned) return;
-    // Opening the wrapper already played the tear.
-    showCard(0);
+  final pocket = GlobalKey();
+
+  void lookUnder() {
+    final target = pocket.currentContext;
+    if (target == null) return;
+    final still =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
+    Scrollable.ensureVisible(
+      target,
+      alignment: .46,
+      curve: Curves.easeInOut,
+      duration: still ? Duration.zero : const Duration(milliseconds: 620),
+    );
+  }
+
+  Future<void> findPack(int selected) async {
+    final opened = await unwrapArchive(
+      context,
+      selected,
+      () => a.collect(year: selected),
+    );
+    if (!opened ||
+        !mounted ||
+        !a.active ||
+        !a.openedArchives.contains(selected)) {
+      return;
+    }
+    setState(() {
+      year = selected;
+      pinned = false;
+      current = 0;
+      back = false;
+    });
   }
 
   void showCard(int i) => setState(() {
@@ -72,15 +101,12 @@ class _CollectionState extends State<Collection> {
   });
   Future<void> picks() async {
     context.read<RecapSound?>()?.play(RecapCue.wings);
-    await widget.onPicks();
-    if (!mounted || !a.cards.containsKey(112)) return;
-    setState(() {
-      pack = false;
-      year = 2026;
-      pinned = false;
-      back = false;
-      current = sorted().indexWhere((c) => c.no == 112);
-    });
+    // Release the card's back-button handler before switching Home tabs.
+    if (current != null) {
+      grid();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (mounted && a.active) await widget.onPicks();
   }
 
   List<Award> sorted() =>
@@ -108,7 +134,9 @@ class _CollectionState extends State<Collection> {
               ? RecapCue.foil
               : card.design.gold
               ? RecapCue.gold
-              : RecapCue.turn,
+              : index == null
+              ? RecapCue.turn
+              : RecapCue.slide,
         );
         showCard(next);
       }
@@ -122,7 +150,7 @@ class _CollectionState extends State<Collection> {
         void play() => sound?.play(RecapCue.ability(card.no));
         if (card.no == 154) {
           // Save the stamp for the moment the postmark is uncovered.
-          sound?.play(RecapCue.rustle);
+          sound?.play(RecapCue.delivery);
         } else {
           play();
         }
@@ -130,8 +158,10 @@ class _CollectionState extends State<Collection> {
       }
 
       void next() => more ? choose(index + 1) : grid();
-      final years = [2026, ...a.archives];
-      bool wrapped(int y) => y != 2026 && !a.openedArchives.contains(y);
+      final years = [2026, ...a.archives.where(a.openedArchives.contains)];
+      final hidden = a.archives
+          .where((y) => !a.openedArchives.contains(y))
+          .firstOrNull;
       return PopScope(
         canPop: item == null,
         onPopInvokedWithResult: (popped, result) {
@@ -191,13 +221,15 @@ class _CollectionState extends State<Collection> {
                   IconButton(
                     tooltip: l.dialogClose,
                     icon: const Icon(Icons.close),
-                    onPressed: widget.onClose,
+                    onPressed: item == null ? widget.onClose : grid,
                   ),
                 ],
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  key: ValueKey(item?.no),
+                  key: item == null
+                      ? PageStorageKey((year, pinned))
+                      : const ValueKey('card'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.base,
                   ),
@@ -213,12 +245,6 @@ class _CollectionState extends State<Collection> {
                                   children: [
                                     for (final v in years)
                                       ChoiceChip(
-                                        avatar: wrapped(v)
-                                            ? const Icon(
-                                                Icons.mail_outline,
-                                                size: AppIconSize.small,
-                                              )
-                                            : null,
                                         label: Text('$v'),
                                         selected: !pinned && year == v,
                                         onSelected: (_) => setState(() {
@@ -248,13 +274,16 @@ class _CollectionState extends State<Collection> {
                                       ),
                                     ),
                                   ),
-                                if (!pinned && wrapped(year))
-                                  Pack(
-                                    year,
-                                    key: ValueKey(year),
-                                    onOpen: () => openArchive(year),
-                                  )
-                                else if (entries.isEmpty)
+                                if (!pinned && hidden != null)
+                                  AppTextButton(
+                                    label: a.openedArchives.isEmpty
+                                        ? l.wbLookUnder
+                                        : l.wbOneMore,
+                                    foregroundColor: brass,
+                                    icon: Icons.south_rounded,
+                                    onPressed: lookUnder,
+                                  ),
+                                if (entries.isEmpty)
                                   Text(l.wbPin)
                                 else
                                   GridView.builder(
@@ -287,9 +316,17 @@ class _CollectionState extends State<Collection> {
                                       ),
                                     ),
                                   ),
+                                if (!pinned && hidden != null)
+                                  ArchivePocket(
+                                    key: pocket,
+                                    year: hidden,
+                                    onPull: () => findPack(hidden),
+                                  ),
                                 const SizedBox(height: AppSpacing.base),
                                 AppTextButton(
-                                  label: l.wbFeather,
+                                  label: a.cards.containsKey(112)
+                                      ? l.explore
+                                      : l.wbFeather,
                                   foregroundColor: const Color(0xff9edcfe),
                                   icon: Icons.flutter_dash,
                                   onPressed: picks,
@@ -321,63 +358,13 @@ class _CollectionState extends State<Collection> {
                             )
                           : Column(
                               children: [
-                                GestureDetector(
-                                  onTap: flip,
-                                  onHorizontalDragEnd: (e) {
-                                    if ((e.primaryVelocity ?? 0) < -80) {
-                                      next();
-                                    } else if (index! > 0 &&
-                                        (e.primaryVelocity ?? 0) > 80) {
-                                      choose(index - 1);
-                                    }
-                                  },
-                                  child: SizedBox(
-                                    width: math.min(
-                                      326.0,
-                                      MediaQuery.sizeOf(context).height * .372,
-                                    ),
-                                    child: TweenAnimationBuilder<double>(
-                                      key: ValueKey((item.no, back)),
-                                      duration:
-                                          MediaQuery.disableAnimationsOf(
-                                            context,
-                                          )
-                                          ? Duration.zero
-                                          : Duration(
-                                              milliseconds:
-                                                  item.design.gold ||
-                                                      item.no == 110
-                                                  ? 940
-                                                  : 420,
-                                            ),
-                                      tween: Tween(begin: 0, end: 1),
-                                      builder: (_, t, child) => Transform(
-                                        alignment: Alignment.center,
-                                        transform: Matrix4.identity()
-                                          ..setEntry(3, 2, .001)
-                                          ..rotateY(
-                                            (1 -
-                                                    Curves.easeOut.transform(
-                                                      (t * 2).clamp(0, 1),
-                                                    )) *
-                                                1.4,
-                                          ),
-                                        child: CustomPaint(
-                                          foregroundPainter:
-                                              (item.design.gold ||
-                                                      item.no == 110) &&
-                                                  !back
-                                              ? Foil(
-                                                  ((t - .2) / .8).clamp(0, 1),
-                                                  item.no == 110,
-                                                )
-                                              : null,
-                                          child: child,
-                                        ),
-                                      ),
-                                      child: PrintFace(item, back: back),
-                                    ),
-                                  ),
+                                CardPager(
+                                  cards: entries,
+                                  index: index!,
+                                  back: back,
+                                  onFlip: flip,
+                                  onChange: choose,
+                                  onFinish: grid,
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
                                 Text(
@@ -413,7 +400,7 @@ class _CollectionState extends State<Collection> {
                                     Expanded(
                                       child: AppTextButton(
                                         label: item.no == 112
-                                            ? l.forYouTitle
+                                            ? l.explore
                                             : item.design.power,
                                         foregroundColor: brass,
                                         onPressed: item.no == 112
@@ -425,7 +412,7 @@ class _CollectionState extends State<Collection> {
                                 ),
                                 Row(
                                   children: [
-                                    if (index! > 0)
+                                    if (index > 0)
                                       IconButton(
                                         tooltip: MaterialLocalizations.of(
                                           context,

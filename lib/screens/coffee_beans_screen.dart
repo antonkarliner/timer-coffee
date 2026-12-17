@@ -2,7 +2,11 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.gr.dart';
 import '../controllers/coffee_beans_controller.dart';
+import '../database/database.dart';
+import '../recap/scout.dart';
+import '../utils/beans_explore_link.dart';
 import '../providers/coffee_beans_provider.dart';
 import '../models/coffee_beans_model.dart';
 import '../models/ui_state/coffee_beans_view_state.dart';
@@ -28,6 +32,38 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
   late final TabController _tabs;
   bool _exploring = false;
   bool _visitedExplore = false;
+  bool _beansVisible = false;
+
+  bool get _inExplore => mounted && _exploring && _beansVisible;
+
+  void _checkScout() {
+    // Let Explore paint before presenting its one-time discovery.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_inExplore) discoverScout(context, () => _inExplore);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final link = context.watch<BeansExploreLink?>();
+    final db = context.watch<AppDatabase?>();
+    final tabs = TabsRouterScope.of(context, watch: true)?.controller;
+    final visible = tabs == null || tabs.current.name == CoffeeBeansRoute.name;
+    final entering = visible && !_beansVisible;
+    _beansVisible = visible;
+    if (!visible) return;
+    final requested = db != null && link?.take(db) == true;
+    if (requested && !_exploring) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _beansVisible && context.read<AppDatabase?>() == db) {
+          _tabs.animateTo(1);
+        }
+      });
+    } else if ((entering || requested) && _exploring) {
+      _checkScout();
+    }
+  }
 
   void _selectSection() {
     final exploring = _tabs.index == 1;
@@ -37,6 +73,7 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
       _exploring = exploring;
       _visitedExplore |= exploring;
     });
+    if (exploring) _checkScout();
   }
 
   @override

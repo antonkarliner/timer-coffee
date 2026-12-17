@@ -111,6 +111,7 @@ class _CafeStoryState extends State<CafeStory> {
               milliseconds: switch (id) {
                 'street' || 'lights' => 2700,
                 'usual' when diary.usual != null => 2400,
+                'note' => 1350,
                 _ => 850,
               },
             ),
@@ -213,12 +214,9 @@ class _CafeStoryState extends State<CafeStory> {
             Localizations.localeOf(context),
           )!;
           title = l.wbCompany;
-          final locale = Localizations.localeOf(context);
-          body = l.wbPeer(
-            {'ru', 'uk', 'pl', 'hr'}.contains(locale.languageCode)
-                ? localizedCountryNameGenitive(code, locale) ?? caption
-                : caption,
-          );
+          // Translations that need a case inflection use the place as a
+          // standalone label.
+          body = l.wbPeer(caption);
         } else {
           caption = l.regionWorldwide;
           title = l.wbWorld;
@@ -288,13 +286,13 @@ class _CafeStoryState extends State<CafeStory> {
         title = l.wbNote;
         caption = l.wbKitchen;
         body = a.supported ? l.wbThanks : l.wbSupport;
-        if (!a.supported) {
-          secondary(
-            l.supportMilestoneGive,
-            () => SupportEntryPoint.recap2026.open(context.router),
-            icon: Icons.favorite_outline,
-          );
-        }
+        extra = AppElevatedButton(
+          label: l.supportMilestoneGive,
+          onPressed: () => SupportEntryPoint.recap2026.open(context.router),
+          icon: Icons.favorite_outline,
+          backgroundColor: brass,
+          foregroundColor: pine,
+        );
         primary = l.next;
       case 'gift':
         title = l.wbGift;
@@ -303,7 +301,11 @@ class _CafeStoryState extends State<CafeStory> {
     }
     return LayoutBuilder(
       builder: (context, bounds) {
-        final width = (bounds.maxHeight * .54).clamp(170.0, 430.0);
+        final width = (bounds.maxHeight * (id == 'note' ? .46 : .54)).clamp(
+          170.0,
+          430.0,
+        );
+        final compactNote = id == 'note' && bounds.maxHeight < 640;
         return SingleChildScrollView(
           child: Center(
             child: ConstrainedBox(
@@ -317,7 +319,9 @@ class _CafeStoryState extends State<CafeStory> {
                         : null,
                     onTap: id == 'world' ? () => spin(1) : go,
                     child: SizedBox(
-                      width: width,
+                      width: compactNote
+                          ? (width - AppSpacing.lg).clamp(170.0, 430.0)
+                          : width,
                       child: AnimatedBuilder(
                         animation: progress,
                         builder: (_, child) {
@@ -333,7 +337,9 @@ class _CafeStoryState extends State<CafeStory> {
                                 country: code,
                                 turns: turns,
                                 stars: d.sky,
-                                progress: art == 'usual' ? progress.value : t,
+                                progress: art == 'usual' || art == 'note'
+                                    ? progress.value
+                                    : t,
                               ),
                             ),
                           );
@@ -347,7 +353,9 @@ class _CafeStoryState extends State<CafeStory> {
                     ),
                     child: Column(
                       children: [
-                        const SizedBox(height: AppSpacing.base),
+                        SizedBox(
+                          height: compactNote ? AppSpacing.xs : AppSpacing.base,
+                        ),
                         Text(
                           title,
                           textAlign: TextAlign.center,
@@ -370,12 +378,19 @@ class _CafeStoryState extends State<CafeStory> {
                           ),
                         ?extra,
                         const SizedBox(height: AppSpacing.sm),
-                        AppElevatedButton(
-                          label: primary,
-                          onPressed: action,
-                          backgroundColor: brass,
-                          foregroundColor: pine,
-                        ),
+                        if (id == 'note')
+                          AppTextButton(
+                            label: primary,
+                            onPressed: action,
+                            foregroundColor: cream,
+                          )
+                        else
+                          AppElevatedButton(
+                            label: primary,
+                            onPressed: action,
+                            backgroundColor: brass,
+                            foregroundColor: pine,
+                          ),
                         const SizedBox(height: AppSpacing.base),
                       ],
                     ),

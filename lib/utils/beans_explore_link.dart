@@ -1,0 +1,47 @@
+import 'dart:async';
+
+import 'package:auto_route/auto_route.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
+
+import '../app_router.gr.dart';
+import '../database/database.dart';
+import 'home_tab_shortcuts.dart';
+
+/// Kept above the Home tabs so a lazy Beans tab can consume the request
+/// after it mounts. The request belongs only to the initiating library.
+class BeansExploreLink extends ChangeNotifier {
+  AppDatabase? _pending;
+
+  void request(AppDatabase db) {
+    _pending = db;
+    notifyListeners();
+  }
+
+  bool take(AppDatabase db) {
+    if (_pending != db) return false;
+    _pending = null;
+    return true;
+  }
+}
+
+Future<void> openBeansExplore(BuildContext context, AppDatabase db) async {
+  final router = context.router.root;
+  final link = context.read<BeansExploreLink>();
+  bool current() => db.accountScope?.isLocalLibraryActive ?? true;
+  final handled = await showHomeTabForShortcut(
+    router,
+    '/beans',
+    isCurrent: current,
+  );
+  if (!current() || router.hasPagelessTopRoute) return;
+  if (handled) {
+    if (router.stackData.lastOrNull?.name != HomeRoute.name) return;
+    link.request(db);
+  } else {
+    link.request(db);
+    unawaited(
+      router.push<void>(const HomeRoute(children: [CoffeeBeansRoute()])),
+    );
+  }
+}

@@ -171,11 +171,40 @@ class Album extends ChangeNotifier {
 
   int _request = 0;
 
-  Future<void> collect({
-    bool scout = false,
-    bool keep = false,
-    int year = 2026,
+  /// Visiting Explore must never open or freeze the main pack. The check and
+  /// insert share one local transaction, including when two visits coincide.
+  static Future<Award?> discoverScout(
+    AppDatabase db, {
+    required bool Function() visible,
   }) async {
+    bool active() =>
+        (db.accountScope?.isLocalLibraryActive ?? true) && visible();
+    if (!active()) return null;
+    final key = edition[112]!.key;
+    final award = await db.transaction<Award?>(() async {
+      final rows = await (db.select(
+        db.recapPrints,
+      )..where((r) => r.editionKey.isIn([openKey, key]))).get();
+      if (rows.length != 1 || rows.single.editionKey != openKey || !active()) {
+        return null;
+      }
+      final card = Award(112, DateTime.now(), '✦');
+      await db
+          .into(db.recapPrints)
+          .insert(
+            RecapPrintsCompanion.insert(
+              editionKey: key,
+              snapshot: card.encode(),
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      return card;
+    });
+    if (award != null && AlbumSync.signedIn(db)) unawaited(AlbumSync.run(db));
+    return award;
+  }
+
+  Future<void> collect({bool keep = false, int year = 2026}) async {
     if (!active) return;
     if (year != 2026 && !archives.contains(year)) return;
     // Replaying on a fresh install must never issue a replacement pack
@@ -187,7 +216,6 @@ class Album extends ChangeNotifier {
     // Store eligible back issues with the initial pack. Their independent
     // opened markers stay absent until the collector tears each wrapper.
     if (year != 2026) earned.removeWhere((_, a) => a.design.year != year);
-    if (scout) earned[112] = Award(112, DateTime.now(), '✦');
     await db.transaction(() async {
       await db.batch((b) {
         for (final a in earned.values) {
