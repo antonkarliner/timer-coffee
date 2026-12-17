@@ -15,6 +15,8 @@ import '../widgets/settings/settings_list.dart';
 import '../services/authentication_service.dart';
 import 'pulse_screen.dart';
 import '../recap/recap_screen.dart';
+import '../recap/fig_mailbox.dart';
+import 'package:provider/provider.dart';
 
 // Added import
 // Import http package
@@ -46,6 +48,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!; // Get localizations
+    final waiting = context.watch<FigMailbox?>()?.letter != null;
     return SafeArea(
       child: ListView(
         padding: EdgeInsets.only(
@@ -62,9 +65,11 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
               HubListTile(
                 identifier: 'wildBrews',
                 label: l10n.wbYear,
-                icon: Icons.style_outlined,
+                icon: waiting
+                    ? Icons.mark_email_unread_outlined
+                    : Icons.style_outlined,
                 title: 'Wild Brews',
-                subtitle: l10n.wbAlbum,
+                subtitle: waiting ? l10n.wbMailWaiting : l10n.wbAlbum,
                 onTap: () => openRecap(context, album: true),
               ),
               HubListTile(
@@ -195,5 +200,4 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
       ),
     );
   }
-
 }

@@ -1,0 +1,166 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart'
+    show BooleanExpressionOperators, TableUpdateQuery;
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../database/database.dart';
+import 'album.dart';
+import 'fig_reminders.dart';
+import 'preview.dart';
+
+/// A mailbox lives as long as its library. A read on another device arrives
+/// through the same prints table as a local tear.
+class FigMailbox extends ChangeNotifier {
+  FigMailbox(
+    this.db,
+    this.prefs, {
+    FigAlerts? alerts,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now {
+    final prints = printsFor(db);
+    final api = alerts ?? FigAlerts();
+    reminders = FigReminders(prefs, _scope, api);
+    _subscriptions.add(
+      prints
+          .tableUpdates(TableUpdateQuery.onTable(prints.recapPrints))
+          .listen((_) => _changed()),
+    );
+    _subscriptions.add(
+      db
+          .tableUpdates(
+            TableUpdateQuery.onAllTables([db.userStats, db.coffeeBeans]),
+          )
+          .listen((_) {
+            if (_more) _changed();
+          }),
+    );
+    if (api.available) {
+      _subscriptions.add(api.changes.listen((_) => _changed()));
+    }
+    refresh(restore: true);
+  }
+
+  final AppDatabase db;
+  final SharedPreferences prefs;
+  final DateTime Function() _clock;
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+  late final FigReminders reminders;
+  late final String _scope = FigReminders.libraryScope(
+    db.accountScope?.databaseName ?? 'local',
+  );
+  bool _disposed = false, _more = false, _read = false;
+  bool get active =>
+      !_disposed && (db.accountScope?.isLocalLibraryActive ?? true);
+  bool get offerReminders =>
+      active && reminders.available && ((_read && _more) || reminders.enabled);
+  FigEnvelope? _letter;
+  FigEnvelope? get letter => active ? _letter : null;
+
+  // A diary import can update many rows in quick succession. Queue at
+  // most one follow-up check while the current snapshot is being read.
+  bool _queued = false;
+  void _changed() {
+    if (_queued || !active) return;
+    _queued = true;
+    unawaited(refresh());
+  }
+
+  Future<void> refresh({bool restore = false}) {
+    return FigReminders.inOrder(() async {
+      try {
+        _queued = false;
+        if (!active) return;
+        final now = _clock();
+        final mail = await Album.checkMail(db, now);
+        if (!active) return;
+        final changed =
+            mail.letter?.key != _letter?.key ||
+            mail.hasRead != _read ||
+            mail.more != _more;
+        _letter = mail.letter;
+        _read = mail.hasRead;
+        _more = mail.more;
+        if (changed) notifyListeners();
+        await reminders.reconcile(_letter?.key, now, restore: restore);
+      } catch (error) {
+        // A closing library or unavailable OS scheduler must never block Finish.
+        debugPrint('Fig mailbox refresh skipped (${error.runtimeType})');
+      }
+    });
+  }
+
+  Future<bool> toggle(bool value) async {
+    if (!active || !offerReminders) return false;
+    try {
+      if (!await reminders.setEnabled(value) || !active) return false;
+      notifyListeners();
+      await refresh();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  String? _lastKey;
+  int? _lastShown;
+
+  /// Called only when the fact slot wins. A failed diary write, another
+  /// screen or a stale history import cannot claim a Finish delivery.
+  Future<FigEnvelope?> forBrew(String uuid) async {
+    if (!active) return null;
+    await refresh();
+    final item = letter;
+    if (item == null) return null;
+    final row =
+        await (db.select(db.userStats)..where(
+              (s) => s.statUuid.equals(uuid) & s.isDeleted.equals(false),
+            ))
+            .getSingleOrNull();
+    final now = _clock();
+    if (row == null ||
+        row.createdAt.millisecondsSinceEpoch <= item.sent ||
+        row.createdAt.isAfter(now) ||
+        item.key != letter?.key) {
+      return null;
+    }
+    final last = previewWildBrews ? _lastShown : prefs.getInt('$_scope.shown');
+    final key = previewWildBrews ? _lastKey : prefs.getString('$_scope.key');
+    if (key == item.key ||
+        (last != null &&
+            now.millisecondsSinceEpoch - last <
+                const Duration(days: 1).inMilliseconds)) {
+      return null;
+    }
+    return item;
+  }
+
+  Future<void> shown(FigEnvelope item) async {
+    if (letter?.key != item.key) return;
+    _lastKey = item.key;
+    _lastShown = _clock().millisecondsSinceEpoch;
+    if (!previewWildBrews) {
+      await prefs.setString('$_scope.key', item.key);
+      await prefs.setInt('$_scope.shown', _lastShown!);
+    }
+  }
+
+  String? _requested;
+  void request(FigEnvelope item) => _requested = item.key;
+  void clearRequest() => _requested = null;
+  bool takeRequest(FigEnvelope item) {
+    final matches = _requested == item.key;
+    clearRequest();
+    return matches;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final s in _subscriptions) {
+      unawaited(s.cancel());
+    }
+    super.dispose();
+  }
+}

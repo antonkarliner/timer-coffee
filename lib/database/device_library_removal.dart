@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../config/network_timeouts.dart';
+import '../recap/fig_reminders.dart';
 import '../utils/app_logger.dart';
 import 'account_data_store.dart';
 import 'extensions.dart';
@@ -182,6 +183,14 @@ extension DeviceLibraryRemoval on AccountDataStore {
       )..where((r) => r.recipeId.isInQuery(customIds))).go();
       await (db.delete(db.recipes)..where((r) => r.id.like('usr-%'))).go();
     });
+    final scope = db.accountScope;
+    if (scope != null) {
+      await FigReminders(
+        prefs,
+        FigReminders.libraryScope(scope.databaseName),
+        FigAlerts(),
+      ).forgetLibrary();
+    }
     final keys = prefs.getKeys().where(
       (k) =>
           k.endsWith('.user:$ownerId') ||

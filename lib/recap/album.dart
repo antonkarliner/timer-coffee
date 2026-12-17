@@ -14,6 +14,13 @@ import 'edition.dart';
 import 'letters.dart';
 import 'preview.dart';
 
+/// Identifies a specific sealed letter, including after a library restore.
+typedef FigEnvelope = ({int index, int total, int sent, List<int> ids});
+
+extension EnvelopeIdentity on FigEnvelope {
+  String get key => '$sent.$index.${ids.join(".")}';
+}
+
 class Album extends ChangeNotifier {
   Album(
     this.db,
@@ -166,9 +173,62 @@ class Album extends ChangeNotifier {
     return result;
   }
 
-  /// Persist delivery progress before revealing anything. Once delivered,
-  /// removing a diary entry or restoring an empty device cannot retract mail.
-  Future<bool> _deliver(List<Cup> cups, List<Bag> bags) async {
+  FigEnvelope? get envelope {
+    final i = nextLetter;
+    if (i == null || !ready(i)) return null;
+    return (
+      index: i,
+      total: letterCount,
+      sent: _post!.sent.millisecondsSinceEpoch,
+      ids: contents(i),
+    );
+  }
+
+  /// Local mailbox checks don't load recipes, labels or any tasting notes.
+  /// Only read activity dates while some deliveries are still locked.
+  static Future<({FigEnvelope? letter, bool more, bool hasRead})> checkMail(
+    AppDatabase db,
+    DateTime now,
+  ) async {
+    final a = Album(db, Diary([], [], now), {}, {}, {}, false);
+    final prints = printsFor(db);
+    final changed = await prints.transaction(() async {
+      await a._read();
+      if (!a.active || a.nextLetter == null || a.ready(a.letterCount - 1)) {
+        return false;
+      }
+      final stats = db.userStats;
+      final dates =
+          await (db.selectOnly(stats)
+                ..addColumns([stats.createdAt])
+                ..where(
+                  stats.isDeleted.equals(false) &
+                      stats.createdAt.isBiggerOrEqualValue(a._post!.sent),
+                ))
+              .map((row) => row.read(stats.createdAt)!)
+              .get();
+      final beans = db.coffeeBeans;
+      final ids =
+          await (db.selectOnly(beans)
+                ..addColumns([beans.beansUuid])
+                ..where(beans.isDeleted.equals(false)))
+              .map((row) => row.read(beans.beansUuid)!)
+              .get();
+      if (!a.active) return false;
+      return a._persist(
+        a._deliveries(dates.followedBy(ids.map(bagDate).whereType<DateTime>())),
+      );
+    });
+    if (changed && a.signedIn) unawaited(AlbumSync.run(prints));
+    final next = a.nextLetter;
+    return (
+      letter: a.envelope,
+      more: next != null,
+      hasRead: a.opened && a.letterCount > 0 && next != 0,
+    );
+  }
+
+  Map<String, String> _deliveries(Iterable<DateTime> activity) {
     final now = diary.now;
     final pending = <String, String>{};
     final post = _post;
@@ -183,8 +243,7 @@ class Album extends ChangeNotifier {
           _marks[FigPost.mark('ready', last)] ??
           post.sent.millisecondsSinceEpoch;
       var total = 0, recent = last;
-      for (final at
-          in cups.map((c) => c.at).followedBy(bags.map((b) => b.at))) {
+      for (final at in activity) {
         if (at.isAfter(now) || !at.isAfter(post.sent)) continue;
         total++;
         if (at.millisecondsSinceEpoch > since) recent++;
@@ -198,6 +257,16 @@ class Album extends ChangeNotifier {
             .toString();
       }
     }
+    return pending;
+  }
+
+  /// Persist delivery progress before revealing anything. Once delivered,
+  /// removing a diary entry or restoring an empty device cannot retract mail.
+  Future<bool> _deliver(List<Cup> cups, List<Bag> bags) async {
+    final now = diary.now;
+    final pending = _deliveries(
+      cups.map((c) => c.at).followedBy(bags.map((b) => b.at)),
+    );
     final years = {
       for (final c in cups) c.at.year,
       for (final b in bags) b.at.year,
@@ -215,6 +284,10 @@ class Album extends ChangeNotifier {
         pending[stampKey(c)] = Award(c.no, c.at, c.value).encode();
       }
     }
+    return _persist(pending);
+  }
+
+  Future<bool> _persist(Map<String, String> pending) async {
     if (pending.isEmpty) return false;
     await _prints.batch((b) {
       for (final e in pending.entries) {

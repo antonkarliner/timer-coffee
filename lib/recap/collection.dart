@@ -10,6 +10,8 @@ import 'archive_pocket.dart';
 import 'card_pager.dart';
 import 'diary.dart';
 import 'fig_letter.dart';
+import 'fig_mailbox.dart';
+import 'fig_reminder_tile.dart';
 import 'preview.dart';
 import 'print_face.dart';
 import 'print_studio.dart';
@@ -45,6 +47,16 @@ class _CollectionState extends State<Collection> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () => a.sync(refresh: true));
+    if (!widget.pack) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !a.active) return;
+        final letter = a.envelope;
+        if (letter != null &&
+            context.read<FigMailbox?>()?.takeRequest(letter) == true) {
+          readLetter(letter.index);
+        }
+      });
+    }
   }
 
   @override
@@ -338,6 +350,8 @@ class _CollectionState extends State<Collection> {
                                   ),
                                 if (!pinned && year == 2026 && letter != null)
                                   const SizedBox(height: AppSpacing.sm),
+                                if (!pinned && year == 2026)
+                                  const FigReminderTile(inAlbum: true),
                                 if (!pinned && hidden != null)
                                   AppTextButton(
                                     label: a.openedArchives.isEmpty

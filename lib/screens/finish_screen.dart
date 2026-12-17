@@ -1,4 +1,7 @@
 import '../services/support_entry_point.dart';
+import '../recap/album.dart' show FigEnvelope, EnvelopeIdentity;
+import '../recap/finish_letter.dart';
+import '../recap/fig_mailbox.dart';
 // lib/screens/finish_screen.dart
 import 'dart:async';
 
@@ -213,6 +216,8 @@ class _FinishScreenState extends State<FinishScreen> {
 
   // Resolve the shared slot and support-button visibility once per brew.
   late Future<FinishSlotContent> _slotContentFuture;
+  FigEnvelope? _finishLetter;
+
   bool _milestoneSelected = false;
 
   bool get _inSyncWon =>
@@ -899,6 +904,23 @@ class _FinishScreenState extends State<FinishScreen> {
         const Duration(seconds: 4),
       );
       _milestoneSelected = content.kind == FinishSlotKind.support;
+      if (mounted &&
+          !_isFirstBrew &&
+          content.kind == FinishSlotKind.fact &&
+          !_showAnniversary &&
+          !_inSyncWon &&
+          !(kIsWeb && _showPromoCard)) {
+        final mail = context.read<FigMailbox?>();
+        if (mail != null) {
+          try {
+            _finishLetter = await mail
+                .forBrew(_statUuid)
+                .timeout(const Duration(milliseconds: 300));
+          } catch (_) {
+            // The fact is already resolved. Never hold it up for late mail.
+          }
+        }
+      }
       return content;
     } catch (e) {
       AppLogger.error(
@@ -1306,6 +1328,13 @@ class _FinishScreenState extends State<FinishScreen> {
                                 ),
                               );
                             case FinishSlotKind.fact:
+                              final mail = context.watch<FigMailbox?>();
+                              final item = _finishLetter;
+                              if (mail != null &&
+                                  item != null &&
+                                  mail.letter?.key == item.key) {
+                                return FinishLetter(mail, item);
+                              }
                               return Semantics(
                                 identifier: 'coffeeFactCard',
                                 child: Card(
@@ -1357,7 +1386,8 @@ class _FinishScreenState extends State<FinishScreen> {
                       FutureBuilder<FinishSlotContent>(
                         future: _slotContentFuture,
                         builder: (context, snapshot) {
-                          if (snapshot.data?.showSupportButton != true) {
+                          if (_finishLetter != null ||
+                              snapshot.data?.showSupportButton != true) {
                             return const SizedBox.shrink();
                           }
                           final colors = Theme.of(context).colorScheme;

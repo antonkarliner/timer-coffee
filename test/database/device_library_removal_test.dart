@@ -5,6 +5,7 @@ import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/database/device_library_removal.dart';
+import 'package:coffee_timer/recap/fig_reminders.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -102,6 +103,14 @@ void main() {
       await stock(store.openAccount('a'));
       await stock(store.openAccount('b'));
       expect(await store.libraryRemovalSummary('a'), 1);
+      String scope(String user) => FigReminders.libraryScope(
+        store.openAccount(user).accountScope!.databaseName,
+      );
+      final first = scope('a');
+      final other = scope('b');
+      await prefs.setBool('$first.alerts', true);
+      await prefs.setString('$first.key', 'shown');
+      await prefs.setBool('$other.alerts', true);
       await store.prepareLibraryRemoval('a');
       await expectLater(store.removeLibraryFromDevice('a'), throwsStateError);
       await Future.wait(handles.map((db) => db.close()));
@@ -119,6 +128,8 @@ void main() {
       expect(prefs.getString('lastUserRecipeSyncTimestamp.user:b'), 'keep');
       expect(prefs.containsKey('lastUserRecipeSyncTimestamp.user:a'), isFalse);
       expect(prefs.getBool('legacyRecipesRecovered.a'), true);
+      expect(prefs.getKeys().where((k) => k.startsWith(first)), isEmpty);
+      expect(prefs.getBool('$other.alerts'), isTrue);
     },
   );
 

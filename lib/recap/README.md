@@ -13,7 +13,7 @@ while Home stays mounted. It shares a banner slot with contribution thanks.
 Build the native app with `--dart-define=WILD_BREWS_PREVIEW=true` to see the
 Home invitation today. This only changes the banner clock. The café reads
 the active diary and writes album progress to an in-memory database for
-that library. Album sync and January reminders are disabled. Reopening the
+that library. Album sync, letter reminders and January reminders are disabled. Reopening the
 screen keeps progress. Quitting the process starts a fresh rehearsal.
 Omit this flag from production builds.
 
@@ -44,7 +44,7 @@ Omit this flag from production builds.
    six highlights. On new packs only, the Host stores a frozen list of
    opening prints and themed letters of up to four more cards each.
    The first letter is ready in the album. Each later brew or logged bag
-   after issue makes another available on the next visit. Mail accumulates
+   after issue makes another available, even while the album is closed. Mail accumulates
    without an expiry date. No letter is needed for eight or fewer prints.
    The original print stays pinned across years. Meeting its rule again
    adds one dated stamp per year from 2027, except for keepsakes and
@@ -53,6 +53,13 @@ Omit this flag from production builds.
    and partially read letters before distributing this client. The previous constraint rejects the new progress keys.
    Until then, letter progress and stamps wait locally for a retry.
    A ready letter has a tearable envelope. Dismissing it leaves the cards sealed.
+   More shows an unread envelope whenever mail is ready. On a saved brew,
+   the oldest letter may replace a coffee fact once on this device, with
+   a 24-hour gap between surprises. It never replaces a higher-priority card.
+   After the first letter, the album and notification settings offer an
+   optional local reminder. An unopened letter gets one alert after 48 hours,
+   at most once per seven days per device. Opening it locally or syncing
+   a read cancels the alert. The switch is per library on this device.
    The album feather leads to Beans → Explore. Only tapping the feather there
    after opening the main pack awards Scout. It works without recommendations or consent.
    Grand Prix 2024 pairs Podium with The Apprentice. Air Mail

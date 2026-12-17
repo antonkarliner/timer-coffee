@@ -19,11 +19,12 @@ class FigLetter extends StatelessWidget {
     required this.ids,
     required this.onOpen,
     required this.ready,
+    this.finish = false,
   });
   final int index, total;
   final List<int> ids;
   final VoidCallback? onOpen;
-  final bool ready;
+  final bool ready, finish;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +35,13 @@ class FigLetter extends StatelessWidget {
       LetterTheme.gold => l.wbGoldLetter,
       LetterTheme.notebook => l.wbNotesLetter,
     };
+    final note = themeOf(ids.first) == LetterTheme.gold
+        ? l.wbHeavy
+        : switch (index % 3) {
+            0 => l.wbWarm,
+            1 => l.wbPouring,
+            _ => l.wbNap,
+          };
     if (!ready) {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
@@ -98,7 +106,7 @@ class FigLetter extends StatelessWidget {
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              title,
+                              finish ? note : title,
                               style: AppTextStyles.title.copyWith(
                                 fontFamily: 'serif',
                                 fontStyle: FontStyle.italic,
@@ -115,7 +123,9 @@ class FigLetter extends StatelessWidget {
                                 ),
                                 Flexible(
                                   child: Text(
-                                    ' × ${ids.length}   ·   2026',
+                                    finish
+                                        ? ' × ${ids.length}   ·   $title'
+                                        : ' × ${ids.length}   ·   2026',
                                     style: AppTextStyles.caption.copyWith(
                                       color: pine,
                                     ),
@@ -147,6 +157,7 @@ class FigLetter extends StatelessWidget {
                   ),
                   AppTextButton(
                     label: l.wbOpenLetter,
+                    textStyle: AppButton.label.copyWith(fontFamily: 'Inter'),
                     icon: Icons.drafts_outlined,
                     onPressed: onOpen,
                     foregroundColor: _red,

@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../app_router.gr.dart';
 import '../controllers/settings_controller.dart';
 import '../l10n/app_localizations.dart';
+import '../recap/fig_mailbox.dart';
 import '../models/brewing_method_model.dart';
 import '../models/notification_mode.dart';
 import '../providers/recipe_provider.dart';
@@ -305,7 +306,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           isLoading: _controller.isLoading,
           systemPermissionDenied: _controller.systemPermissionDenied,
           masterEnabled: _controller.masterNotificationsEnabled,
-          enabledReminderCount: _controller.enabledReminderCount,
+          enabledReminderCount: _controller.enabledReminderCount +
+              (context.watch<FigMailbox?>()?.reminders.enabled == true ? 1 : 0),
           l10n: l10n,
         );
 

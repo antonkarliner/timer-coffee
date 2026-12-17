@@ -11,6 +11,8 @@ import 'package:coffee_timer/database/device_library_removal.dart';
 import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/recap/album_sync.dart';
+import 'package:coffee_timer/recap/fig_mailbox.dart';
+import 'package:coffee_timer/recap/fig_reminders.dart';
 import 'package:coffee_timer/env/env.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:coffee_timer/models/supported_locale_model.dart';
@@ -897,6 +899,8 @@ class CoffeeTimerApp extends StatefulWidget {
 
 class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     with WidgetsBindingObserver {
+  late final FigMailbox _figMailbox;
+  void _refreshMailLocale() => unawaited(_figMailbox.refresh(restore: true));
   StreamSubscription<String?>? _notificationTapSubscription;
   StreamSubscription<AuthState>? _authStateSubscription;
   StreamSubscription<bool>? _notificationMilestoneSubscription;
@@ -933,6 +937,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _showLibraryNotices(framesLeft: 10),
     );
+    _figMailbox = FigMailbox(widget.database, widget.prefs);
+    ResolvedAppLocale.languageCode.addListener(_refreshMailLocale);
     _setupNotificationTapHandler();
     // Widget links (S08-16) are consumed above the router by the
     // [WidgetLinkObserver] and land in the inbox; this state takes them
@@ -1045,6 +1051,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       // frame follows it, so it does not go through the deferred tick.
       if (state == AppLifecycleState.paused) unawaited(_refreshAppShortcuts());
     } else if (state == AppLifecycleState.resumed) {
+      unawaited(_figMailbox.refresh(restore: true));
       unawaited(AlbumSync.run(widget.database, refresh: true));
       // Returning to the foreground re-publishes the shortcuts so "Last
       // recipe" reflects anything that changed while the app was away.
@@ -1066,6 +1073,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    ResolvedAppLocale.languageCode.removeListener(_refreshMailLocale);
+    _figMailbox.dispose();
     widget.accountDataStore.removeListener(_showLibraryNotices);
     widget.userStatProvider.removeListener(_onAppShortcutsRefreshTick);
     ResolvedAppLocale.languageCode.removeListener(_onAppShortcutsRefreshTick);
@@ -1483,6 +1492,15 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         return;
       }
 
+      if (deepLink == FigAlerts.link) {
+        await _figMailbox.refresh();
+        if (mounted && _figMailbox.letter != null &&
+            widget.appRouter.current.name != RecapRoute.name) {
+          await widget.appRouter.push(RecapRoute(album: true));
+        }
+        return;
+      }
+
       // Handle internal routes (starting with /)
       if (deepLink.startsWith('/')) {
         final notificationType = _notificationTypeFromDeepLink(deepLink);
@@ -1837,6 +1855,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
           value: widget.accountDataStore,
         ),
         Provider<AppDatabase>.value(value: widget.database),
+        ChangeNotifierProvider<FigMailbox>.value(value: _figMailbox),
         ChangeNotifierProvider<RecipeProvider>(
           create: (_) => RecipeProvider(
             widget.initialLocale,

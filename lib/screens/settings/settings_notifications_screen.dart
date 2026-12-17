@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../../controllers/settings_controller.dart';
 import '../../database/database.dart';
 import '../../l10n/app_localizations.dart';
+import '../../recap/fig_mailbox.dart';
+import '../../recap/fig_reminder_tile.dart';
 import '../../services/date_time_format_service.dart';
 import '../../services/notification_settings_service.dart';
 import '../../services/onboarding_service.dart';
@@ -190,7 +192,10 @@ class _SettingsNotificationsScreenState
         notificationSettings.setBeanReviewNudgeEnabled,
       ),
       onPickMorningTime: _pickMorningReminderTime,
-    ).buildToggles(context);
+    ).buildToggles(context)..addAll([
+      if (context.watch<FigMailbox?>()?.offerReminders == true)
+        const FigReminderTile(),
+    ]);
   }
 
   // ---------------------------------------------------------------------------
