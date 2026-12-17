@@ -186,7 +186,7 @@
   "brewingprocess": "Bryggeprosess",
   "step": "Steg",
   "seconds": "{count, plural, =0{sekunder} =1{sekund} other{sekunder}}",
-  "finishmsg": "Takk for at du bruker Timer.Coffee! Nyt kaffen.\nBryggemetode: {method}",
+  "finishmsg": "Takk for at du bruker Timer.Coffee! Nyt kaffen ({method})!",
   "coffeefact": "Kaffefakta",
   "home": "Hjem",
   "appversion": "App-versjon",

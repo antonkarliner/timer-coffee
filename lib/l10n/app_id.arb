@@ -186,7 +186,7 @@
   "brewingprocess": "Proses penyeduhan",
   "step": "Langkah",
   "seconds": "{count, plural, =0{detik} =1{detik} other{detik}}",
-  "finishmsg": "Terima kasih telah menggunakan Timer.Coffee! Selamat menikmati kopi Anda.\nMetode seduh: {method}",
+  "finishmsg": "Terima kasih telah menggunakan Timer.Coffee! Nikmati kopi {method} Anda!",
   "coffeefact": "Fakta kopi",
   "home": "Beranda",
   "appversion": "Versi aplikasi",

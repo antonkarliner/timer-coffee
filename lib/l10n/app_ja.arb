@@ -177,7 +177,7 @@
   "brewingprocess": "抽出プロセス",
   "step": "ステップ",
   "seconds": "{count, plural, =0{秒} =1{秒} other{秒}}",
-  "finishmsg": "Timer.Coffee をご利用いただきありがとうございます！コーヒーをお楽しみください。\n抽出方法：{method}",
+  "finishmsg": "Timer.Coffee をご利用いただきありがとうございます！{method} で淹れたコーヒーをどうぞ！",
   "coffeefact": "コーヒー豆知識",
   "home": "ホーム",
   "appversion": "アプリバージョン",

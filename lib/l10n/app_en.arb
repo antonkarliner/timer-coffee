@@ -221,9 +221,9 @@
       }
     }
   },
-  "finishmsg": "Thanks for brewing with Timer.Coffee! Enjoy your coffee.\nBrewing method: {method}",
+  "finishmsg": "Thanks for using Timer.Coffee! Enjoy your {method}!",
   "@finishmsg": {
-    "description": "End of the brew. The method is a name such as V60 or French press.",
+    "description": "Short thank-you at the end of a brew. Keep the method name (e.g. V60 or French press) inline without a separate label or line break.",
     "placeholders": {
       "method": {
         "type": "String"

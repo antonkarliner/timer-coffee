@@ -177,7 +177,7 @@
   "brewingprocess": "Brühvorgang",
   "step": "Schritt",
   "seconds": "{count, plural, =0{Sekunden} =1{Sekunde} other{Sekunden}}",
-  "finishmsg": "Danke, dass du Timer.Coffee nutzt! Lass dir deinen Kaffee schmecken.\nBrühmethode: {method}",
+  "finishmsg": "Danke, dass du Timer.Coffee nutzt! Genieß deinen Kaffee ({method})!",
   "coffeefact": "Kaffee-Fakt",
   "home": "Startseite",
   "appversion": "App-Version",

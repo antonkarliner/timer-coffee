@@ -415,7 +415,7 @@
   "preparation": "Valmistelu",
   "brewingprocess": "Uuttoprosessi",
   "step": "Vaihe",
-  "finishmsg": "Kiitos, että käytät Timer.Coffeea! Nauti kahvistasi.\nValmistusmenetelmä: {method}",
+  "finishmsg": "Kiitos, että käytät Timer.Coffeea! Nauti kahvistasi ({method})!",
   "coffeefact": "Kahvifakta",
   "home": "Etusivu",
   "appversion": "Sovellusversio",

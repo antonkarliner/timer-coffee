@@ -177,7 +177,7 @@
   "brewingprocess": "Demleme Süreci",
   "step": "Adım",
   "seconds": "{count, plural, =0{saniye} =1{saniye} other{saniye}}",
-  "finishmsg": "Timer.Coffee’yi kullandığın için teşekkürler! Afiyet olsun.\nDemleme yöntemi: {method}",
+  "finishmsg": "Timer.Coffee’yi kullandığın için teşekkürler! {method} kahvenin tadını çıkar!",
   "coffeefact": "Kahve hakkında bir bilgi",
   "home": "Ana Sayfa",
   "appversion": "Uygulama Sürümü",

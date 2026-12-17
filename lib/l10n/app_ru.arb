@@ -177,7 +177,7 @@
   "brewingprocess": "Заваривание",
   "step": "Шаг",
   "seconds": "{count, plural, =0{секунд} one{секунда} few{секунды} many{секунд} other{секунд}}",
-  "finishmsg": "Спасибо, что пользуетесь Timer.Coffee! Приятного кофепития!\nСпособ заваривания: {method}",
+  "finishmsg": "Спасибо, что пользуетесь Timer.Coffee! Наслаждайтесь кофе ({method})!",
   "coffeefact": "Факт о кофе",
   "home": "На главную",
   "appversion": "Версия приложения",

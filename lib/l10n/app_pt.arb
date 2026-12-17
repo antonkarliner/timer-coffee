@@ -177,7 +177,7 @@
   "brewingprocess": "Processo de Preparação",
   "step": "Passo",
   "seconds": "{count, plural, =0{segundos} =1{segundo} other{segundos}}",
-  "finishmsg": "Obrigado por usar o Timer.Coffee! Aproveite seu café.\nMétodo de preparo: {method}",
+  "finishmsg": "Obrigado por usar o Timer.Coffee! Aproveite seu café com {method}!",
   "coffeefact": "Fato sobre Café",
   "home": "Início",
   "appversion": "Versão do Aplicativo",

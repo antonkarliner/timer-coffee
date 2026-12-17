@@ -177,7 +177,7 @@
   "brewingprocess": "Proces parzenia",
   "step": "Krok",
   "seconds": "{count, plural, =0{sekund} one{sekunda} few{sekundy} many{sekund} other{sekundy}}",
-  "finishmsg": "Dziękujemy za korzystanie z Timer.Coffee! Smacznego!\nMetoda parzenia: {method}",
+  "finishmsg": "Dziękujemy za korzystanie z Timer.Coffee! Delektuj się kawą ({method})!",
   "coffeefact": "Ciekawostka o kawie",
   "home": "Strona główna",
   "appversion": "Wersja aplikacji",

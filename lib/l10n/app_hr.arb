@@ -186,7 +186,7 @@
   "brewingprocess": "Proces pripreme",
   "step": "Korak",
   "seconds": "{count, plural, =0{sekundi} one{sekunda} few{sekunde} other{sekundi}}",
-  "finishmsg": "Hvala što koristiš Timer.Coffee! Uživaj u kavi!\nNačin pripreme: {method}",
+  "finishmsg": "Hvala što koristiš Timer.Coffee! Uživaj u kavi ({method})!",
   "coffeefact": "Činjenica o kavi",
   "home": "Početna",
   "appversion": "Verzija aplikacije",

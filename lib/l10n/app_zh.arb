@@ -177,7 +177,7 @@
   "brewingprocess": "冲煮过程",
   "step": "步骤",
   "seconds": "{count, plural, =0{秒} =1{秒} other{秒}}",
-  "finishmsg": "感谢您使用 Timer.Coffee！请享用您的咖啡。\n冲煮方式：{method}",
+  "finishmsg": "感谢您使用 Timer.Coffee！请品尝用 {method} 冲煮的咖啡！",
   "coffeefact": "咖啡小知识",
   "home": "首页",
   "appversion": "应用版本",

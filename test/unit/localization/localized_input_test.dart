@@ -57,9 +57,22 @@ void main() {
       final loc = lookupAppLocalizations(locale);
       const name = 'V60 4:6';
       expect(loc.finishmsg(name).split(name), hasLength(2));
+      expect(
+        loc.finishmsg(name),
+        isNot(contains('\n')),
+        reason: locale.toString(),
+      );
       expect(loc.lastrecipe(name).split(name), hasLength(2));
       expect(loc.lastrecipe(name), isNot(contains(':V60')));
     }
+  });
+
+  test('Finish keeps the method inline in the released English wording', () {
+    final loc = lookupAppLocalizations(const Locale('en'));
+    expect(
+      loc.finishmsg('Origami Dripper'),
+      'Thanks for using Timer.Coffee! Enjoy your Origami Dripper!',
+    );
   });
 
   testWidgets('Inventory change callback', (tester) async {
