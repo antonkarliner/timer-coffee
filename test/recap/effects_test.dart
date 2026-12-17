@@ -3,8 +3,10 @@ import 'package:coffee_timer/recap/album.dart';
 import 'package:coffee_timer/recap/collection.dart';
 import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/pack.dart';
+import 'package:coffee_timer/recap/scene_art.dart';
 import 'package:coffee_timer/recap/sound.dart';
 import 'package:coffee_timer/recap/story.dart';
+import 'package:coffee_timer/recap/window_toast.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,38 @@ class _Recorder extends RecapSound {
 }
 
 void main() {
+  testWidgets('The cups clink once at contact and motion can be skipped', (
+    t,
+  ) async {
+    final progress = AnimationController(vsync: t);
+    addTearDown(progress.dispose);
+    int cues = 0;
+    Widget toast(bool reduced) => MediaQuery(
+      key: ValueKey(reduced),
+      data: MediaQueryData(disableAnimations: reduced),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: WindowToast(
+          progress: reduced ? const AlwaysStoppedAnimation(1.0) : progress,
+          raised: true,
+          onClink: () => cues++,
+        ),
+      ),
+    );
+    await t.pumpWidget(toast(false));
+    progress.value = .12;
+    await t.pump();
+    expect(cues, 0);
+    progress.value = .30;
+    await t.pump();
+    expect(cues, 1);
+    progress.value = 1;
+    await t.pump();
+    expect(cues, 1);
+    await t.pumpWidget(toast(true));
+    expect(t.widget<SceneArt>(find.byType(SceneArt)).scene, 'raised');
+    expect(cues, 2);
+  });
   for (final shelf in [false, true]) {
     testWidgets('No pour without a usual order (shelf $shelf)', (t) async {
       SharedPreferences.setMockInitialValues({});
@@ -120,6 +154,7 @@ void main() {
     expect(sound.stops, 1);
     await tap(find.byTooltip('Play'));
     await press('Next');
+    await press('Spin the globe');
     await press('Meet Fig.');
     await press('Scratch Fig’s chin');
     await press('To the window');

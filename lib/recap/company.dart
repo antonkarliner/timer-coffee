@@ -45,6 +45,12 @@ Future<List<String>> encounters(Album album) async {
   return countries.toList()..sort();
 }
 
+/// Lower bound for this edition, also available offline. Count distinct
+/// upper(trim(country_code)) in global_stats, restricted to countryAlpha3's
+/// recognized codes, from 2026-01-01 through 2026-12-16 inclusive (UTC).
+/// Country reporting is optional. This is unrelated to personal encounters.
+const knownBrewingRegions2026 = 116;
+
 Future<double?> worldwide(DatabaseProvider? provider) async {
   if (provider == null) return null;
   try {

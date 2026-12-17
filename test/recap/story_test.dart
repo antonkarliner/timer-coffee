@@ -8,12 +8,15 @@ import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/edition.dart';
 import 'package:coffee_timer/recap/pack.dart';
 import 'package:coffee_timer/recap/print_face.dart';
+import 'package:coffee_timer/recap/print_studio.dart';
 import 'package:coffee_timer/recap/recap_screen.dart';
+import 'package:coffee_timer/recap/scene_art.dart';
 import 'package:coffee_timer/recap/story.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -58,7 +61,17 @@ void main() {
     expect(find.byTooltip('Turn sound on'), findsOneWidget);
     await tap('Come inside');
     await tap('Next');
+    expect(find.text('You had company.'), findsNothing);
+    expect(find.text('Meet Fig.'), findsNothing);
+    await tap('Spin the globe');
+    expect(find.textContaining('countries and regions'), findsOneWidget);
+    expect(find.textContaining('litres'), findsNothing);
+    expect(find.text('My globe'), findsNothing);
     await tap('Meet Fig.');
+    expect(
+      find.textContaining('He keeps your seat warm and writes the reviews.'),
+      findsOneWidget,
+    );
     await tap('Scratch Fig’s chin');
     await tap('To the window');
     await tap('Raise my cup');
@@ -120,6 +133,7 @@ void main() {
       for (final step in [
         'Come inside',
         'Next',
+        'Spin the globe',
         'Meet Fig.',
         'Scratch Fig’s chin',
         'To the window',
@@ -297,14 +311,25 @@ void main() {
       expect(closed, isTrue);
     },
   );
-  testWidgets('A repeated order offers the correct answer with two decoys', (
+  testWidgets('The usual keeps units together and puts guesses first', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const recipe = 'Easy and Effective V60 by Lance Hedrick';
     final cups = List.generate(
-      47,
-      (i) => Cup(DateTime(2026, 1, i + 1), 'v60', 'recipe', 15, 250),
+      182,
+      (i) => Cup(DateTime(2026, 1, i + 1), 'v60', 'recipe', 25, 425),
     );
-    final a = Album(db, Diary(cups, [], DateTime(2027)), {}, {}, {}, false);
+    final a = Album(
+      db,
+      Diary(cups, [], DateTime(2027)),
+      {'recipe': recipe},
+      {},
+      {},
+      false,
+    );
     await tester.pumpWidget(
       harness(
         db,
@@ -313,13 +338,122 @@ void main() {
         ),
       ),
     );
+    Future<void> tap(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Come inside'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('47'));
-    await tester.pumpAndSettle();
-    expect(find.text('47 ×'), findsOneWidget);
+    await tap(find.text('Come inside'));
+    expect(find.text(recipe), findsOneWidget);
+    expect(find.text('25\u00a0g\u00a0/\u00a0425\u00a0g'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    for (final count in ['91', '182', '242']) {
+      expect(find.widgetWithText(ElevatedButton, count), findsOneWidget);
+    }
+    await tap(find.text('182'));
+    expect(find.text('You brewed\n$recipe'), findsOneWidget);
+    expect(find.text('182\u00a0times.'), findsOneWidget);
+    expect(find.text('You got it!'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+    await tap(find.byIcon(Icons.chevron_left));
+    await tap(find.text('91'));
+    expect(find.text('You guessed 91.'), findsOneWidget);
+    expect(find.text('182\u00a0times.'), findsOneWidget);
+    await tap(find.byIcon(Icons.chevron_left));
+    await tap(find.byIcon(Icons.chevron_right));
+    expect(find.text('182\u00a0times.'), findsOneWidget);
+    expect(find.text('You guessed 91.'), findsNothing);
+    expect(find.text('You got it!'), findsNothing);
   });
+  test(
+    'Localized answers keep the recipe and count in the right places',
+    () async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l = await AppLocalizations.delegate.load(locale);
+        for (final n in [1, 2, 5, 21, 101, 182]) {
+          final answer = l.wbUsualResult('V60', n);
+          final split = answer.lastIndexOf('\n');
+          expect(split, greaterThan(0), reason: answer);
+          expect(answer.substring(0, split), contains('V60'));
+          final count = answer.substring(split + 1);
+          expect(count, isNotEmpty);
+          expect(answer, isNot(contains('{')));
+          if (!(locale.languageCode == 'ar' && n <= 2) &&
+              !(locale.languageCode == 'ro' && n == 1)) {
+            final formatted = NumberFormat.decimalPattern(
+              l.localeName,
+            ).format(n);
+            expect(count, contains(formatted), reason: locale.toString());
+          }
+        }
+        expect(l.wbReach('2026', 116), isNot(contains('{')));
+        expect(l.wbWater(68991), isNot(contains('{')));
+      }
+    },
+  );
+  testWidgets(
+    'Each star is a brew day or a bag, and the selected format matches the print',
+    (t) async {
+      t.view.physicalSize = const Size(402, 874);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      for (final shelf in [false, true]) {
+        final d = Diary(
+          [
+            if (!shelf)
+              for (int i = 0; i < 768; i++)
+                Cup(DateTime(2026, 1, i % 348 + 1), 'v60', 'recipe', 25, 425),
+          ],
+          [
+            for (int i = 0; i < 98; i++)
+              (id: 'bag$i', at: DateTime(2026, 1, i + 1), roaster: 'Sample'),
+          ],
+          DateTime(2027),
+        );
+        await t.pumpWidget(harness(db, const Scaffold()));
+        final context = t.element(find.byType(Scaffold));
+        openStudio(context, d);
+        await t.pumpAndSettle();
+        expect(
+          find.text(
+            shelf
+                ? 'One star for every bag on your shelf.'
+                : 'One star for every day you brewed.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('98'), findsOneWidget);
+        expect(find.text('348'), shelf ? findsNothing : findsOneWidget);
+        expect(find.text('768'), shelf ? findsNothing : findsOneWidget);
+        expect(
+          t.widget<SceneArt>(find.byType(SceneArt)).stars,
+          hasLength(shelf ? 98 : 348),
+        );
+        for (final tall in [false, true, false]) {
+          final label = find.text(tall ? '9 ∶ 16' : '4 ∶ 5');
+          await t.tap(label);
+          await t.pumpAndSettle();
+          final selector = t.widget<SegmentedButton<bool>>(
+            find.byType(SegmentedButton<bool>),
+          );
+          expect(selector.selected, {tall});
+          final print = find
+              .ancestor(
+                of: find.byType(SceneArt),
+                matching: find.byType(RepaintBoundary),
+              )
+              .first;
+          expect(t.getSize(print), Size(360, tall ? 640 : 450));
+          expect(find.text('Save PNG').hitTestable(), findsOneWidget);
+        }
+        Navigator.pop(context);
+        await t.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets(
     'print surfaces fit every design and keep the rule and mark on private exports',
     (tester) async {

@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_localizations.dart';
@@ -89,16 +90,25 @@ class _StudioState extends State<_Studio> {
     final seal = initials.trim().toUpperCase();
     final invite = widget.invite;
     final art = invite ? 'raised' : 'lights';
+    // Keep the preview and controls together. Export remains 1080 px wide.
+    final available =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).vertical;
+    final maxPreview = story
+        ? ((available - 288) * 9 / 16).clamp(160.0, 300.0)
+        : 300.0;
     final publicStats = [
-      if (d.cups.isNotEmpty) '${l.wbBrew} × ${d.cups.length}',
-      if (d.days.isNotEmpty) '${l.wbDays} × ${d.days.length}',
-      if (d.bags.isNotEmpty) '${l.wbBags} × ${d.bags.length}',
+      if (d.cups.isNotEmpty) (l.wbBrew, d.cups.length),
+      if (d.days.isNotEmpty) (l.wbDays, d.days.length),
+      if (d.bags.isNotEmpty) (l.wbBags, d.bags.length),
     ];
     final message = invite
         ? (note.trim().isEmpty ? l.wbToast : note.trim())
         : publicStats.isEmpty
         ? l.wbSeat
-        : publicStats.join('  ·  ');
+        : d.shelf
+        ? l.wbShelf
+        : l.wbStarDays;
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.only(
@@ -111,14 +121,19 @@ class _StudioState extends State<_Studio> {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
-                child: RepaintBoundary(
-                  key: frame,
-                  child: card != null
-                      ? PrintFace(card, stats: stats, seal: seal)
-                      : AspectRatio(
-                          aspectRatio: story ? 9 / 16 : 4 / 5,
-                          child: FittedBox(
+                constraints: BoxConstraints(maxWidth: maxPreview),
+                child: card != null
+                    ? RepaintBoundary(
+                        key: frame,
+                        child: PrintFace(card, stats: stats, seal: seal),
+                      )
+                    : AspectRatio(
+                        aspectRatio: story ? 9 / 16 : 4 / 5,
+                        child: FittedBox(
+                          // Capture the exact 360 px canvas. Scaling a fractional
+                          // preview width to 1080 can round its height up a pixel.
+                          child: RepaintBoundary(
+                            key: frame,
                             child: MediaQuery.withNoTextScaling(
                               child: Container(
                                 width: 360,
@@ -173,17 +188,9 @@ class _StudioState extends State<_Studio> {
                                           Expanded(
                                             child: FittedBox(
                                               fit: BoxFit.scaleDown,
-                                              child: SizedBox(
-                                                width: 300,
-                                                child: Text(
-                                                  message,
-                                                  style: AppTextStyles.title
-                                                      .copyWith(
-                                                        color: pine,
-                                                        fontFamily: 'serif',
-                                                      ),
-                                                  textAlign: TextAlign.center,
-                                                ),
+                                              child: _PrintCaption(
+                                                message,
+                                                invite ? const [] : publicStats,
                                               ),
                                             ),
                                           ),
@@ -198,7 +205,7 @@ class _StudioState extends State<_Studio> {
                             ),
                           ),
                         ),
-                ),
+                      ),
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -217,13 +224,32 @@ class _StudioState extends State<_Studio> {
                 value: stats,
                 onChanged: (v) => setState(() => stats = v),
               ),
-            if (!invite && card == null)
-              AppSwitchListTile(
-                title: '9 ∶ 16',
-                subtitle: '4 ∶ 5  /  9 ∶ 16',
-                value: story,
-                onChanged: (v) => setState(() => story = v),
+            if (!invite && card == null) ...[
+              SegmentedButton<bool>(
+                expandedInsets: EdgeInsets.zero,
+                style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primary,
+                  selectedForegroundColor: Theme.of(
+                    context,
+                  ).colorScheme.onPrimary,
+                ),
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('4 ∶ 5', textDirection: TextDirection.ltr),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('9 ∶ 16', textDirection: TextDirection.ltr),
+                  ),
+                ],
+                selected: {story},
+                onSelectionChanged: (v) => setState(() => story = v.single),
               ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             LabeledField(
               label: l.wbSeal,
               maxLength: 3,
@@ -240,4 +266,53 @@ class _StudioState extends State<_Studio> {
       ),
     );
   }
+}
+
+class _PrintCaption extends StatelessWidget {
+  const _PrintCaption(this.message, this.stats);
+  final String message;
+  final List<(String, int)> stats;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: stats.isEmpty ? 300 : 328,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          message,
+          style: (stats.isEmpty ? AppTextStyles.title : AppTextStyles.body)
+              .copyWith(color: pine, fontFamily: 'serif'),
+          textAlign: TextAlign.center,
+        ),
+        if (stats.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (label, value) in stats)
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        NumberFormat.decimalPattern(
+                          AppLocalizations.of(context)!.localeName,
+                        ).format(value),
+                        style: AppTextStyles.headline.copyWith(color: pine),
+                      ),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.caption.copyWith(color: pine),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
 }

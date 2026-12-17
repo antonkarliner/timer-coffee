@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -18,6 +19,7 @@ import 'print_studio.dart';
 import 'scene_art.dart';
 import 'sound.dart';
 import 'sound_button.dart';
+import 'window_toast.dart';
 
 class CafeStory extends StatefulWidget {
   const CafeStory({
@@ -40,6 +42,8 @@ class _CafeStoryState extends State<CafeStory> {
   int turns = 0;
   List<String> places = [];
   bool global = false, started = false;
+  bool spun = false;
+  double dragOrigin = 0;
   double? litres;
   Diary get diary => widget.album.diary;
 
@@ -89,13 +93,13 @@ class _CafeStoryState extends State<CafeStory> {
         if (paused) sound?.stop();
       },
       onSceneChanged: (id) {
+        if (id == 'usual') guess = null;
         if (id == 'usual' || id == 'world') company();
         if (paused) return;
         final cue = switch (id) {
           'usual' when diary.usual != null => RecapCue.pour,
           'ticket' => RecapCue.ticket,
           'pet' => RecapCue.purr,
-          'raised' => RecapCue.toast,
           'lights' => RecapCue.lights,
           'gift' => RecapCue.gift,
           _ => null,
@@ -111,6 +115,7 @@ class _CafeStoryState extends State<CafeStory> {
               milliseconds: switch (id) {
                 'street' || 'lights' => 2700,
                 'usual' when diary.usual != null => 2400,
+                'raised' => 1450,
                 'note' => 1350,
                 _ => 850,
               },
@@ -130,16 +135,29 @@ class _CafeStoryState extends State<CafeStory> {
     void go() => StoryPlayer.advance(scene);
     final a = widget.album, d = diary;
     final count = d.lights;
-    String title = '', body = '', primary = l.next, art = id, caption = '';
-    String? code;
-    VoidCallback action = go;
+    String title = '', body = '', art = id, caption = '';
+    String? code, lead, primary = l.next;
+    String recipeName(Cup cup) {
+      final label = a.labels[cup.recipe]?.trim();
+      if (label != null && label.isNotEmpty) return label;
+      return edition[brewerCards[cup.method]]?.instrument ?? cup.method;
+    }
+
     void spin(int direction) => setState(() {
-      if (places.isEmpty || global) {
+      if (!spun) {
+        // Reveal the first match whichever way we swiped. Late matches
+        // remain available via My globe without replacing the totals.
+        spun = true;
+        global = places.isEmpty;
+      } else if (global) {
         turns += direction;
+      } else if (places.length == 1) {
+        global = true;
       } else {
         index += direction;
       }
     });
+    VoidCallback action = go;
     Widget? extra;
     void secondary(String label, VoidCallback onTap, {IconData? icon}) {
       extra = AppTextButton(
@@ -170,44 +188,37 @@ class _CafeStoryState extends State<CafeStory> {
           if (d.shelf) caption = body;
         } else {
           title = l.wbUsual;
-          final c = order.first;
-          final instrument =
-              edition[brewerCards[c.method]]?.instrument ?? c.method;
-          body =
-              '${a.labels[c.recipe] ?? instrument} · ${grams(c.dose)} g / ${grams(c.water)} g\n${l.wbGuess}';
-          extra = Row(
-            children: [
-              for (final n in d.options())
-                Expanded(
-                  child: AppTextButton(
-                    label: '$n',
-                    foregroundColor: brass,
-                    onPressed: () {
-                      guess = n;
-                      go();
-                    },
-                  ),
-                ),
-            ],
+          body = recipeName(order.first);
+          primary = null;
+          extra = _UsualChoices(
+            cup: order.first,
+            options: d.options(),
+            select: (n) {
+              guess = n;
+              go();
+            },
           );
-          action = () {
-            guess = null;
-            go();
-          };
         }
       case 'ticket':
-        final n = d.usual!.length;
-        title = '$n ×';
-        body =
-            (guess == null
-                ? ''
-                : guess == n
-                ? '✓  '
-                : '$guess → $n\n') +
-            (a.labels[d.usual!.first.recipe] ?? d.sign);
+        final order = d.usual!;
+        final answer = l.wbUsualResult(recipeName(order.first), order.length);
+        // Keep the count in the headline, including its localized ending.
+        final split = answer.lastIndexOf('\n');
+        if (split >= 0) lead = answer.substring(0, split);
+        title = answer.substring(split + 1);
+        if (guess case final picked?) {
+          body = picked == order.length ? l.wbGotIt : l.wbGuessed(picked);
+        }
       case 'world':
-        final personal = !global && places.isNotEmpty;
-        if (personal) {
+        if (!spun) {
+          caption = l.regionWorldwide;
+          title = places.isEmpty ? l.wbWorld : l.wbCompany;
+          body = places.isEmpty ? l.wbSpinHint : l.wbGlobeHint;
+          primary = l.wbSpin;
+          action = () => spin(1);
+          break;
+        }
+        if (!global && places.isNotEmpty) {
           code = places[index % places.length];
           caption = localizedCountryName(
             code,
@@ -217,40 +228,52 @@ class _CafeStoryState extends State<CafeStory> {
           // Translations that need a case inflection use the place as a
           // standalone label.
           body = l.wbPeer(caption);
+          if (places.length > 1) {
+            final nav = MaterialLocalizations.of(context);
+            extra = Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: nav.previousPageTooltip,
+                  icon: const Icon(Icons.chevron_left, color: brass),
+                  onPressed: () => spin(-1),
+                ),
+                Flexible(
+                  child: Text(
+                    '${index % places.length + 1} / ${places.length}',
+                    style: AppTextStyles.itemTitle.copyWith(color: cream),
+                  ),
+                ),
+                IconButton(
+                  tooltip: nav.nextPageTooltip,
+                  icon: const Icon(Icons.chevron_right, color: brass),
+                  onPressed: () => spin(1),
+                ),
+              ],
+            );
+          }
+          primary = l.wbSeeWorld;
+          action = () => setState(() => global = true);
         } else {
           caption = l.regionWorldwide;
-          title = l.wbWorld;
-          body = litres == null
-              ? 'Timer.Coffee · 2026'
-              : '${l.globalStats} · ${litres!.round()} L';
+          title = l.wbCoffeeBreak;
+          final year = NumberFormat('0', l.localeName).format(2026);
+          body = l.wbReach(year, knownBrewingRegions2026);
+          if (litres != null) {
+            body += ' ${l.wbWater(litres!.round())}';
+          }
+          if (places.isNotEmpty) {
+            secondary(
+              l.wbMyGlobe,
+              () => setState(() => global = false),
+              icon: Icons.public,
+            );
+          }
+          primary = l.wbCritic;
         }
-        if (places.isNotEmpty) {
-          extra = Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (personal && places.length > 1)
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () => setState(() => index--),
-                ),
-              Flexible(
-                child: AppTextButton(
-                  label: personal ? l.regionWorldwide : l.wbCompany,
-                  foregroundColor: brass,
-                  onPressed: () => setState(() => global = !global),
-                ),
-              ),
-              if (personal && places.length > 1)
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () => setState(() => index++),
-                ),
-            ],
-          );
-        }
-        primary = l.wbCritic;
       case 'critic':
         title = l.wbCritic;
+        body = l.wbFigStory;
         caption = l.wbReview;
         primary = l.wbPet;
       case 'pet':
@@ -274,8 +297,8 @@ class _CafeStoryState extends State<CafeStory> {
         body = d.empty
             ? l.wbSeat
             : d.shelf
-            ? l.wbShelf
-            : '${l.wbDays} · $count   ✦   ${l.wbBrew} · ${d.cups.length}';
+            ? '${l.wbShelf}\n${l.wbBags} · $count'
+            : '${l.wbStarDays}\n${l.wbDays} · $count   ✦   ${l.wbBrew} · ${d.cups.length}';
         primary = l.wbNote;
         secondary(
           l.wbYear,
@@ -301,9 +324,19 @@ class _CafeStoryState extends State<CafeStory> {
     }
     return LayoutBuilder(
       builder: (context, bounds) {
+        // Leave the actions in view on short phones. The page can still
+        // scroll for larger type or unusually long recipe names.
+        final controls = switch (id) {
+          'usual' when primary == null => 276.0,
+          'world' || 'lights' => 288.0,
+          'critic' || 'ticket' => 244.0,
+          _ => 0.0,
+        };
+        final maxArt = ((bounds.maxHeight - controls) * SceneArt.aspectRatio)
+            .clamp(170.0, 430.0);
         final width = (bounds.maxHeight * (id == 'note' ? .46 : .54)).clamp(
           170.0,
-          430.0,
+          maxArt,
         );
         final compactNote = id == 'note' && bounds.maxHeight < 640;
         return SingleChildScrollView(
@@ -313,38 +346,59 @@ class _CafeStoryState extends State<CafeStory> {
               child: Column(
                 children: [
                   GestureDetector(
+                    onHorizontalDragDown: id == 'world'
+                        ? (details) => dragOrigin = details.globalPosition.dx
+                        : null,
                     onHorizontalDragEnd: id == 'world'
-                        ? (details) =>
-                              spin((details.primaryVelocity ?? 0) < 0 ? 1 : -1)
+                        ? (details) {
+                            final left = details.globalPosition.dx < dragOrigin;
+                            final rtl =
+                                Directionality.of(context) == TextDirection.rtl;
+                            spin(left == rtl ? -1 : 1);
+                          }
                         : null,
                     onTap: id == 'world' ? () => spin(1) : go,
                     child: SizedBox(
                       width: compactNote
                           ? (width - AppSpacing.lg).clamp(170.0, 430.0)
                           : width,
-                      child: AnimatedBuilder(
-                        animation: progress,
-                        builder: (_, child) {
-                          final t = Curves.easeOut.transform(progress.value);
-                          return Transform.translate(
-                            offset: Offset(0, 14 * (1 - t)),
-                            child: Transform.scale(
-                              scale: .96 + .04 * t,
-                              child: SceneArt(
-                                art,
-                                sign: d.sign,
-                                caption: caption,
-                                country: code,
-                                turns: turns,
-                                stars: d.sky,
-                                progress: art == 'usual' || art == 'note'
-                                    ? progress.value
-                                    : t,
-                              ),
+                      child: id == 'toast' || id == 'raised'
+                          ? WindowToast(
+                              progress: progress,
+                              raised: id == 'raised',
+                              onClink: () {
+                                if (!paused) {
+                                  context.read<RecapSound?>()?.play(
+                                    RecapCue.toast,
+                                  );
+                                }
+                              },
+                            )
+                          : AnimatedBuilder(
+                              animation: progress,
+                              builder: (_, child) {
+                                final t = Curves.easeOut.transform(
+                                  progress.value,
+                                );
+                                return Transform.translate(
+                                  offset: Offset(0, 14 * (1 - t)),
+                                  child: Transform.scale(
+                                    scale: .96 + .04 * t,
+                                    child: SceneArt(
+                                      art,
+                                      sign: d.sign,
+                                      caption: caption,
+                                      country: code,
+                                      turns: spun ? turns : -1,
+                                      stars: d.sky,
+                                      progress: art == 'usual' || art == 'note'
+                                          ? progress.value
+                                          : t,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     ),
                   ),
                   Padding(
@@ -356,6 +410,17 @@ class _CafeStoryState extends State<CafeStory> {
                         SizedBox(
                           height: compactNote ? AppSpacing.xs : AppSpacing.base,
                         ),
+                        if (lead != null)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.xs,
+                            ),
+                            child: Text(
+                              lead,
+                              style: AppTextStyles.body.copyWith(color: cream),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
                         Text(
                           title,
                           textAlign: TextAlign.center,
@@ -377,20 +442,25 @@ class _CafeStoryState extends State<CafeStory> {
                             ),
                           ),
                         ?extra,
-                        const SizedBox(height: AppSpacing.sm),
-                        if (id == 'note')
-                          AppTextButton(
-                            label: primary,
-                            onPressed: action,
-                            foregroundColor: cream,
-                          )
-                        else
-                          AppElevatedButton(
-                            label: primary,
-                            onPressed: action,
-                            backgroundColor: brass,
-                            foregroundColor: pine,
-                          ),
+                        if (primary != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          if (id == 'note')
+                            AppTextButton(
+                              label: primary,
+                              onPressed: go,
+                              foregroundColor: cream,
+                            )
+                          else
+                            AppElevatedButton(
+                              label: primary,
+                              onPressed: action,
+                              icon: id == 'world' && (!spun || !global)
+                                  ? Icons.public
+                                  : null,
+                              backgroundColor: brass,
+                              foregroundColor: pine,
+                            ),
+                        ],
                         const SizedBox(height: AppSpacing.base),
                       ],
                     ),
@@ -401,6 +471,71 @@ class _CafeStoryState extends State<CafeStory> {
           ),
         );
       },
+    );
+  }
+}
+
+class _UsualChoices extends StatelessWidget {
+  const _UsualChoices({
+    required this.cup,
+    required this.options,
+    required this.select,
+  });
+
+  final Cup cup;
+  final List<int> options;
+  final ValueChanged<int> select;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final numbers = NumberFormat.decimalPattern(l.localeName);
+    final unit = l.unitGramsShort;
+    String weight(double amount) => '${grams(amount)}\u00a0$unit';
+    return Column(
+      children: [
+        Text(
+          '${weight(cup.dose)}\u00a0/\u00a0${weight(cup.water)}',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.itemTitle.copyWith(color: brass),
+        ),
+        const SizedBox(height: AppSpacing.base),
+        Text(
+          l.wbGuess,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.body.copyWith(color: cream),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final digit = MediaQuery.textScalerOf(
+              context,
+            ).scale(AppButton.label.fontSize!);
+            final width = (bounds.maxWidth - 2 * AppSpacing.sm) / 3;
+            final stacked = options.any(
+              (n) =>
+                  numbers.format(n).length * digit + 2 * AppSpacing.sm > width,
+            );
+            return Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final n in options)
+                  SizedBox(
+                    width: stacked ? bounds.maxWidth : width,
+                    child: AppElevatedButton(
+                      label: numbers.format(n),
+                      onPressed: () => select(n),
+                      foregroundColor: pine,
+                      backgroundColor: brass,
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

@@ -23,6 +23,7 @@ class SceneArt extends StatelessWidget {
     this.stars = const [],
     this.progress = 1,
   });
+  static const aspectRatio = 400 / 456;
   final String scene, sign, caption;
   final String? country;
   final int turns;
@@ -34,7 +35,7 @@ class SceneArt extends StatelessWidget {
     final note = scene == 'note';
     final notice = note || scene == 'critic';
     return AspectRatio(
-      aspectRatio: 400 / 456,
+      aspectRatio: aspectRatio,
       child: LayoutBuilder(
         builder: (context, bounds) {
           final w = bounds.maxWidth, h = bounds.maxHeight;

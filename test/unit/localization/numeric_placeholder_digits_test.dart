@@ -36,6 +36,10 @@ void main() {
   // Every message with a numeric placeholder; all numeric arguments get the
   // same value.
   final messages = <String, String Function(AppLocalizations, int)>{
+    'wbUsualResult': (l, n) => l.wbUsualResult('X', n),
+    'wbGuessed': (l, n) => l.wbGuessed(n),
+    'wbReach': (l, n) => l.wbReach('X', n),
+    'wbWater': (l, n) => l.wbWater(n),
     'seconds': (l, n) => l.seconds(n),
     'holidayGiftBoxEndsInDays': (l, n) => l.holidayGiftBoxEndsInDays(n),
     'chipInputMaxTagsError': (l, n) => l.chipInputMaxTagsError(n),

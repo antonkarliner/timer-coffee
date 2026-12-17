@@ -52,7 +52,9 @@ class _CoffeeGlobeState extends State<CoffeeGlobe> {
       }
       return TweenAnimationBuilder<Offset>(
         tween: Tween(begin: const Offset(-.64, .12), end: center),
-        duration: MediaQuery.disableAnimationsOf(context)
+        duration:
+            MediaQuery.disableAnimationsOf(context) ||
+                MediaQuery.accessibleNavigationOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 730),
         curve: Curves.easeInOut,
