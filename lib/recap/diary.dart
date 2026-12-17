@@ -89,17 +89,25 @@ class Award {
 }
 
 class Diary {
-  Diary(Iterable<Cup> history, Iterable<Bag> additions, this.now) {
+  Diary(
+    Iterable<Cup> history,
+    Iterable<Bag> additions,
+    this.now, {
+    int year = 2026,
+  }) {
     final ordered =
         history
             .where(
               (e) =>
-                  e.at.year >= 2024 && e.at.year <= 2026 && !e.at.isAfter(now),
+                  (e.at.year == year ||
+                      (year == 2026 &&
+                          (e.at.year == 2024 || e.at.year == 2025))) &&
+                  !e.at.isAfter(now),
             )
             .toList()
           ..sort((a, b) => a.at.compareTo(b.at));
     for (final e in ordered) {
-      if (e.at.year != 2026) {
+      if (e.at.year != year) {
         earlier.putIfAbsent(e.at.year, () => []).add(e);
         continue;
       }
@@ -112,7 +120,7 @@ class Diary {
     bags.addAll(
       {
         for (final b in additions)
-          if (b.at.year == 2026 && !b.at.isAfter(now)) b.id: b,
+          if (b.at.year == year && !b.at.isAfter(now)) b.id: b,
       }.values,
     );
     bags.sort((a, b) => a.at.compareTo(b.at));
@@ -153,8 +161,7 @@ class Diary {
   }
 }
 
-/// One card per design. Feature a spread of groups and leave every other
-/// print in the album. The two house gifts always bookend the pack.
+/// One card per design. The two house gifts always bookend the pack.
 List<Award> highlights(Iterable<Award> album) {
   final pool = album
       .where((a) => a.design.year == 2026 && a.no != 112)

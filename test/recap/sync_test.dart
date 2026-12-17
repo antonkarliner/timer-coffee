@@ -13,10 +13,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Session, User;
+import 'letters_test.dart' show winterAlbum, addBrew;
 
 class Replica {
   final rows = <String, Map<String, dynamic>>{};
-  bool offline = false;
+  bool offline = false, oldSchema = false;
   int requests = 0;
   Future<void> Function()? pause;
   Future<http.Response> call(http.Request r) async {
@@ -24,6 +25,15 @@ class Replica {
     expect(r.url.path, endsWith('/rpc/sync_recap_prints'));
     if (offline) return http.Response('', 503, request: r);
     final changes = jsonDecode(r.body)['p_changes'] as List;
+    expect(changes.length, lessThanOrEqualTo(256));
+    if (oldSchema && changes.any((c) => c['edition_key'].contains(':read.'))) {
+      return http.Response(
+        '{"code":"23514","message":"old shape"}',
+        400,
+        request: r,
+        headers: {'content-type': 'application/json'},
+      );
+    }
     for (final op in changes) {
       final key = op['edition_key'] as String;
       expect(op.containsKey('user_id'), false);
@@ -167,6 +177,46 @@ void main() {
       expect(duplicate.pins, isEmpty);
     },
   );
+  test('mail, stamps and a pin restore on an empty second phone', () async {
+    final db = phone();
+    final a = winterAlbum(db);
+    await a.collect();
+    await a.openLetter(0);
+    await a.pin(1);
+    for (int i = 1; i <= 10; i++) {
+      await addBrew(db, DateTime(2027, 1, i, 7));
+    }
+    final first = await Album.load(db, 'en', today: DateTime(2027, 2));
+    final second = await Album.load(phone(), 'fr', today: DateTime(2027, 2));
+    expect(second.diary.empty, true);
+    expect(second.nextLetter, 1);
+    expect(second.ready(1), true);
+    expect(
+      second.visible.map((e) => e.no),
+      unorderedEquals(first.visible.map((e) => e.no)),
+    );
+    expect(second.opening.map((e) => e.no), a.opening.map((e) => e.no));
+    expect(second.stamps[1]!.single.at, DateTime(2027, 1, 10));
+    expect(second.pins, {1});
+    await second.openLetter(1);
+    await second.sync();
+    await first.sync();
+    expect(first.nextLetter, 2);
+  });
+  test('an older server accepts pins while mail waits for upgrade', () async {
+    final a = winterAlbum(phone());
+    await a.collect();
+    remote.oldSchema = true;
+    await a.openLetter(0);
+    await a.pin(1);
+    expect(a.confirmed, false);
+    expect(remote.rows['2026:wb.001']!['pinned'], true);
+    expect(remote.rows.containsKey('2026:read.01'), false);
+    remote.oldSchema = false;
+    await a.sync();
+    expect(a.confirmed, true);
+    expect(remote.rows.containsKey('2026:read.01'), true);
+  });
   test('a second tap during upload is not erased by the response', () async {
     final a = regular(phone());
     await a.collect();

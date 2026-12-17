@@ -1,9 +1,12 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/recap/album.dart';
 import 'package:coffee_timer/recap/collection.dart';
 import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/recap/edition.dart';
+import 'package:coffee_timer/recap/pack.dart';
 import 'package:coffee_timer/recap/print_face.dart';
 import 'package:coffee_timer/recap/recap_screen.dart';
 import 'package:coffee_timer/recap/story.dart';
@@ -85,6 +88,71 @@ void main() {
     await tap('See you in 2027.');
     expect(find.text('Fig is keeping watch from the window.'), findsOneWidget);
   });
+  testWidgets(
+    'returning supporters can visit both giving options and still take the gift',
+    (t) async {
+      t.view.physicalSize = const Size(375, 812);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final album = Album(db, Diary([], [], DateTime(2027)), {}, {}, {}, true);
+      final router = RootStackRouter.build(
+        routes: [
+          NamedRouteDef(
+            name: 'Cafe',
+            path: '/',
+            builder: (_, _) => Scaffold(
+              body: CafeStory(album: album, finish: () {}, close: () {}),
+            ),
+          ),
+          AutoRoute(page: DonationRoute.page, path: '/donate'),
+        ],
+      );
+      addTearDown(router.dispose);
+      await t.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router.config(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
+      await t.pumpAndSettle();
+      for (final step in [
+        'Come inside',
+        'Next',
+        'Meet Fig.',
+        'Scratch Fig’s chin',
+        'To the window',
+        'Raise my cup',
+        'Leave the light on',
+        'A note from Anton',
+      ]) {
+        final button = find.text(step).last;
+        await t.ensureVisible(button);
+        await t.tap(button);
+        await t.pumpAndSettle();
+      }
+      expect(
+        find.textContaining('Thank you for supporting Timer.Coffee.'),
+        findsOneWidget,
+      );
+      final give = find.text('Donate once or monthly');
+      await t.ensureVisible(give);
+      await t.tap(give);
+      await t.pumpAndSettle();
+      expect(router.currentUrl, '/donate?from=yearly_recap_2026');
+      expect(find.text('Monthly support'), findsOneWidget);
+      expect(find.text('One-time coffee'), findsOneWidget);
+      await router.maybePop();
+      await t.pumpAndSettle();
+      final next = find.text('Next');
+      await t.ensureVisible(next);
+      await t.tap(next);
+      await t.pumpAndSettle();
+      expect(find.text('Wait. You forgot this.'), findsOneWidget);
+    },
+  );
+
   testWidgets('tear Grand Prix, tap Air Mail, reveal the postmark and reopen', (
     t,
   ) async {
@@ -130,15 +198,15 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    await tap('2024');
-    expect(find.text('Grand Prix  ·  2024'), findsOneWidget);
-    await t.drag(find.byType(Image).first, const Offset(135, 0));
+    expect(find.text('2025'), findsNothing);
+    expect(find.text('2024'), findsNothing);
+    await tap('Look under the album');
+    expect(find.text('Pull it out').hitTestable(), findsOneWidget);
+    await tap('Pull it out');
+    Navigator.pop(t.element(find.byType(Pack)));
     await t.pumpAndSettle();
-    expect(find.text('Podium'), findsWidgets);
-    await tap('Next');
-    expect(find.text('The Apprentice'), findsWidgets);
-    await tap('My album');
-    await tap('2025');
+    expect(a.openedArchives, isEmpty);
+    await tap('Pull it out');
     expect(find.text('Air Mail  ·  2025'), findsOneWidget);
     await tap('Open the pack');
     await tap('Next');
@@ -146,8 +214,89 @@ void main() {
     await tap('Special delivery');
     await tap('Reveal the postmark');
     expect(find.textContaining('Brews × 1'), findsOneWidget);
+    await tap('Done');
+    await tap('My album');
+    expect(find.text('2025'), findsOneWidget);
+    expect(find.text('2024'), findsNothing);
+    await tap('There’s one more underneath');
+    await tap('Pull it out');
+    expect(find.text('Grand Prix  ·  2024'), findsOneWidget);
+    await t.drag(
+      find
+          .descendant(of: find.byType(Pack), matching: find.byType(Image))
+          .first,
+      const Offset(135, 0),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Podium'), findsWidgets);
+    await tap('Next');
+    expect(find.text('The Apprentice'), findsWidgets);
+    await tap('My album');
+    expect(find.text('Pull it out'), findsNothing);
+    expect(find.text('2024'), findsOneWidget);
     expect((await Album.load(db, 'en')).openedArchives, {2024, 2025});
+    await tap('2025');
+    expect(find.byType(Pack), findsNothing);
   });
+  testWidgets(
+    'a lone 2024 pack can be found and X returns to its index before exiting',
+    (t) async {
+      final album = Album(
+        db,
+        Diary(
+          [Cup(DateTime(2024, 5, 4), 'v60', 'recipe', 15, 250)],
+          [],
+          DateTime(2027),
+        ),
+        {},
+        {},
+        {},
+        false,
+      );
+      await album.collect();
+      var closed = false;
+      await t.pumpWidget(
+        harness(
+          db,
+          Scaffold(
+            body: Collection(
+              album,
+              onEnd: () {},
+              onPicks: () async {},
+              onReserve: () {},
+              onReplay: () {},
+              onClose: () => closed = true,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f);
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('Look under the album'));
+      await tap(find.text('Pull it out'));
+      expect(find.text('Grand Prix  ·  2024'), findsOneWidget);
+      await tap(find.text('Open the pack'));
+      await tap(find.byTooltip('Close'));
+      expect(closed, isFalse);
+      expect(
+        t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '2024')).selected,
+        isTrue,
+      );
+      expect(find.text('2025'), findsNothing);
+      expect(find.text('Pull it out'), findsNothing);
+      await tap(find.byType(PrintFace).last);
+      await tap(find.byTooltip('Close'));
+      expect(closed, isFalse);
+      expect(find.byType(PrintFace), findsNWidgets(2));
+      await tap(find.byTooltip('Close'));
+      expect(closed, isTrue);
+    },
+  );
   testWidgets('A repeated order offers the correct answer with two decoys', (
     tester,
   ) async {

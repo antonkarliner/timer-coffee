@@ -11,6 +11,7 @@ import 'album_sync.dart';
 import 'diary.dart';
 import 'earn.dart';
 import 'edition.dart';
+import 'letters.dart';
 
 class Album extends ChangeNotifier {
   Album(
@@ -28,6 +29,34 @@ class Album extends ChangeNotifier {
   final bool supported;
   final cards = <int, Award>{};
   final pins = <int>{};
+  final stamps = <int, List<Award>>{};
+  FigPost? _post;
+  final _marks = <String, int>{};
+  int get letterCount => _post?.letters.length ?? 0;
+  bool _readLetter(int i) => _marks.containsKey(FigPost.mark('read', i));
+  int? get nextLetter {
+    if (!opened) return null;
+    for (int i = 0; i < letterCount; i++) {
+      if (!_readLetter(i)) return i;
+    }
+    return null;
+  }
+
+  bool ready(int i) => i == 0 || _marks.containsKey(FigPost.mark('ready', i));
+  List<int> contents(int i) => List.unmodifiable(_post!.letters[i]);
+  List<Award> get opening => _post == null
+      ? highlights(cards.values)
+      : [for (final n in _post!.first) ?cards[n]];
+  Iterable<Award> get visible {
+    final hidden = {
+      for (int i = 0; i < letterCount; i++)
+        if (!_readLetter(i)) ..._post!.letters[i],
+    };
+    return cards.values.where(
+      (c) => !hidden.contains(c.no) || pins.contains(c.no),
+    );
+  }
+
   bool opened = false;
   bool kept = false;
   final openedArchives = <int>{};
@@ -53,14 +82,15 @@ class Album extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final confirmed = await AlbumSync.run(db, refresh: true);
     final now = today ?? DateTime.now();
-    return db.transaction(() async {
+    var updated = false;
+    final result = await db.transaction(() async {
       final rows =
           await (db.select(db.userStats)
                 ..where(
                   (s) =>
                       s.isDeleted.equals(false) &
                       s.createdAt.isBiggerOrEqualValue(DateTime(2024)) &
-                      s.createdAt.isSmallerThanValue(DateTime(2027)),
+                      s.createdAt.isSmallerThanValue(DateTime(now.year + 1)),
                 )
                 ..orderBy([
                   (s) => OrderingTerm.asc(s.createdAt),
@@ -83,28 +113,26 @@ class Album extends ChangeNotifier {
         for (final r in names)
           if (r.locale == locale) r.recipeId: r.name,
       };
-      final diary = Diary(
-        [
-          for (final r in rows)
-            Cup(
-              r.createdAt.toLocal(),
-              r.brewingMethodId,
-              r.recipeId,
-              r.coffeeAmount.isFinite ? r.coffeeAmount : 0,
-              r.waterAmount.isFinite ? r.waterAmount : 0,
-              balance: r.tasteBalance,
-              bag: r.coffeeBeansUuid,
-              timer: r.entrySource == 0,
-              custom: byId[r.recipeId]?.vendorId?.startsWith('usr-') == true,
-            ),
-        ],
-        [
-          for (final b in beans)
-            if (bagDate(b.beansUuid) case final at?)
-              (id: b.beansUuid, at: at, roaster: b.roaster),
-        ],
-        now,
-      );
+      final cups = <Cup>[
+        for (final r in rows)
+          Cup(
+            r.createdAt.toLocal(),
+            r.brewingMethodId,
+            r.recipeId,
+            r.coffeeAmount.isFinite ? r.coffeeAmount : 0,
+            r.waterAmount.isFinite ? r.waterAmount : 0,
+            balance: r.tasteBalance,
+            bag: r.coffeeBeansUuid,
+            timer: r.entrySource == 0,
+            custom: byId[r.recipeId]?.vendorId?.startsWith('usr-') == true,
+          ),
+      ];
+      final bags = <Bag>[
+        for (final b in beans)
+          if (bagDate(b.beansUuid) case final at?)
+            (id: b.beansUuid, at: at, roaster: b.roaster),
+      ];
+      final diary = Diary(cups, bags, now);
       final album = Album(
         db,
         diary,
@@ -114,15 +142,107 @@ class Album extends ChangeNotifier {
         SupporterStatusService(prefs: prefs).hasSupported,
       );
       await album._read();
-      album.confirmed = confirmed;
+      if (album.opened && album.active) {
+        updated = await album._deliver(cups, bags);
+      }
+      album.confirmed = confirmed && !updated;
       return album;
     });
+    if (updated && result.signedIn) await result.sync();
+    return result;
+  }
+
+  /// Persist delivery progress before revealing anything. Once delivered,
+  /// removing a diary entry or restoring an empty device cannot retract mail.
+  Future<bool> _deliver(List<Cup> cups, List<Bag> bags) async {
+    final now = diary.now;
+    final pending = <String, String>{};
+    final post = _post;
+    if (post != null && nextLetter != null) {
+      // Count late arrivals against the full diary, but also credit new
+      // activity since delivery even if earlier records are missing here.
+      var last = letterCount - 1;
+      while (last > 0 && !ready(last)) {
+        last--;
+      }
+      final since =
+          _marks[FigPost.mark('ready', last)] ??
+          post.sent.millisecondsSinceEpoch;
+      var total = 0, recent = last;
+      for (final at
+          in cups.map((c) => c.at).followedBy(bags.map((b) => b.at))) {
+        if (at.isAfter(now) || !at.isAfter(post.sent)) continue;
+        total++;
+        if (at.millisecondsSinceEpoch > since) recent++;
+      }
+      for (
+        var i = last + 1;
+        i < letterCount && (i <= total || i <= recent);
+        i++
+      ) {
+        pending[FigPost.mark('ready', i)] = now.millisecondsSinceEpoch
+            .toString();
+      }
+    }
+    final years = {
+      for (final c in cups) c.at.year,
+      for (final b in bags) b.at.year,
+    };
+    for (final y in years.where(
+      (y) => y >= 2027 && y <= now.year && y <= 2099,
+    )) {
+      final history = Diary(cups, bags, now, year: y);
+      for (final c in earn(history).values) {
+        if (!repeats(c.no) ||
+            !cards.containsKey(c.no) ||
+            stamps[c.no]?.any((s) => s.at.year == y) == true) {
+          continue;
+        }
+        pending[stampKey(c)] = Award(c.no, c.at, c.value).encode();
+      }
+    }
+    if (pending.isEmpty) return false;
+    await db.batch((b) {
+      for (final e in pending.entries) {
+        b.insert(
+          db.recapPrints,
+          RecapPrintsCompanion.insert(editionKey: e.key, snapshot: e.value),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
+    await _read();
+    return true;
+  }
+
+  Future<List<int>> openLetter(int index) async {
+    if (!active || index != nextLetter || !ready(index)) return [];
+    final ids = contents(index);
+    final key = FigPost.mark('read', index);
+    final inserted = await db.transaction(() async {
+      final row = await db
+          .into(db.recapPrints)
+          .insertReturningOrNull(
+            RecapPrintsCompanion.insert(editionKey: key, snapshot: '1'),
+            mode: InsertMode.insertOrIgnore,
+          );
+      await _read();
+      return row != null;
+    });
+    if (!active) return [];
+    confirmed = false;
+    notifyListeners();
+    unawaited(sync());
+    return inserted ? ids : [];
   }
 
   Future<void> _read() async {
     final rows = await db.select(db.recapPrints).get();
     cards.clear();
     pins.clear();
+    stamps.clear();
+    _marks.clear();
+    _post = null;
     openedArchives.clear();
     opened = false;
     kept = false;
@@ -144,10 +264,29 @@ class Album extends ChangeNotifier {
         booking = r.snapshot;
         continue;
       }
+      if (r.editionKey.contains(':stamp.')) {
+        final stamp = readStamp(r.editionKey, r.snapshot);
+        if (stamp != null) stamps.putIfAbsent(stamp.no, () => []).add(stamp);
+        continue;
+      }
+      if (FigPost.marker(r.editionKey, r.snapshot)) {
+        _marks[r.editionKey] = int.parse(r.snapshot);
+        continue;
+      }
       final card = Award.decode(r.snapshot);
       if (card == null || card.design.key != r.editionKey) continue;
       cards[card.no] = card;
       if (r.pinned) pins.add(card.no);
+      if (card.no == 109) _post = FigPost.fromHost(r.snapshot);
+    }
+    for (final list in stamps.values) {
+      list.sort((a, b) => a.at.compareTo(b.at));
+    }
+    final post = _post;
+    if (post != null &&
+        (!post.first.every(cards.containsKey) ||
+            post.letters.any((l) => !l.every(cards.containsKey)))) {
+      _post = null;
     }
   }
 
@@ -171,11 +310,40 @@ class Album extends ChangeNotifier {
 
   int _request = 0;
 
-  Future<void> collect({
-    bool scout = false,
-    bool keep = false,
-    int year = 2026,
+  /// Visiting Explore must never open or freeze the main pack. The check and
+  /// insert share one local transaction, including when two visits coincide.
+  static Future<Award?> discoverScout(
+    AppDatabase db, {
+    required bool Function() visible,
   }) async {
+    bool active() =>
+        (db.accountScope?.isLocalLibraryActive ?? true) && visible();
+    if (!active()) return null;
+    final key = edition[112]!.key;
+    final award = await db.transaction<Award?>(() async {
+      final rows = await (db.select(
+        db.recapPrints,
+      )..where((r) => r.editionKey.isIn([openKey, key]))).get();
+      if (rows.length != 1 || rows.single.editionKey != openKey || !active()) {
+        return null;
+      }
+      final card = Award(112, DateTime.now(), '✦');
+      await db
+          .into(db.recapPrints)
+          .insert(
+            RecapPrintsCompanion.insert(
+              editionKey: key,
+              snapshot: card.encode(),
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      return card;
+    });
+    if (award != null && AlbumSync.signedIn(db)) unawaited(AlbumSync.run(db));
+    return award;
+  }
+
+  Future<void> collect({bool keep = false, int year = 2026}) async {
     if (!active) return;
     if (year != 2026 && !archives.contains(year)) return;
     // Replaying on a fresh install must never issue a replacement pack
@@ -187,7 +355,6 @@ class Album extends ChangeNotifier {
     // Store eligible back issues with the initial pack. Their independent
     // opened markers stay absent until the collector tears each wrapper.
     if (year != 2026) earned.removeWhere((_, a) => a.design.year != year);
-    if (scout) earned[112] = Award(112, DateTime.now(), '✦');
     await db.transaction(() async {
       await db.batch((b) {
         for (final a in earned.values) {
@@ -195,7 +362,9 @@ class Album extends ChangeNotifier {
             db.recapPrints,
             RecapPrintsCompanion.insert(
               editionKey: a.design.key,
-              snapshot: a.encode(),
+              snapshot: a.no == 109
+                  ? FigPost.seal(earned, diary.now)
+                  : a.encode(),
             ),
             mode: InsertMode.insertOrIgnore,
           );

@@ -207,7 +207,8 @@ void main() {
       addTearDown(guest.close);
       addTearDown(member.close);
       final a = await Album.load(guest, 'en', today: DateTime(2026, 12, 12));
-      await a.collect(scout: true);
+      await a.collect();
+      await Album.discoverScout(guest, visible: () => true);
       await a.pin(109);
       final b = await Album.load(member, 'en', today: DateTime(2026, 12, 1));
       await b.collect();

@@ -48,7 +48,7 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
     setState(() => busy = true);
     try {
       AppHaptics.tap();
-      context.read<RecapSound?>()?.play(RecapCue.tear);
+      context.read<RecapSound?>()?.play(RecapCue.wrapper(widget.year));
       if (!reduced) await strip.forward().orCancel;
       if (mounted) await widget.onOpen();
     } on TickerCanceled {

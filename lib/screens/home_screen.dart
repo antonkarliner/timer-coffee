@@ -363,8 +363,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   },
                 ),
 
-              if (!libraryNotice && !showYearlyStats25Banner && !showGiftBanner)
-                const CafeEntry(),
               if (showYearlyStats25Banner && !_yearlyStats25BannerDismissed)
                 FutureBuilder<int>(
                   future: _yearlyBrews2025Future,
@@ -407,10 +405,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   },
                 ),
 
-              // Roaster-contribution acknowledgement banner (see
-              // showContributionAckBanner above for the no-stacking rule).
+              // Share the remaining slot. Only mount the acknowledgement
+              // when visible, since it marks itself read on first display.
               if (showContributionAckBanner)
-                const RoasterContributionAckBanner(),
+                if (!showYearlyStats25Banner && !showGiftBanner)
+                  const CafeEntry(fallback: RoasterContributionAckBanner())
+                else
+                  const RoasterContributionAckBanner(),
 
               // Show banner only on web if _showBanner is true.
               if (kIsWeb && _showBanner)

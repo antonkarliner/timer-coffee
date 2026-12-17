@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../theme/design_tokens.dart';
+import 'anton_note.dart';
 import 'globe.dart';
 import 'kettle.dart';
 
@@ -106,6 +107,15 @@ class SceneArt extends StatelessWidget {
                 ),
                 text(caption, .304, .75, .392, .07, size: 20),
               ],
+              if (note)
+                CustomPaint(
+                  painter: AntonNote(
+                    MediaQuery.disableAnimationsOf(context) ||
+                            MediaQuery.accessibleNavigationOf(context)
+                        ? 1
+                        : ((progress - .15) / .76).clamp(0.0, 1.0),
+                  ),
+                ),
               if (notice)
                 text(
                   caption,

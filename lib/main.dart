@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'utils/notification_tap_links.dart';
 import 'utils/home_tab_shortcuts.dart';
+import 'utils/beans_explore_link.dart';
 import 'package:coffee_timer/config/network_timeouts.dart';
 import 'package:coffee_timer/config/supabase_endpoint_resolver.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
@@ -1854,6 +1855,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
           create: (_) => widget.brewingMethods,
         ),
         Provider<DatabaseProvider>.value(value: widget.databaseProvider),
+        ChangeNotifierProvider(create: (_) => BeansExploreLink()),
         ChangeNotifierProvider<CoffeeBeansProvider>.value(
           value: widget.coffeeBeansProvider,
         ),

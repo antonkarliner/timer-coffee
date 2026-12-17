@@ -79,11 +79,27 @@ void main() {
       expect(RecapCue.ability(1), RecapCue.dawn);
       expect(RecapCue.ability(18), RecapCue.espresso);
       expect(RecapCue.ability(25), RecapCue.regular);
-      expect(RecapCue.ability(11), RecapCue.tick);
-      expect(RecapCue.ability(13), RecapCue.pour);
-      expect(RecapCue.ability(114), RecapCue.stamp);
+      expect(RecapCue.ability(11), RecapCue.woodpecker);
+      expect(RecapCue.ability(13), RecapCue.fineStream);
+      expect(RecapCue.ability(15), RecapCue.frenchPress);
+      expect(RecapCue.ability(17), RecapCue.moka);
+      expect(RecapCue.ability(24), RecapCue.phin);
+      expect([1, 10, 111].map(RecapCue.ability).toSet(), hasLength(3));
+      expect({
+        for (int n = 1; n <= 12; n++) RecapCue.ability(n),
+      }, hasLength(12));
+      expect(RecapCue.ability(113), RecapCue.podium);
+      expect(RecapCue.ability(114), RecapCue.postmark);
+      expect(RecapCue.ability(153), RecapCue.firstShift);
+      expect(RecapCue.ability(154), RecapCue.stamp);
       expect(RecapCue.ability(110), RecapCue.lights);
-      expect(RecapCue.ability(122), RecapCue.foil);
+      expect([121, 122, 123, 126, 152].map(RecapCue.ability), [
+        RecapCue.lamplight,
+        RecapCue.sunCrown,
+        RecapCue.forest,
+        RecapCue.binding,
+        RecapCue.cabinet,
+      ]);
     },
   );
 

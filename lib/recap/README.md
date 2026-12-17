@@ -4,6 +4,9 @@ Open Wild Brews in More → Your Coffee. After the first opening this goes to
 the album. A sealed pack goes back to its seam. About → Season Specials
 replays the story at `/yearly_stats_story_26`. The home invitation runs from
 24 December through 15 January, with a January reservation taking priority.
+The invitation shows the café before a visit, a saved wrapper if sealed and
+a place setting for a January booking. Dismissing it hides that invitation
+while Home stays mounted. It shares a banner slot with contribution thanks.
 
 ## Implementation plan and boundaries
 
@@ -16,7 +19,8 @@ replays the story at `/yearly_stats_story_26`. The home invitation runs from
 2. Play the café with the reusable StoryPlayer in `story.dart`. Enter,
    guess the usual, turn the globe, meet Fig, toast, look up, read Anton’s
    note, receive the gift. Support is voluntary. A known supporter sees
-   thanks. No action in the shop changes the contents of the pack.
+   thanks. Everyone can choose monthly or one-time support or continue to
+   the same gift without donating.
 3. Use the existing authenticated peer service only for up to six recorded
    timer completions. Each lookup covers the previous minute. Discard all
    peer information on exit. The worldwide total is water in litres over
@@ -25,11 +29,26 @@ replays the story at `/yearly_stats_story_26`. The home invitation runs from
    qualifying snapshot of each design when keeping or opening a pack.
    Reopening preserves the contents of an issued pack, its frozen dates,
    figures and the original sky. The Host and Sunkeeper bookend up to
-   six highlights. Every earned print goes into the album. Scout is a
-   free extra. Grand Prix 2024 pairs Podium with The Apprentice. Air Mail
+   six highlights. On new packs only, the Host stores a frozen list of
+   opening prints and themed letters of up to four more cards each.
+   The first letter is ready in the album. Each later brew or logged bag
+   after issue makes another available on the next visit. Mail accumulates
+   without an expiry date. No letter is needed for eight or fewer prints.
+   The original print stays pinned across years. Meeting its rule again
+   adds one dated stamp per year from 2027, except for keepsakes and
+   back issues. Stamps store the date and threshold figure only.
+   Apply the backend letters and stamps migration before distributing
+   this client. The previous constraint rejects the new progress keys.
+   Until then, letter progress and stamps wait locally for a retry.
+   Scout is a free extra for visiting Beans → Explore after opening the main pack.
+   The feather takes you there. It works without recommendations or consent.
+   Grand Prix 2024 pairs Podium with The Apprentice. Air Mail
    2025 pairs the busiest month with The Postmaster and the busiest day.
    The first day wins a tie. Each back issue needs a brew in that year.
-   Earned back issues stay sealed until opened independently in the album.
+   The newest unopened back issue peeks out under the grid. The clue
+   scrolls to it. Only opening it adds its year tab and uncovers the next
+   available issue. Dismissing a wrapper keeps it sealed. X on a print
+   returns to the current grid. Swipe to slide and tap to flip.
 5. Keep the 58 numbered designs and five extras in `edition.dart`.
    Never recycle a number. Preserve older assets, grading and rule
    semantics when adding an edition. The Stagg slot assumes method ID
@@ -48,9 +67,9 @@ controls a single `RecapSound` for the route. Starting a new cue replaces
 the previous one. Muting, pausing the café, backgrounding, interruptions
 and leaving the route stop playback. The sound choice is local to the
 visit. No setting or event is uploaded. The [sound credits](../../tool/recap/SOUNDS.md)
-list the CC0 sources for all 20 clips. With FFmpeg on PATH, run
+list the CC0 sources for all 52 clips. With FFmpeg on PATH, run
 `python3 tool/recap/chimes.py --download --preview` to rebuild the WAVs
-and listen to `artifacts/cafe-sounds-v2.wav`.
+and listen to `artifacts/cafe-sounds-v3.wav`.
 
 Of the 63 designs, 62 open a replayable ability. The Scout opens coffee
 recommendations. `ability.dart` handles details, accessibility, replay
@@ -73,7 +92,8 @@ revision and a pending pin edit token. A guest remains local until a
 verified handoff. January reservations and alerts remain device-local.
 
 The companion backend migration creates `public.user_recap_prints` and
-`sync_recap_prints`. Roll it out before the client and account export.
+`sync_recap_prints`. Migration 20261217010000 and the account export
+were deployed on 17 December 2026.
 Only a signed-in owner can sync. The first server snapshot wins for each
 print. Distinct prints merge. Pins use a per-print revision. The first
 edit based on the current revision wins and a stale writer receives
