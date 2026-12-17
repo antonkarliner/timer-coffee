@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/haptics_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import 'scene_art.dart';
+import 'sound.dart';
 
 /// All three wrappers can be torn, tapped or opened using the labelled button.
 class Pack extends StatefulWidget {
@@ -46,6 +48,7 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
     setState(() => busy = true);
     try {
       AppHaptics.tap();
+      context.read<RecapSound?>()?.play(RecapCue.tear);
       if (!reduced) await strip.forward().orCancel;
       if (mounted) await widget.onOpen();
     } on TickerCanceled {

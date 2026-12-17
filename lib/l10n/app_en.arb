@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Turn sound on",
+  "wbSoundOff": "Mute sound",
   "wbSynced": "Album synced",
   "wbPending": "Changes saved on this device. Tap the cloud to retry.",
   "wbGuest": "Sign in to keep your cards and pins across devices.",

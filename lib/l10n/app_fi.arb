@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Ota äänet käyttöön",
+  "wbSoundOff": "Mykistä äänet",
   "wbSynced": "Albumi synkronoitu",
   "wbPending": "Muutokset on tallennettu laitteelle. Yritä uudelleen napauttamalla pilveä.",
   "wbGuest": "Kirjaudu sisään säilyttääksesi korttisi ja kiinnityksesi kaikilla laitteilla.",

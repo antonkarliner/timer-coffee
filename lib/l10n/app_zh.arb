@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "开启声音",
+  "wbSoundOff": "静音",
   "wbSynced": "相册已同步",
   "wbPending": "更改已保存在此设备上。点按云朵重试。",
   "wbGuest": "登录即可在所有设备上保留卡片和置顶状态。",

@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Attiva audio",
+  "wbSoundOff": "Disattiva audio",
   "wbSynced": "Album sincronizzato",
   "wbPending": "Modifiche salvate su questo dispositivo. Tocca la nuvola per riprovare.",
   "wbGuest": "Accedi per ritrovare le carte e quelle fissate su tutti i dispositivi.",

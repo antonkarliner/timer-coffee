@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/design_tokens.dart';
@@ -11,6 +12,8 @@ import 'pack.dart';
 import 'print_face.dart';
 import 'print_studio.dart';
 import 'scene_art.dart';
+import 'sound.dart';
+import 'sound_button.dart';
 
 class Collection extends StatefulWidget {
   const Collection(
@@ -54,10 +57,11 @@ class _CollectionState extends State<Collection> {
   Future<void> openArchive(int selected) async {
     await a.collect(year: selected);
     if (!mounted || !a.active || year != selected || pinned) return;
-    choose(0);
+    // Opening the wrapper already played the tear.
+    showCard(0);
   }
 
-  void choose(int? i) => setState(() {
+  void showCard(int i) => setState(() {
     current = i;
     back = false;
   });
@@ -67,6 +71,7 @@ class _CollectionState extends State<Collection> {
     back = false;
   });
   Future<void> picks() async {
+    context.read<RecapSound?>()?.play(RecapCue.wings);
     await widget.onPicks();
     if (!mounted || !a.cards.containsKey(112)) return;
     setState(() {
@@ -95,6 +100,35 @@ class _CollectionState extends State<Collection> {
           : null;
       final isPinned = item != null && a.pins.contains(item.no);
       final more = index != null && index < entries.length - 1;
+      final sound = context.read<RecapSound?>();
+      void choose(int next) {
+        final card = entries[next];
+        sound?.play(
+          card.no == 110
+              ? RecapCue.foil
+              : card.design.gold
+              ? RecapCue.gold
+              : RecapCue.turn,
+        );
+        showCard(next);
+      }
+
+      void flip() {
+        sound?.play(RecapCue.turn);
+        setState(() => back = !back);
+      }
+
+      void power(Award card) {
+        void play() => sound?.play(RecapCue.ability(card.no));
+        if (card.no == 154) {
+          // Save the stamp for the moment the postmark is uncovered.
+          sound?.play(RecapCue.rustle);
+        } else {
+          play();
+        }
+        reveal(context, a, card, onReplay: play);
+      }
+
       void next() => more ? choose(index + 1) : grid();
       final years = [2026, ...a.archives];
       bool wrapped(int y) => y != 2026 && !a.openedArchives.contains(y);
@@ -123,6 +157,7 @@ class _CollectionState extends State<Collection> {
                       textAlign: TextAlign.center,
                     ),
                   ),
+                  const RecapSoundButton(),
                   if (item == null && a.signedIn)
                     IconButton(
                       tooltip: a.confirmed ? l.wbSynced : l.wbPending,
@@ -142,6 +177,7 @@ class _CollectionState extends State<Collection> {
                         isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                       ),
                       onPressed: () async {
+                        sound?.play(RecapCue.pin);
                         await a.pin(item.no);
                         if (mounted && pinned) grid();
                       },
@@ -286,7 +322,7 @@ class _CollectionState extends State<Collection> {
                           : Column(
                               children: [
                                 GestureDetector(
-                                  onTap: () => setState(() => back = !back),
+                                  onTap: flip,
                                   onHorizontalDragEnd: (e) {
                                     if ((e.primaryVelocity ?? 0) < -80) {
                                       next();
@@ -371,8 +407,7 @@ class _CollectionState extends State<Collection> {
                                       child: AppTextButton(
                                         label: l.wbTurn,
                                         foregroundColor: cream,
-                                        onPressed: () =>
-                                            setState(() => back = !back),
+                                        onPressed: flip,
                                       ),
                                     ),
                                     Expanded(
@@ -383,7 +418,7 @@ class _CollectionState extends State<Collection> {
                                         foregroundColor: brass,
                                         onPressed: item.no == 112
                                             ? picks
-                                            : () => reveal(context, a, item),
+                                            : () => power(item),
                                       ),
                                     ),
                                   ],

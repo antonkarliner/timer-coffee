@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Geluid aanzetten",
+  "wbSoundOff": "Geluid dempen",
   "wbSynced": "Album gesynchroniseerd",
   "wbPending": "Wijzigingen op dit apparaat bewaard. Tik op de wolk om het opnieuw te proberen.",
   "wbGuest": "Log in om je kaarten en vastgezette kaarten op al je apparaten te bewaren.",

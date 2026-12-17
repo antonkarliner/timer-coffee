@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Slå på lyd",
+  "wbSoundOff": "Slå av lyd",
   "wbSynced": "Albumet er synkronisert",
   "wbPending": "Endringene er lagret på denne enheten. Trykk på skyen for å prøve igjen.",
   "wbGuest": "Logg inn for å beholde kortene og festene dine på alle enheter.",

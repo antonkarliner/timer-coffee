@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Ativar som",
+  "wbSoundOff": "Silenciar",
   "wbSynced": "Álbum sincronizado",
   "wbPending": "Alterações guardadas neste dispositivo. Toque na nuvem para tentar novamente.",
   "wbGuest": "Inicie sessão para manter os cartões e os favoritos em todos os dispositivos.",

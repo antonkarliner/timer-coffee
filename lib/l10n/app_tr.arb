@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Sesi aç",
+  "wbSoundOff": "Sesi kapat",
   "wbSynced": "Albüm eşitlendi",
   "wbPending": "Değişiklikler bu cihaza kaydedildi. Yeniden denemek için buluta dokunun.",
   "wbGuest": "Kartlarınızı ve sabitlemelerinizi tüm cihazlarda tutmak için oturum açın.",

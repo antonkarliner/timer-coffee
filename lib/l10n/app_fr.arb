@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Activer le son",
+  "wbSoundOff": "Couper le son",
   "wbSynced": "Album synchronisé",
   "wbPending": "Modifications enregistrées sur cet appareil. Touchez le nuage pour réessayer.",
   "wbGuest": "Connectez-vous pour retrouver vos cartes et vos épingles sur tous vos appareils.",

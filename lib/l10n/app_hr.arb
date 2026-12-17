@@ -1,4 +1,6 @@
 {
+  "wbSoundOn": "Uključi zvuk",
+  "wbSoundOff": "Isključi zvuk",
   "wbSynced": "Album je sinkroniziran",
   "wbPending": "Promjene su spremljene na ovom uređaju. Dodirnite oblak za novi pokušaj.",
   "wbGuest": "Prijavite se kako biste zadržali kartice i pribadače na svim uređajima.",

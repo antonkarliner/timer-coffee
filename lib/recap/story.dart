@@ -1,7 +1,5 @@
-import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -18,6 +16,8 @@ import 'diary.dart';
 import 'earn.dart';
 import 'print_studio.dart';
 import 'scene_art.dart';
+import 'sound.dart';
+import 'sound_button.dart';
 
 class CafeStory extends StatefulWidget {
   const CafeStory({
@@ -34,8 +34,7 @@ class CafeStory extends StatefulWidget {
 }
 
 class _CafeStoryState extends State<CafeStory> {
-  AudioPlayer? audio;
-  bool sound = false;
+  bool paused = false;
   int? guess;
   int index = 0;
   int turns = 0;
@@ -43,28 +42,6 @@ class _CafeStoryState extends State<CafeStory> {
   bool global = false, started = false;
   double? litres;
   Diary get diary => widget.album.diary;
-  @override
-  void dispose() {
-    unawaited(audio?.dispose());
-    super.dispose();
-  }
-
-  Future<void> cue(String id) async {
-    if (!sound) return;
-    final player = audio ??= AudioPlayer();
-    try {
-      final effect = switch (id) {
-        'pet' => 'purr',
-        'gift' || 'ticket' => 'paper',
-        'raised' => 'toast',
-        _ => 'bell',
-      };
-      await player.setAsset('assets/recap26/$effect.wav');
-      if (mounted && sound) await player.play();
-    } catch (_) {
-      /* Audio is optional. Do not interrupt a scene. */
-    }
-  }
 
   void company() {
     if (started) return;
@@ -87,6 +64,7 @@ class _CafeStoryState extends State<CafeStory> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final sound = context.read<RecapSound?>();
     final ids = [
       'street',
       'usual',
@@ -105,24 +83,23 @@ class _CafeStoryState extends State<CafeStory> {
       playLabel: l.wbPlay,
       onClose: widget.close,
       onFinished: widget.finish,
-      accessory: IconButton(
-        tooltip: l.settingsBrewAlertsSound,
-        isSelected: sound,
-        icon: Icon(sound ? Icons.volume_up : Icons.volume_off),
-        onPressed: () {
-          setState(() => sound = !sound);
-          if (sound) {
-            unawaited(cue('street'));
-          } else {
-            unawaited(audio?.stop());
-          }
-        },
-      ),
+      accessory: const RecapSoundButton(),
+      onPausedChanged: (value) {
+        paused = value;
+        if (paused) sound?.stop();
+      },
       onSceneChanged: (id) {
         if (id == 'usual' || id == 'world') company();
-        if (['ticket', 'pet', 'raised', 'lights', 'gift'].contains(id)) {
-          unawaited(cue(id));
-        }
+        if (paused) return;
+        final cue = switch (id) {
+          'ticket' => RecapCue.ticket,
+          'pet' => RecapCue.purr,
+          'raised' => RecapCue.toast,
+          'lights' => RecapCue.lights,
+          'gift' => RecapCue.gift,
+          _ => null,
+        };
+        if (cue != null) sound?.play(cue);
       },
       scenes: [
         for (final id in ids)

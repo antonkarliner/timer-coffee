@@ -35,6 +35,7 @@ class StoryPlayer extends StatefulWidget {
     required this.onClose,
     required this.onFinished,
     this.onSceneChanged,
+    this.onPausedChanged,
     this.accessory,
     this.paused = false,
   }) : scenes = List.unmodifiable(scenes) {
@@ -50,12 +51,16 @@ class StoryPlayer extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onFinished;
   final ValueChanged<String>? onSceneChanged;
+
+  /// Reports explicit pauses and when another route covers the story.
+  final ValueChanged<bool>? onPausedChanged;
   final Widget? accessory;
 
   /// Follow the same ordering as the toolbar and the right-hand tap zone.
   static void advance(BuildContext scene) {
     scene.findAncestorStateOfType<_StoryPlayerState>()?._step(1);
   }
+
   final bool paused;
 
   @override
@@ -101,9 +106,13 @@ class _StoryPlayerState extends State<StoryPlayer>
     _manual =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
+    final wasVisible = _visible;
     _visible =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
+    if (wasVisible != _visible && !_userPaused) {
+      widget.onPausedChanged?.call(!_visible);
+    }
     _syncClock();
   }
 
@@ -202,6 +211,7 @@ class _StoryPlayerState extends State<StoryPlayer>
                 ? null
                 : () {
                     setState(() => _userPaused = !_userPaused);
+                    widget.onPausedChanged?.call(_userPaused);
                     _syncClock();
                   },
             onPrevious: () => _step(-1),

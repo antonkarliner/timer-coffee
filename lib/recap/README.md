@@ -41,6 +41,26 @@ replays the story at `/yearly_stats_story_26`. The home invitation runs from
 7. Keep January reservations in the current library. Only ask for a
    local notification on explicit opt-in when notifications are enabled.
 
+## Sound and abilities
+
+Each visit starts muted. The speaker button in the café, pack and album
+controls a single `RecapSound` for the route. Starting a new cue replaces
+the previous one. Muting, pausing the café, backgrounding, interruptions
+and leaving the route stop playback. The sound choice is local to the
+visit. No setting or event is uploaded. Rebuild all 17 PCM clips with
+`python3 tool/recap/chimes.py --preview`. The audition file is written to
+`artifacts/cafe-sounds.wav`.
+
+Of the 63 designs, 62 open a replayable ability. The Scout opens coffee
+recommendations. `ability.dart` handles details, accessibility, replay
+and PNG export. `abilities/stage.dart` draws a shared stage with separate
+rhythm, brewer and special painters. New designs should use a permanent
+print number, a motif in the appropriate painter and a sound mapped by
+`RecapCue.ability`. Read the frozen award. For example, a brewer shows
+the first five recorded doses, with a dash for any unknown measurement.
+Keep labels readable without motion, with larger text and without sound.
+Verify the design with the sample awards in `test/recap/abilities_test.dart`.
+
 ## Persistence
 
 Drift schema 42 adds `recap_prints` per library. Each edition key holds

@@ -52,6 +52,7 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
+    expect(find.byTooltip('Turn sound on'), findsOneWidget);
     await tap('Come inside');
     await tap('Next');
     await tap('Meet Fig.');
@@ -65,10 +66,12 @@ void main() {
     expect(find.text('Donate once or monthly'), findsOneWidget);
     await tap('Next');
     await tap('Next');
+    expect(find.byTooltip('Turn sound on'), findsOneWidget);
     await tap('Keep sealed');
     expect(find.text('Fig is keeping watch from the window.'), findsOneWidget);
     await tap('Open the pack');
     await tap('Open the pack');
+    expect(find.byTooltip('Turn sound on'), findsOneWidget);
     await tap('Turn over');
     await tap('Turn over');
     await tester.tap(find.byTooltip('Save PNG'));

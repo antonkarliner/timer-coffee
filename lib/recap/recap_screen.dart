@@ -15,6 +15,8 @@ import 'collection.dart';
 import 'january.dart';
 import 'pack.dart';
 import 'scene_art.dart';
+import 'sound.dart';
+import 'sound_button.dart';
 import 'story.dart';
 
 Future<void> openRecap(
@@ -154,7 +156,13 @@ class _RecapScreenState extends State<RecapScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ChangeNotifierProvider(
+    key: ObjectKey(db),
+    create: (_) => RecapSound(),
+    child: _rooms(context),
+  );
+
+  Widget _rooms(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = ThemeData.dark(useMaterial3: true);
     return Theme(
@@ -222,13 +230,16 @@ class _RecapScreenState extends State<RecapScreen> {
                         padding: const EdgeInsets.all(AppSpacing.base),
                         child: Column(
                           children: [
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: IconButton(
-                                tooltip: l.dialogClose,
-                                onPressed: close,
-                                icon: const Icon(Icons.close),
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                const RecapSoundButton(),
+                                IconButton(
+                                  tooltip: l.dialogClose,
+                                  onPressed: close,
+                                  icon: const Icon(Icons.close),
+                                ),
+                              ],
                             ),
                             if (sealed)
                               Pack(
