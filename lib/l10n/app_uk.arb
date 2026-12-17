@@ -235,7 +235,7 @@
   "brewingprocess": "Процес заварювання",
   "step": "Крок",
   "seconds": "{count, plural, =0{секунд} one{секунда} few{секунди} many{секунд} other{секунди}}",
-  "finishmsg": "Дякуємо, що користуєтеся Timer.Coffee! Смачного!\nСпосіб заварювання: {method}",
+  "finishmsg": "Дякуємо, що користуєтеся Timer.Coffee! Насолоджуйтеся кавою ({method})!",
   "coffeefact": "Факт про каву",
   "home": "Головна",
   "appversion": "Версія додатка",

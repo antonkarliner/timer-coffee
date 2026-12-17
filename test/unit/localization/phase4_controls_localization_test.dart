@@ -55,7 +55,10 @@ void main() {
     );
   }
 
-  testWidgets('review form uses resolved Yes and No labels', (tester) async {
+  Future<AppLocalizations> openReview(
+    WidgetTester tester,
+    Locale locale,
+  ) async {
     final database = MockAppDatabase();
     final brewingMethodsDao = MockBrewingMethodsDao();
     final coffeeBeansProvider = MockCoffeeBeansProvider();
@@ -69,7 +72,6 @@ void main() {
       coffeeBeansProvider.fetchAllCoffeeBeans(),
     ).thenAnswer((_) async => const []);
 
-    late BuildContext hostContext;
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -84,7 +86,6 @@ void main() {
         child: localizedApp(
           Builder(
             builder: (context) {
-              hostContext = context;
               return ElevatedButton(
                 onPressed: () {
                   showReviewForm(context, roasterName: 'Test Roaster');
@@ -93,20 +94,54 @@ void main() {
               );
             },
           ),
+          locale: locale,
         ),
       ),
     );
 
-    final l10n = AppLocalizations.of(hostContext)!;
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    return AppLocalizations.of(tester.element(find.byType(BottomSheet)))!;
+  }
 
+  testWidgets('review form uses resolved Yes and No labels', (tester) async {
+    final l10n = await openReview(tester, const Locale('es'));
     expect(find.text(l10n.yes), findsOneWidget);
     expect(find.text(l10n.no), findsOneWidget);
 
     await tester.tap(find.byTooltip(l10n.dialogCancel));
     await tester.pumpAndSettle();
   });
+
+  for (final code in ['hr', 'pl', 'ko']) {
+    testWidgets('review answers remain tappable on a narrow phone ($code)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final loc = await openReview(tester, Locale(code));
+      for (final answer in [loc.yes, loc.no]) {
+        final button = find.widgetWithText(AnimatedContainer, answer);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        final size = tester.getSize(button);
+        expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+
+        Color? background() =>
+            (tester.widget<AnimatedContainer>(button).decoration
+                    as BoxDecoration)
+                .color;
+        final unselected = background();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(background(), isNot(unselected));
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(background(), unselected);
+      }
+    });
+  }
 
   testWidgets('coffee beans error state uses resolved Retry label', (
     tester,

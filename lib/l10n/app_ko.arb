@@ -244,7 +244,7 @@
   "brewingprocess": "추출 과정",
   "step": "단계",
   "seconds": "{count, plural, =0{초} =1{초} other{초}}",
-  "finishmsg": "Timer.Coffee를 이용해 주셔서 감사해요! 커피 맛있게 드세요.\n추출 방식: {method}",
+  "finishmsg": "Timer.Coffee를 이용해 주셔서 감사해요! {method} 커피를 맛있게 드세요!",
   "coffeefact": "커피 상식",
   "home": "홈",
   "appversion": "앱 버전",

@@ -750,40 +750,34 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                   ),
                 const SizedBox(height: AppSpacing.base),
 
-                // Would buy again — label + colored toggle buttons in one row
+                // Keep both answers full size even when the question wraps.
+                Text(l10n.reviewWouldBuyAgainLabel, style: lineTitleStyle),
+                const SizedBox(height: AppSpacing.xs),
                 Row(
                   children: [
-                    Text(l10n.reviewWouldBuyAgainLabel, style: lineTitleStyle),
-                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _BuyAgainButton(
-                              label: l10n.yes,
-                              selected: _wouldBuyAgain == true,
-                              activeColor: const Color(0xFF43A047),
-                              onTap: () => setState(
-                                () => _wouldBuyAgain = _wouldBuyAgain == true
-                                    ? null
-                                    : true,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Expanded(
-                            child: _BuyAgainButton(
-                              label: l10n.no,
-                              selected: _wouldBuyAgain == false,
-                              activeColor: colorScheme.error,
-                              onTap: () => setState(
-                                () => _wouldBuyAgain = _wouldBuyAgain == false
-                                    ? null
-                                    : false,
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: _BuyAgainButton(
+                        label: l10n.yes,
+                        selected: _wouldBuyAgain == true,
+                        activeColor: const Color(0xFF43A047),
+                        onTap: () => setState(
+                          () => _wouldBuyAgain = _wouldBuyAgain == true
+                              ? null
+                              : true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: _BuyAgainButton(
+                        label: l10n.no,
+                        selected: _wouldBuyAgain == false,
+                        activeColor: colorScheme.error,
+                        onTap: () => setState(
+                          () => _wouldBuyAgain = _wouldBuyAgain == false
+                              ? null
+                              : false,
+                        ),
                       ),
                     ),
                   ],
@@ -872,7 +866,7 @@ class _BuyAgainButton extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        height: AppButton.heightMedium,
+        constraints: const BoxConstraints(minHeight: AppButton.heightMedium),
         decoration: BoxDecoration(
           color: selected ? activeColor : activeColor.withAlpha(15),
           borderRadius: BorderRadius.circular(AppRadius.field),

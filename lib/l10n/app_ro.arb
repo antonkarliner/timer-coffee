@@ -235,7 +235,7 @@
   "brewingprocess": "Procesul de Preparare",
   "step": "Pas",
   "seconds": "{count, plural, =0{secunde} =1{secundă} few{secunde} other{de secunde}}",
-  "finishmsg": "Mulțumim că folosești Timer.Coffee! Savurează-ți cafeaua!\nMetodă de preparare: {method}",
+  "finishmsg": "Mulțumim că folosești Timer.Coffee! Savurează-ți cafeaua cu {method}!",
   "coffeefact": "Fapt despre Cafea",
   "home": "Acasă",
   "appversion": "Versiunea Aplicației",

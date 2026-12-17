@@ -235,7 +235,7 @@
   "brewingprocess": "Bereidingsproces",
   "step": "Stap",
   "seconds": "{count, plural, =0{seconden} =1{seconde} other{seconden}}",
-  "finishmsg": "Bedankt dat je Timer.Coffee gebruikt! Geniet van je koffie.\nZetmethode: {method}",
+  "finishmsg": "Bedankt dat je Timer.Coffee gebruikt! Geniet van je {method}!",
   "coffeefact": "Koffieweetje",
   "home": "Home",
   "appversion": "Appversie",
