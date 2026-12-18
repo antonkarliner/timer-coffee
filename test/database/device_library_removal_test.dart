@@ -10,6 +10,7 @@ import 'package:coffee_timer/recap/fig_reminders.dart';
 import 'package:coffee_timer/services/local_notification_scheduler_service.dart';
 import 'package:coffee_timer/services/notification_settings_service.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
+import 'package:coffee_timer/utils/diary_revision.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
@@ -274,6 +275,60 @@ void main() {
       available = false;
       expect(await store.unconfirmedLibraryRecords('a'), isNull);
       expect(await store.libraryRemovalSummary('a'), 1);
+    },
+  );
+
+  test(
+    'equal diary versions with different fields are unconfirmed and removal clears review',
+    () async {
+      final remote = <String, dynamic>{
+        'stat_uuid': 'brew',
+        'recipe_id': 'bean',
+        'coffee_amount': 15,
+        'water_amount': 250,
+        'sweetness_slider_position': 1,
+        'strength_slider_position': 1,
+        'brewing_method_id': 'm',
+        'created_at': '2026-10-11T00:00:00.395Z',
+        'notes': 'cloud',
+        'is_marked': false,
+        'is_deleted': false,
+        'version_vector': 'same',
+      };
+      final store = open(
+        cloud: MockClient((request) async {
+          expect(request.url.queryParameters['user_id'], 'eq.a');
+          expect(request.url.queryParameters['select'], contains('notes'));
+          return http.Response(
+            jsonEncode([remote]),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final db = store.openAccount('a');
+      await db.customStatement('PRAGMA foreign_keys = OFF');
+      await db.customStatement('''
+      INSERT INTO user_stats (
+        stat_uuid, recipe_id, coffee_amount, water_amount, sweetness_slider_position,
+        strength_slider_position, brewing_method_id, created_at, notes, version_vector
+      ) VALUES ('brew', 'bean', 15, 250, 1, 1, 'm', strftime('%s','2026-10-11'), '', 'same')
+    ''');
+      expect(await store.unconfirmedLibraryRecords('a'), 1);
+      remote['notes'] = '';
+      expect(await store.unconfirmedLibraryRecords('a'), 0);
+      remote['rating'] = 5;
+      expect(await store.unconfirmedLibraryRecords('a'), 1);
+      final local = (await db.userStatsDao.fetchStatByUuid('brew'))!;
+      final reviews = diaryReviews(db);
+      reviews.value = {
+        'brew': DiaryConflict('a', local, local.copyWith(rating: 5)),
+      };
+      await store.prepareLibraryRemoval('a');
+      auth.signIn('b');
+      await store.removeLibraryFromDevice('a');
+      expect(reviews.value, isEmpty);
     },
   );
 

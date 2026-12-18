@@ -1,31 +1,16 @@
 part of 'database.dart';
 
-/// Result of a batch insert operation
+/// Unapplied downloads and the subset blocked by missing recipes.
 class BatchInsertResult {
-  final bool success;
   final List<UserStatsModel> failedStats;
-  final String? errorMessage;
+  final Set<String> missingRecipeIds;
 
-  BatchInsertResult({
-    required this.success,
-    required this.failedStats,
-    this.errorMessage,
+  const BatchInsertResult({
+    this.failedStats = const [],
+    this.missingRecipeIds = const {},
   });
 
-  factory BatchInsertResult.successful() {
-    return BatchInsertResult(success: true, failedStats: []);
-  }
-
-  factory BatchInsertResult.failed(
-    List<UserStatsModel> failedStats,
-    String? errorMessage,
-  ) {
-    return BatchInsertResult(
-      success: false,
-      failedStats: failedStats,
-      errorMessage: errorMessage,
-    );
-  }
+  bool get success => failedStats.isEmpty;
 }
 
 class GrindSuggestionResult {
@@ -527,6 +512,20 @@ class UserStatsDao extends DatabaseAccessor<AppDatabase>
     await query.write(companion);
   }
 
+  /// An edit, a sync response and a deletion may all target the same brew.
+  /// Compare the entire snapshot because two devices can reuse a revision.
+  Future<bool> replaceUnchangedStat(
+    UserStatsModel before,
+    UserStatsModel after,
+  ) => transaction(() async {
+    if (before.statUuid != after.statUuid ||
+        await fetchStatByUuidIncludingDeleted(before.statUuid) != before) {
+      return false;
+    }
+    await updateUserStat(after);
+    return true;
+  });
+
   Future<List<String>> fetchAllDistinctRoasters() async {
     final query = selectOnly(userStats, distinct: true)
       ..addColumns([userStats.roaster])
@@ -707,149 +706,104 @@ class UserStatsDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// Enhanced batch insert method that provides feedback on failed operations
+  /// Only act on rows that still match the local snapshot from before the
+  /// network request. This includes absent rows and tombstones.
+  Future<List<UserStatsModel>> unchangedStats(
+    List<UserStatsModel> candidates,
+    Map<String, UserStatsModel> before,
+  ) async {
+    final unchanged = <UserStatsModel>[];
+    const chunkSize = 500;
+    for (var i = 0; i < candidates.length; i += chunkSize) {
+      final chunk = candidates.skip(i).take(chunkSize);
+      final ids = chunk.map((row) => row.statUuid);
+      final rows = await (select(
+        userStats,
+      )..where((t) => t.statUuid.isIn(ids))).map(_userStatFromRow).get();
+      final current = {for (final row in rows) row.statUuid: row};
+      unchanged.addAll(
+        chunk.where((row) => current[row.statUuid] == before[row.statUuid]),
+      );
+    }
+    return unchanged;
+  }
+
+  Future<BatchInsertResult> applyUnchangedDownloads(
+    List<UserStatsModel> stats,
+    Map<String, UserStatsModel> before,
+  ) => transaction(() async {
+    final unchanged = await unchangedStats(stats, before);
+    return insertOrUpdateMultipleStatsWithFeedback(unchanged);
+  });
+
+  /// Apply downloaded rows unchanged. A missing recipe or method must never be
+  /// replaced with another one, even temporarily: the next edit uploads both
+  /// IDs. Return any unapplied rows with their original identity and version.
   Future<BatchInsertResult> insertOrUpdateMultipleStatsWithFeedback(
     List<UserStatsModel> stats,
   ) async {
-    if (stats.isEmpty) {
-      return BatchInsertResult.successful();
-    }
+    if (stats.isEmpty) return const BatchInsertResult();
 
     try {
-      await batch((batch) {
-        for (final stat in stats) {
-          batch.insert(
-            userStats,
-            _userStatToCompanion(stat),
-            mode: InsertMode.insertOrReplace,
-          );
-        }
-      });
-      return BatchInsertResult.successful();
-    } catch (e) {
-      final isForeignKeyError = e.toString().contains(
-        'FOREIGN KEY constraint failed',
-      );
+      await insertOrUpdateMultipleStats(stats);
+      return const BatchInsertResult();
+    } catch (_) {
+      // The batch failed. Isolate missing parents so the rest of a large
+      // diary can still be restored in one batch. A soft-deleted recipe is
+      // still the correct parent for its own historical brews.
+      final recipeQuery = selectOnly(recipes)..addColumns([recipes.id]);
+      final methodQuery = selectOnly(brewingMethods)
+        ..addColumns([brewingMethods.brewingMethodId]);
+      final recipeIds = (await recipeQuery.get())
+          .map((row) => row.read(recipes.id))
+          .toSet();
+      final methodIds = (await methodQuery.get())
+          .map((row) => row.read(brewingMethods.brewingMethodId))
+          .toSet();
 
-      if (isForeignKeyError) {
-        AppLogger.error(
-          '[UserStatsDao] Foreign key constraint failed during batch insert. Stats count: ${stats.length}',
-          errorObject: e,
-        );
-        return BatchInsertResult.failed(stats, e.toString());
+      final ready = <UserStatsModel>[];
+      final failed = <UserStatsModel>[];
+      final missingRecipeIds = <String>{};
+      for (final stat in stats) {
+        if (!methodIds.contains(stat.brewingMethodId)) {
+          failed.add(stat);
+        } else if (!recipeIds.contains(stat.recipeId)) {
+          // A download can also be a deletion of a previously stored brew.
+          failed.add(stat);
+          missingRecipeIds.add(stat.recipeId);
+        } else {
+          ready.add(stat);
+        }
       }
 
-      AppLogger.error(
-        '[UserStatsDao] Unexpected error during batch insert',
-        errorObject: e,
-      );
-      return BatchInsertResult.failed(stats, e.toString());
-    }
-  }
-
-  /// Validates if the specified recipe IDs exist in the database
-  Future<Map<String, bool>> validateRecipeReferences(
-    List<String> recipeIds,
-  ) async {
-    if (recipeIds.isEmpty) {
-      return {};
-    }
-
-    final uniqueRecipeIds = recipeIds.toSet().toList();
-
-    try {
-      // Query for existing recipes in batch
-      final existingRecipes = await (select(
-        recipes,
-      )..where((tbl) => tbl.id.isIn(uniqueRecipeIds))).get();
-
-      final existingIds = existingRecipes.map((r) => r.id).toSet();
-
-      // Create a map indicating which recipe IDs exist
-      final validationMap = <String, bool>{};
-      for (final recipeId in uniqueRecipeIds) {
-        validationMap[recipeId] = existingIds.contains(recipeId);
-      }
-
-      return validationMap;
-    } catch (e) {
-      AppLogger.error(
-        '[UserStatsDao] Error validating recipe references',
-        errorObject: e,
-      );
-      // Assume all recipes don't exist if validation fails
-      return Map.fromEntries(uniqueRecipeIds.map((id) => MapEntry(id, false)));
-    }
-  }
-
-  /// Returns any available recipe to use as a safe FK fallback. Tombstoned
-  /// recipes are excluded: a fallback must never reattach a stat to a recipe
-  /// the user deleted.
-  Future<Recipe?> _fetchAnyRecipe() async {
-    return (select(recipes)
-          ..where((tbl) => tbl.isDeleted.equals(false))
-          ..limit(1))
-        .getSingleOrNull();
-  }
-
-  /// Creates a fallback stat that points to an existing recipe (if any)
-  Future<UserStatsModel?> createFallbackStat(
-    UserStatsModel originalStat,
-  ) async {
-    final fallbackRecipe = await _fetchAnyRecipe();
-
-    if (fallbackRecipe == null) {
-      AppLogger.warning(
-        '[UserStatsDao] Unable to create fallback stat: no recipes available',
-      );
-      return null;
-    }
-
-    return originalStat.copyWith(
-      recipeId: fallbackRecipe.id,
-      brewingMethodId: fallbackRecipe.brewingMethodId,
-    );
-  }
-
-  /// Attempts to insert a stat with a fallback recipe reference if the original fails
-  Future<void> insertUserStatWithFallback(UserStatsModel stat) async {
-    try {
-      await insertUserStat(stat);
-    } catch (e) {
-      if (e.toString().contains('FOREIGN KEY constraint failed')) {
-        final sanitizedUuid = AppLogger.sanitize(stat.statUuid);
-        final sanitizedRecipeId = AppLogger.sanitize(stat.recipeId);
-        AppLogger.warning(
-          '[UserStatsDao] Foreign key constraint failed for stat $sanitizedUuid, attempting fallback',
-        );
-        AppLogger.debug(
-          '[UserStatsDao] Original recipe ID: $sanitizedRecipeId',
-        );
-
-        final fallbackStat = await createFallbackStat(stat);
-
-        if (fallbackStat == null) {
-          AppLogger.warning(
-            '[UserStatsDao] Skipping stat $sanitizedUuid - no valid fallback recipe found',
-          );
-          rethrow;
-        }
-
+      if (ready.isNotEmpty && failed.isNotEmpty) {
         try {
-          await insertUserStat(fallbackStat);
-          AppLogger.debug(
-            '[UserStatsDao] Successfully inserted fallback stat for $sanitizedUuid',
+          await insertOrUpdateMultipleStats(ready);
+          ready.clear();
+        } catch (retryError) {
+          AppLogger.warning(
+            '[UserStatsDao] Batch retry failed, trying individual rows',
+            errorObject: retryError,
           );
-        } catch (fallbackError) {
-          AppLogger.error(
-            '[UserStatsDao] Failed to insert fallback stat',
-            errorObject: fallbackError,
-          );
-          rethrow;
         }
-      } else {
-        rethrow;
       }
+
+      // Isolate other write failures too, always using the original row.
+      for (final stat in ready) {
+        try {
+          await insertUserStat(stat);
+        } catch (error) {
+          failed.add(stat);
+          AppLogger.error(
+            '[UserStatsDao] Failed to save downloaded stat',
+            errorObject: error,
+          );
+        }
+      }
+      return BatchInsertResult(
+        failedStats: failed,
+        missingRecipeIds: missingRecipeIds,
+      );
     }
   }
 

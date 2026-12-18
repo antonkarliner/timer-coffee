@@ -21,6 +21,7 @@ import 'package:coffee_timer/widgets/smart_back_button.dart';
 import 'package:coffee_timer/widgets/brew_diary/brew_detail_sheet.dart';
 import 'package:coffee_timer/widgets/brew_diary/brew_entry_card.dart';
 import 'package:coffee_timer/widgets/brew_diary/brew_export_action.dart';
+import 'package:coffee_timer/widgets/brew_diary/diary_conflict_review.dart';
 import 'package:coffee_timer/widgets/brew_diary/diary_filter_bar.dart';
 import 'package:coffee_timer/widgets/brew_diary/diary_filter_sheet.dart';
 import 'package:coffee_timer/widgets/brew_diary/diary_group_list.dart';
@@ -963,6 +964,12 @@ class _BrewDiaryScreenState extends State<BrewDiaryScreen> {
 
           return Column(
             children: [
+              DiaryConflictReview(
+                entries: entries,
+                date: dateFormat,
+                time: timeFormat,
+                onRefresh: _refresh,
+              ),
               DiaryAxisControl(
                 groupedByBean: _groupByBean,
                 onTimelineSelected: () => setState(() => _groupByBean = false),

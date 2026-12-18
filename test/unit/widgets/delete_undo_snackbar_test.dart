@@ -30,6 +30,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../helpers/diary_test_store.dart';
 import 'delete_undo_snackbar_test.mocks.dart';
 
 @GenerateNiceMocks([
@@ -114,13 +115,13 @@ void main() {
     );
   }
 
-  Widget diaryHost(Widget child) {
+  Widget diaryHost(Widget child, TestDiaryStore store) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider<UserStatProvider>.value(value: userStatProvider),
+        ChangeNotifierProvider<UserStatProvider>.value(value: store),
         ChangeNotifierProvider<RecipeProvider>.value(value: recipeProvider),
         ChangeNotifierProvider<CoffeeBeansProvider>.value(
-          value: coffeeBeansProvider,
+          value: store.coffeeBeansProvider,
         ),
         Provider<DatabaseProvider>.value(value: databaseProvider),
         ChangeNotifierProvider<DateTimeFormatService>(
@@ -172,32 +173,22 @@ void main() {
       isMarked: false,
     );
 
-    Future<void> stubDiaryLoad() async {
-      when(
-        userStatProvider.fetchDiaryEntries('en'),
-      ).thenAnswer((_) async => [entry]);
-      when(
-        userStatProvider.topMethodsLast90Days('en'),
-      ).thenAnswer((_) async => const []);
-    }
+    late TestDiaryStore store;
 
-    /// Opens the detail sheet and confirms the delete. [deleteFuture], when
-    /// given, gates `deleteUserStat` so the test can sequence around it.
-    Future<void> deleteViaSheet(WidgetTester tester, {Future<void>? deleteFuture}) async {
+    Future<void> openDiary(WidgetTester tester, DiaryEntry brew) async {
       tester.view.physicalSize = const Size(900, 2000);
       tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.reset);
+      store = await openTestDiary(brew);
+      if (brew.roaster != null) {
+        when(databaseProvider.fetchCachedRoasterLogoUrls(brew.roaster!))
+            .thenAnswer((_) async => {'original': null, 'mirror': null});
+      }
+      await tester.pumpWidget(diaryHost(const BrewDiaryScreen(), store));
+      await tester.pumpAndSettle();
+    }
 
-      await stubDiaryLoad();
-      when(
-        userStatProvider.deleteUserStat(entry.statUuid),
-      ).thenAnswer((_) => deleteFuture ?? Future.value());
-      when(
-        userStatProvider.restoreUserStat(entry.statUuid),
-      ).thenAnswer((_) async {});
-
-      await tester.pumpWidget(diaryHost(const BrewDiaryScreen()));
+    Future<void> deleteViaSheet(WidgetTester tester) async {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Test recipe').first);
       await tester.pumpAndSettle();
@@ -208,14 +199,48 @@ void main() {
       await tester.tap(find.text('Delete').last);
     }
 
+    testWidgets('each linked delete and Undo restores the original balance', (
+      tester,
+    ) async {
+      await openDiary(
+        tester,
+        entry.copyWith(
+          entrySource: 1,
+          coffeeBeansUuid: 'bag',
+          beanName: 'Lot 7',
+          roaster: 'Test',
+        ),
+      );
+      Future<double?> weight() async =>
+          (await store.db.select(store.db.coffeeBeans).getSingle())
+              .packageWeightGrams;
+      expect(await weight(), 85);
+      for (var cycle = 0; cycle < 2; cycle++) {
+        await deleteViaSheet(tester);
+        await tester.pumpAndSettle();
+        expect(await weight(), 100);
+        expect(await store.fetchRecentStats(), isEmpty);
+        expect(find.textContaining('back to Lot 7'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(await weight(), 85);
+        final brew = (await store.fetchRecentStats()).single;
+        expect(brew.coffeeBeansUuid, 'bag');
+        expect(brew.deletedAt, isNull);
+      }
+    });
+
     testWidgets('snackbar appears after the sheet pops and undo restores the entry', (
       tester,
     ) async {
+      await openDiary(tester, entry);
       await deleteViaSheet(tester);
       await tester.pumpAndSettle();
 
       // The sheet is gone; the snackbar is showing over the diary.
-      verify(userStatProvider.deleteUserStat(entry.statUuid)).called(1);
+      expect(store.deletes, 1);
       expect(find.byKey(const Key('brewDetailRecipeName')), findsNothing);
       expect(find.text('Entry deleted'), findsOneWidget);
       expect(find.text('Undo'), findsOneWidget);
@@ -224,7 +249,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      verify(userStatProvider.restoreUserStat(entry.statUuid)).called(1);
+      expect(store.restores, 1);
       // The undo tap is the `delete_undo_tapped` decision input (plan 056):
       // exactly one event, and only a fixed enum — no entry text.
       final events = undoEvents();
@@ -237,9 +262,11 @@ void main() {
       tester,
     ) async {
       final deletion = Completer<void>();
-      await deleteViaSheet(tester, deleteFuture: deletion.future);
+      await openDiary(tester, entry);
+      store.deletionGate = deletion.future;
+      await deleteViaSheet(tester);
       await tester.pump();
-      verify(userStatProvider.deleteUserStat(entry.statUuid)).called(1);
+      expect(store.deletes, 1);
 
       // The user swipes the sheet away while the delete is in flight.
       tester
@@ -260,7 +287,7 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pump();
       await tester.pumpAndSettle();
-      verify(userStatProvider.restoreUserStat(entry.statUuid)).called(1);
+      expect(store.restores, 1);
       expect(tester.takeException(), isNull);
     });
   });

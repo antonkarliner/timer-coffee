@@ -7,6 +7,7 @@ import '../database/database.dart';
 import '../models/coffee_beans_model.dart';
 import '../models/user_stat_model.dart';
 import '../utils/app_logger.dart';
+import '../utils/diary_revision.dart';
 import '../utils/input_validator.dart';
 
 /// Maximum serialized size (bytes) of the local dump the `export-user-data`
@@ -315,7 +316,7 @@ class DataExportService {
     'taste_balance': stat.tasteBalance,
     'entry_source': stat.entrySource,
     'tags': stat.tags,
-    'version_vector': stat.versionVector,
+    'version_vector': diaryCloudVersion(stat.versionVector),
     'is_deleted': stat.isDeleted,
   };
 

@@ -22,7 +22,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../helpers/diary_test_store.dart';
 import 'brew_flow_async_context_test.mocks.dart';
 
 @GenerateNiceMocks([
@@ -34,6 +37,14 @@ import 'brew_flow_async_context_test.mocks.dart';
   MockSpec<DatabaseProvider>(),
 ])
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'http://localhost:54321',
+      anonKey: 'test-anon-key',
+    );
+  });
+
   RecipeModel recipe({double? waterTemp, double? customWaterTemp}) {
     return RecipeModel(
       id: 'recipe-1',
@@ -363,11 +374,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final userStatProvider = MockUserStatProvider();
     final recipeProvider = MockRecipeProvider();
-    final coffeeBeansProvider = MockCoffeeBeansProvider();
     final databaseProvider = MockDatabaseProvider();
-    final weightUpdate = Completer<double?>();
     final deletion = Completer<void>();
     final entry = DiaryEntry(
       statUuid: 'stat-with-beans',
@@ -383,31 +391,16 @@ void main() {
       roaster: 'Test Roaster',
       beanName: 'Test Beans',
     );
-    when(
-      userStatProvider.fetchDiaryEntries('en'),
-    ).thenAnswer((_) async => [entry]);
-    when(
-      userStatProvider.topMethodsLast90Days('en'),
-    ).thenAnswer((_) async => const []);
-    when(
-      userStatProvider.deleteUserStat(entry.statUuid),
-    ).thenAnswer((_) => deletion.future);
-    when(
-      coffeeBeansProvider.updateBeanWeightAfterBrewModification(
-        entry.coffeeBeansUuid!,
-        entry.coffeeAmount,
-      ),
-    ).thenAnswer((_) => weightUpdate.future);
-    when(
-      databaseProvider.fetchCachedRoasterLogoUrls(entry.roaster!),
-    ).thenAnswer((_) async => {'original': null, 'mirror': null});
+    final store = await openTestDiary(entry);
+    final coffeeBeansProvider = store.coffeeBeansProvider;
+    store.deletionGate = deletion.future;
+    when(databaseProvider.fetchCachedRoasterLogoUrls(entry.roaster!))
+        .thenAnswer((_) async => {'original': null, 'mirror': null});
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider<UserStatProvider>.value(
-            value: userStatProvider,
-          ),
+          ChangeNotifierProvider<UserStatProvider>.value(value: store),
           ChangeNotifierProvider<RecipeProvider>.value(value: recipeProvider),
           ChangeNotifierProvider<CoffeeBeansProvider>.value(
             value: coffeeBeansProvider,
@@ -431,18 +424,16 @@ void main() {
     await tester.tap(find.text('Delete').last);
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
-    weightUpdate.complete(265);
-    await tester.pump();
     deletion.complete();
     await tester.pump();
 
-    verify(
-      coffeeBeansProvider.updateBeanWeightAfterBrewModification(
-        entry.coffeeBeansUuid!,
-        entry.coffeeAmount,
-      ),
-    ).called(1);
-    verify(userStatProvider.deleteUserStat(entry.statUuid)).called(1);
+    expect(await store.fetchRecentStats(), isEmpty);
+    expect(
+      (await store.db.select(store.db.coffeeBeans).getSingle())
+          .packageWeightGrams,
+      100,
+    );
+    expect(store.deletes, 1);
     expect(tester.takeException(), isNull);
   });
 }

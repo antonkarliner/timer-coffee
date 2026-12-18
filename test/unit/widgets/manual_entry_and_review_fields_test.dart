@@ -244,7 +244,24 @@ void main() {
       final state = tester.state<FormFieldState<String>>(
         find.descendant(of: field, matching: find.byType(TextFormField)),
       );
-      expect(state.errorText, label);
+      expect(state.errorText, l10n.numericFieldRequiredError);
+      for (final invalid in [
+        '0',
+        '٠',
+        '-1',
+        'NaN',
+        'Infinity',
+        '1e500',
+        '9' * 400,
+        '1.2,3',
+        '15 g',
+      ]) {
+        await tester.enterText(textFieldIn(field), invalid);
+        expect(form.validate(), isFalse, reason: invalid);
+        expect(state.errorText, l10n.numericFieldInvalidNumberError);
+      }
+      await tester.enterText(textFieldIn(field), '۱۵٫۵');
+      expect(form.validate(), isTrue);
     }
   });
 }

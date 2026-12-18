@@ -1,16 +1,36 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:coffee_timer/config/network_timeouts.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
 import 'package:coffee_timer/models/diary_entry.dart';
+import 'package:coffee_timer/utils/diary_revision.dart';
 import 'package:coffee_timer/utils/version_vector.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart';
 import '../database/database.dart';
+import '../database/extensions.dart';
+import '../services/recipe_publication.dart' show ownsUserRecipe;
 import 'coffee_beans_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/app_logger.dart';
+
+export '../utils/diary_revision.dart' show DiaryConflict;
+
+part 'diary_conflicts.dart';
+
+/// Scoped to a single Undo snackbar. A bag with no tracked weight has no
+/// refund, even if the user starts tracking it before tapping Undo.
+class DiaryDeletion {
+  const DiaryDeletion._(this._statUuid, this._version, this.refund);
+
+  final String _statUuid;
+  final String _version;
+  final ({String uuid, String name, double grams, double newWeight})? refund;
+}
 
 class UserStatProvider extends ChangeNotifier {
   final Uuid _uuid = Uuid();
@@ -74,6 +94,13 @@ class UserStatProvider extends ChangeNotifier {
     String? statUuid,
     DateTime? createdAt,
   }) async {
+    if (entrySource == 1 &&
+        (!coffeeAmount.isFinite ||
+            coffeeAmount <= 0 ||
+            !waterAmount.isFinite ||
+            waterAmount <= 0)) {
+      throw ArgumentError('Manual brew amounts must be finite and positive');
+    }
     final newStatUuid = statUuid ?? _uuid.v7();
     final versionVector = VersionVector.initial(deviceId).toString();
     final beanSnapshot = await _resolveBeanSnapshot(coffeeBeansUuid);
@@ -103,33 +130,33 @@ class UserStatProvider extends ChangeNotifier {
       isDeleted: false,
     );
 
-    await db.userStatsDao.insertUserStat(newStat);
-
-    // Remote sync is best-effort and fire-and-forget: the local DB is the source
-    // of truth, and the brew-finish flow (and any other caller) must never block
-    // on the network. A failed/slow sync is reconciled later by syncNewUserStats().
-    final user = _currentUser;
-    if (user != null && !user.isAnonymous) {
-      final supabaseData = _userStatModelToJson(newStat);
-      supabaseData['user_id'] = user.id;
-      unawaited(() async {
-        try {
-          await _client
-              .from('user_stats')
-              .upsert(supabaseData)
-              .timeout(NetworkTimeouts.handshake);
-        } on TimeoutException catch (e) {
-          AppLogger.error('Supabase request timed out', errorObject: e);
-        } catch (e) {
-          AppLogger.error(
-            'Error syncing new user stat to Supabase',
-            errorObject: e,
-          );
+    if (entrySource == 1) {
+      final change = await db.transaction<DiaryWeightChange?>(() async {
+        // The DAO upserts. Retrying the same UUID must never charge it twice
+        // or replace a later edit with the initial form values.
+        if (await db.userStatsDao.fetchStatByUuidIncludingDeleted(
+              newStatUuid,
+            ) !=
+            null) {
+          throw StateError('Manual diary entry already exists');
         }
-      }());
+        await db.userStatsDao.insertUserStat(newStat);
+        if (coffeeBeansUuid == null) return null;
+        return coffeeBeansProvider.writeDiaryWeightChange(
+          coffeeBeansUuid,
+          -coffeeAmount,
+        );
+      });
+      _publishDiaryStat(newStat);
+      if (change != null) {
+        await coffeeBeansProvider.publishDiaryWeightChange(change);
+      }
+      return;
     }
 
-    notifyListeners();
+    await db.userStatsDao.insertUserStat(newStat);
+
+    _publishDiaryStat(newStat);
   }
 
   Future<void> updateUserStat({
@@ -169,10 +196,6 @@ class UserStatProvider extends ChangeNotifier {
       throw Exception('Stat not found');
     }
 
-    AppLogger.debug('Current stat: ${AppLogger.sanitize(currentStat)}');
-
-    final currentVector = VersionVector.fromString(currentStat.versionVector);
-    final newVector = currentVector.increment();
     final beanSnapshot = await _resolveBeanSnapshot(coffeeBeansUuid);
 
     var updatedStat = currentStat.copyWith(
@@ -196,7 +219,7 @@ class UserStatProvider extends ChangeNotifier {
       tasteBalance: tasteBalance,
       entrySource: entrySource,
       tags: tags,
-      versionVector: newVector.toString(),
+      versionVector: _editVersion(currentStat),
     );
 
     if (clearBeans) {
@@ -232,43 +255,7 @@ class UserStatProvider extends ChangeNotifier {
       );
     }
 
-    AppLogger.debug('Updated stat: ${AppLogger.sanitize(updatedStat)}');
-
-    await db.userStatsDao.updateUserStat(updatedStat);
-    AppLogger.debug('Database updated');
-
-    // Force a refresh of the stat
-    final refreshedStat = await db.userStatsDao.fetchStatByUuid(statUuid);
-    AppLogger.debug(
-      'Refreshed stat after update: ${AppLogger.sanitize(refreshedStat)}',
-    );
-
-    // Remote sync is best-effort and fire-and-forget — never block the caller on
-    // the network. Local DB is the source of truth; syncNewUserStats() reconciles.
-    final user = _currentUser;
-    if (user != null && !user.isAnonymous && refreshedStat != null) {
-      final supabaseData = _userStatModelToJson(refreshedStat);
-      supabaseData['user_id'] = user.id;
-      unawaited(() async {
-        try {
-          await _client
-              .from('user_stats')
-              .upsert(supabaseData, onConflict: 'user_id,stat_uuid')
-              .timeout(NetworkTimeouts.handshake);
-          AppLogger.debug('Supabase updated');
-        } on TimeoutException catch (e) {
-          AppLogger.error('Supabase request timed out', errorObject: e);
-        } catch (e) {
-          AppLogger.error(
-            'Error syncing updated user stat to Supabase',
-            errorObject: e,
-          );
-        }
-      }());
-    }
-
-    notifyListeners();
-    AppLogger.debug('notifyListeners called');
+    await _persistDiaryStat(currentStat, updatedStat);
   }
 
   Future<void> updateDiaryAmounts({
@@ -324,7 +311,7 @@ class UserStatProvider extends ChangeNotifier {
     );
 
     try {
-      await _persistDiaryStat(updatedStat);
+      await _persistDiaryStat(currentStat, updatedStat);
     } catch (statError, statStackTrace) {
       if (inventoryAdjustment?.status == BeanWeightAdjustmentStatus.adjusted &&
           inventoryAdjustment!.appliedDoseDelta != 0) {
@@ -360,6 +347,7 @@ class UserStatProvider extends ChangeNotifier {
   }) async {
     final currentStat = await _fetchDiaryStat(statUuid);
     await _persistDiaryStat(
+      currentStat,
       _rebuildDiaryStat(currentStat, grindSize: grindSize),
     );
   }
@@ -370,6 +358,7 @@ class UserStatProvider extends ChangeNotifier {
   }) async {
     final currentStat = await _fetchDiaryStat(statUuid);
     await _persistDiaryStat(
+      currentStat,
       _rebuildDiaryStat(currentStat, waterTemp: waterTemp),
     );
   }
@@ -380,6 +369,7 @@ class UserStatProvider extends ChangeNotifier {
   }) async {
     final currentStat = await _fetchDiaryStat(statUuid);
     await _persistDiaryStat(
+      currentStat,
       _rebuildDiaryStat(currentStat, tasteBalance: tasteBalance),
     );
   }
@@ -389,7 +379,10 @@ class UserStatProvider extends ChangeNotifier {
     required String notes,
   }) async {
     final currentStat = await _fetchDiaryStat(statUuid);
-    await _persistDiaryStat(_rebuildDiaryStat(currentStat, notes: notes));
+    await _persistDiaryStat(
+      currentStat,
+      _rebuildDiaryStat(currentStat, notes: notes),
+    );
   }
 
   Future<void> updateDiaryTags({
@@ -397,7 +390,10 @@ class UserStatProvider extends ChangeNotifier {
     required String? tags,
   }) async {
     final currentStat = await _fetchDiaryStat(statUuid);
-    await _persistDiaryStat(_rebuildDiaryStat(currentStat, tags: tags));
+    await _persistDiaryStat(
+      currentStat,
+      _rebuildDiaryStat(currentStat, tags: tags),
+    );
   }
 
   Future<void> updateDiaryRating({
@@ -405,7 +401,10 @@ class UserStatProvider extends ChangeNotifier {
     required double? rating,
   }) async {
     final currentStat = await _fetchDiaryStat(statUuid);
-    await _persistDiaryStat(_rebuildDiaryStat(currentStat, rating: rating));
+    await _persistDiaryStat(
+      currentStat,
+      _rebuildDiaryStat(currentStat, rating: rating),
+    );
   }
 
   Future<void> updateDiaryBean({
@@ -459,6 +458,7 @@ class UserStatProvider extends ChangeNotifier {
         await adjust(nextBeanUuid, currentStat.coffeeAmount);
       }
       await _persistDiaryStat(
+        currentStat,
         _rebuildDiaryStat(
           currentStat,
           beans: nextBeans,
@@ -522,9 +522,6 @@ class UserStatProvider extends ChangeNotifier {
     Object? tdsPercent = _unchangedDiaryField,
     Object? extractionYieldPercent = _unchangedDiaryField,
   }) {
-    final newVector = VersionVector.fromString(
-      currentStat.versionVector,
-    ).increment();
     return UserStatsModel(
       statUuid: currentStat.statUuid,
       id: currentStat.id,
@@ -572,166 +569,177 @@ class UserStatProvider extends ChangeNotifier {
       tags: identical(tags, _unchangedDiaryField)
           ? currentStat.tags
           : tags as String?,
-      versionVector: newVector.toString(),
+      versionVector: _editVersion(currentStat),
       isDeleted: currentStat.isDeleted,
     );
   }
 
-  Future<void> _persistDiaryStat(UserStatsModel updatedStat) async {
-    await db.userStatsDao.updateUserStat(updatedStat);
-
-    final user = _currentUser;
-    if (user != null && !user.isAnonymous) {
-      final supabaseData = _userStatModelToJson(updatedStat)
-        ..['user_id'] = user.id;
-      unawaited(() async {
-        try {
-          await _client
-              .from('user_stats')
-              .upsert(supabaseData, onConflict: 'user_id,stat_uuid')
-              .timeout(NetworkTimeouts.handshake);
-        } on TimeoutException catch (error) {
-          AppLogger.error('Supabase request timed out', errorObject: error);
-        } catch (error) {
-          AppLogger.error(
-            'Error syncing focused diary update to Supabase',
-            errorObject: error,
-          );
-        }
-      }());
+  Future<void> _persistDiaryStat(
+    UserStatsModel previous,
+    UserStatsModel updated,
+  ) async {
+    if (!await db.userStatsDao.replaceUnchangedStat(previous, updated)) {
+      throw StateError('Diary entry changed during editing');
     }
-
-    notifyListeners();
+    _publishDiaryStat(updated, previous: previous);
   }
 
+  // The legacy stat-only operations do not change inventory. The Diary
+  // passes the matching deletion receipt to Undo instead of guessing a dose.
   Future<void> deleteUserStat(String statUuid) async {
-    final currentStat = await db.userStatsDao.fetchStatByUuid(statUuid);
-    if (currentStat == null) {
-      AppLogger.error(
-        'Stat not found for UUID',
-        errorObject: AppLogger.sanitize(statUuid),
-      );
-      throw Exception('Stat not found');
-    }
-
-    final currentVector = VersionVector.fromString(currentStat.versionVector);
-    final newVector = currentVector.increment();
-
-    // Create an updated stat with isDeleted set to true and the new version vector
-    final updatedStat = currentStat.copyWith(
-      isDeleted: true,
-      versionVector: newVector.toString(),
-      deletedAt: DateTime.now().toUtc(),
-    );
-
-    // Update the stat locally (to mark it as deleted)
-    await db.userStatsDao.updateUserStat(updatedStat);
-
-    // Remote sync is best-effort and fire-and-forget — never block the caller on
-    // the network. Local DB is the source of truth; syncNewUserStats() reconciles.
-    final user = _currentUser;
-    if (user != null && !user.isAnonymous) {
-      final supabaseData = _userStatModelToJson(updatedStat);
-      supabaseData['user_id'] = user.id;
-      unawaited(() async {
-        try {
-          await _client
-              .from('user_stats')
-              .upsert(supabaseData, onConflict: 'user_id,stat_uuid')
-              .timeout(NetworkTimeouts.handshake);
-        } on TimeoutException catch (e) {
-          AppLogger.error('Supabase operation timed out', errorObject: e);
-        } catch (e) {
-          AppLogger.error(
-            'Error marking user stat as deleted in Supabase',
-            errorObject: e,
-          );
-        }
-      }());
-    }
-
-    notifyListeners();
+    await _deleteStat(statUuid, refundBag: false);
   }
 
-  /// Reverses [deleteUserStat]: clears the tombstone and gives the row a
-  /// strictly higher version vector so the restore wins over the deletion
-  /// during sync. syncNewUserStats()'s equal-vector tie-break deliberately
-  /// prefers deletions over restorations — reusing the delete's vector would
-  /// make the next sync re-delete the restored row. The increment routes the
-  /// row through _isLocalNewer() instead, which picks the higher vector.
-  Future<void> restoreUserStat(String statUuid) async {
-    final currentStat = await db.userStatsDao.fetchStatByUuidIncludingDeleted(
-      statUuid,
-    );
-    if (currentStat == null) {
-      AppLogger.error(
-        'Stat not found for UUID',
-        errorObject: AppLogger.sanitize(statUuid),
-      );
-      throw Exception('Stat not found');
+  Future<void> restoreUserStat(String statUuid) => _restoreStat(statUuid);
+
+  Future<DiaryDeletion> deleteDiaryEntry(String statUuid) =>
+      _deleteStat(statUuid, refundBag: true);
+
+  Future<void> undoDiaryDeletion(DiaryDeletion deletion) =>
+      _restoreStat(deletion._statUuid, deletion: deletion);
+
+  Future<DiaryDeletion> _deleteStat(
+    String statUuid, {
+    required bool refundBag,
+  }) async {
+    final (previous, deleted, change) = await db.transaction(() async {
+      final current = await db.userStatsDao.fetchStatByUuid(statUuid);
+      if (current == null) throw StateError('Diary entry not found');
+      final uuid = current.coffeeBeansUuid;
+      final dose = current.coffeeAmount;
+      final change = refundBag && uuid != null && dose.isFinite && dose > 0
+          ? await coffeeBeansProvider.writeDiaryWeightChange(uuid, dose)
+          : null;
+      final deleted = await _writeDeletionState(current, true);
+      return (current, deleted, change);
+    });
+    _publishDiaryStat(deleted, previous: previous);
+
+    if (change == null) {
+      return DiaryDeletion._(statUuid, deleted.versionVector, null);
     }
+    await coffeeBeansProvider.publishDiaryWeightChange(change);
+    final weight = change.after.packageWeightGrams!;
+    return DiaryDeletion._(statUuid, deleted.versionVector, (
+      uuid: change.after.beansUuid,
+      name: change.after.name,
+      grams: weight - change.before.packageWeightGrams!,
+      newWeight: weight,
+    ));
+  }
 
-    final currentVector = VersionVector.fromString(currentStat.versionVector);
-    final newVector = currentVector.increment();
+  Future<void> _restoreStat(String statUuid, {DiaryDeletion? deletion}) async {
+    final result = await db.transaction(() async {
+      final current = await db.userStatsDao.fetchStatByUuidIncludingDeleted(
+        statUuid,
+      );
+      if (current == null) throw StateError('Diary entry not found');
+      // An old snackbar must never deduct twice or undo a newer delete.
+      if (!current.isDeleted ||
+          (deletion != null &&
+              diaryCloudVersion(current.versionVector) !=
+                  diaryCloudVersion(deletion._version))) {
+        return null;
+      }
+      final refund = deletion?.refund;
+      final change = refund == null
+          ? null
+          : await coffeeBeansProvider.writeDiaryWeightChange(
+              refund.uuid,
+              -refund.grams,
+            );
+      final restored = await _writeDeletionState(current, false);
+      return (current, restored, change);
+    });
+    if (result == null) return;
+    final (previous, restored, change) = result;
+    _publishDiaryStat(restored, previous: previous);
+    if (change != null) {
+      await coffeeBeansProvider.publishDiaryWeightChange(change);
+    }
+  }
 
-    // Constructed directly rather than via copyWith: copyWith's
-    // `deletedAt ?? this.deletedAt` cannot clear the timestamp, and a restore
-    // must write an explicit NULL.
-    final restoredStat = UserStatsModel(
-      statUuid: currentStat.statUuid,
-      id: currentStat.id,
-      recipeId: currentStat.recipeId,
-      coffeeAmount: currentStat.coffeeAmount,
-      waterAmount: currentStat.waterAmount,
-      sweetnessSliderPosition: currentStat.sweetnessSliderPosition,
-      strengthSliderPosition: currentStat.strengthSliderPosition,
-      brewingMethodId: currentStat.brewingMethodId,
-      createdAt: currentStat.createdAt,
-      notes: currentStat.notes,
-      beans: currentStat.beans,
-      roaster: currentStat.roaster,
-      rating: currentStat.rating,
-      coffeeBeansId: currentStat.coffeeBeansId,
-      isMarked: currentStat.isMarked,
-      coffeeBeansUuid: currentStat.coffeeBeansUuid,
-      grindSize: currentStat.grindSize,
-      tdsPercent: currentStat.tdsPercent,
-      extractionYieldPercent: currentStat.extractionYieldPercent,
-      waterTemp: currentStat.waterTemp,
-      tasteBalance: currentStat.tasteBalance,
-      entrySource: currentStat.entrySource,
-      tags: currentStat.tags,
-      versionVector: newVector.toString(),
-      isDeleted: false,
-      deletedAt: null,
-    );
+  /// A restore must clear deleted_at and outrank the tombstone during sync.
+  Future<UserStatsModel> _writeDeletionState(
+    UserStatsModel current,
+    bool deleted,
+  ) async {
+    final updated =
+        await (db.update(
+          db.userStats,
+        )..where((row) => row.statUuid.equals(current.statUuid))).write(
+          UserStatsCompanion(
+            isDeleted: Value(deleted),
+            deletedAt: Value(deleted ? DateTime.now().toUtc() : null),
+            versionVector: Value(_editVersion(current)),
+          ),
+        );
+    if (updated != 1) throw StateError('Diary entry was not updated');
+    return (await db.userStatsDao.fetchStatByUuidIncludingDeleted(
+      current.statUuid,
+    ))!;
+  }
 
-    // Update the stat locally (to clear the tombstone)
-    await db.userStatsDao.updateUserStat(restoredStat);
+  // Publish only after commit. Serialize a brew's insert, edits, delete and Undo
+  // without holding SQLite open or blocking another brew on the network.
+  final _pendingDiaryWrites = <String, Future<void>>{};
 
-    // Remote sync is best-effort and fire-and-forget — never block the caller on
-    // the network. Local DB is the source of truth; syncNewUserStats() reconciles.
+  void _publishDiaryStat(UserStatsModel stat, {UserStatsModel? previous}) {
+    if (stat.isDeleted) _forgetConflict(stat.statUuid);
     final user = _currentUser;
     if (user != null && !user.isAnonymous) {
-      final supabaseData = _userStatModelToJson(restoredStat);
-      supabaseData['user_id'] = user.id;
-      unawaited(() async {
+      final uuid = stat.statUuid;
+      final pending = _pendingDiaryWrites[uuid];
+      final next = () async {
         try {
-          await _client
-              .from('user_stats')
-              .upsert(supabaseData, onConflict: 'user_id,stat_uuid')
-              .timeout(NetworkTimeouts.handshake);
-        } on TimeoutException catch (e) {
-          AppLogger.error('Supabase operation timed out', errorObject: e);
-        } catch (e) {
-          AppLogger.error(
-            'Error restoring user stat in Supabase',
-            errorObject: e,
-          );
+          await pending;
+          if (_currentUser?.id != user.id) return;
+          final table = _client.from('user_stats');
+          if (previous == null) {
+            final data = _userStatModelToJson(stat)..['user_id'] = user.id;
+            await table
+                .upsert(
+                  data,
+                  onConflict: 'user_id,stat_uuid',
+                  ignoreDuplicates: true,
+                )
+                .timeout(NetworkTimeouts.handshake);
+          } else if (!stat.isDeleted) {
+            // A device can have missed an edit, even at the same counter.
+            // Compare against the actual row before sending the edit.
+            final remote = await _fetchFullRemoteStats([uuid]);
+            if (remote.length == 1) {
+              await _compareBrew(stat, remote.single, user.id);
+            }
+          } else {
+            // A timed-out request can still arrive late. Never overwrite
+            // another revision. Normal sync reconciles missed writes.
+            final version = diaryCloudVersion(stat.versionVector);
+            final observed = previous.copyWith(
+              versionVector: diaryCloudVersion(previous.versionVector),
+            );
+            if (await _patchBrew(observed, user.id, {
+                  'is_deleted': true,
+                  'deleted_at': stat.deletedAt?.toUtc().toIso8601String(),
+                  'version_vector': version,
+                }) &&
+                _currentUser?.id == user.id) {
+              await _acknowledgeDeletion(stat, version);
+            }
+          }
+        } catch (_) {
+          AppLogger.warning('Diary write deferred until the next sync');
         }
-      }());
+      }();
+      _pendingDiaryWrites[uuid] = next;
+      unawaited(
+        next.whenComplete(() {
+          if (identical(_pendingDiaryWrites[uuid], next)) {
+            _pendingDiaryWrites.remove(uuid);
+          }
+        }),
+      );
     }
-
     notifyListeners();
   }
 
@@ -839,7 +847,11 @@ class UserStatProvider extends ChangeNotifier {
       try {
         await _client
             .from('user_stats')
-            .upsert(batch)
+            .upsert(
+              batch,
+              onConflict: 'user_id,stat_uuid',
+              ignoreDuplicates: true,
+            )
             .timeout(NetworkTimeouts.smallSync);
         AppLogger.debug('Uploaded batch ${i ~/ batchSize + 1}');
       } on TimeoutException catch (e) {
@@ -867,6 +879,11 @@ class UserStatProvider extends ChangeNotifier {
     var from = 0;
 
     try {
+      final before = {
+        for (final stat
+            in await db.userStatsDao.fetchAllStatsWithVersionVectors())
+          stat.statUuid: stat,
+      };
       while (true) {
         final response = await _client
             .from('user_stats')
@@ -876,23 +893,26 @@ class UserStatProvider extends ChangeNotifier {
             .timeout(NetworkTimeouts.smallSync);
 
         final batch = (response as List<dynamic>)
+            .where(
+              (json) => json['user_id'] == null || json['user_id'] == user.id,
+            )
             .map((json) => _jsonToUserStatsModel(json))
             .toList();
 
         remoteStats.addAll(batch);
 
-        if (batch.length < _supabasePageSize) {
+        if (response.length < _supabasePageSize) {
           break; // last page reached
         }
 
         from += _supabasePageSize;
       }
 
-      if (remoteStats.isNotEmpty) {
-        await db.userStatsDao.insertOrUpdateMultipleStats(remoteStats);
-      }
-      AppLogger.debug(
-        'Downloaded and updated ${remoteStats.length} stats via pagination',
+      // Initial import only. Existing rows need full conflict handling.
+      await _applyRemoteStats(
+        remoteStats.where((row) => !before.containsKey(row.statUuid)).toList(),
+        user.id,
+        before,
       );
     } on TimeoutException catch (e) {
       AppLogger.error('Supabase stats download timed out', errorObject: e);
@@ -1050,252 +1070,228 @@ class UserStatProvider extends ChangeNotifier {
       // Prepare a map of statUuid to localStat for quick lookup
       final localStatsMap = {for (var stat in localStats) stat.statUuid: stat};
 
-      // Fetch all remote stats, including deleted ones, with pagination
-      final remoteStatsInfo =
-          <({String statUuid, String versionVector, bool isDeleted})>[];
-      var from = 0;
-
-      while (true) {
-        final response = await _client
+      final remote = <String, (String, bool)>{};
+      for (var from = 0; ; from += _supabasePageSize) {
+        final page = await _client
             .from('user_stats')
             .select('stat_uuid, version_vector, is_deleted')
             .eq('user_id', user.id)
+            .order('stat_uuid')
             .range(from, from + _supabasePageSize - 1)
             .timeout(NetworkTimeouts.smallSync);
-
-        final batch = (response as List<dynamic>)
-            .map(
-              (json) => (
-                statUuid: json['stat_uuid'] as String,
-                versionVector: json['version_vector'] as String,
-                isDeleted: json['is_deleted'] as bool,
-              ),
-            )
-            .toList();
-
-        remoteStatsInfo.addAll(batch);
-
-        if (batch.length < _supabasePageSize) {
-          break; // last page reached
-        }
-
-        from += _supabasePageSize;
-      }
-
-      AppLogger.debug(
-        'Remote stats metadata fetched: ${remoteStatsInfo.length} records',
-      );
-
-      // Prepare lists for updates
-      final List<String> localUpdates = [];
-      final List<UserStatsModel> remoteUpdates = [];
-
-      final nonDeletedRemote = remoteStatsInfo
-          .where((r) => r.isDeleted == false)
-          .length;
-      final deletedRemote = remoteStatsInfo.length - nonDeletedRemote;
-      AppLogger.debug(
-        'Remote stats split -> non-deleted: $nonDeletedRemote, deleted: $deletedRemote',
-      );
-
-      // Fast path: fresh install / empty local DB -> download all non-deleted remote stats
-      if (localStats.isEmpty && nonDeletedRemote > 0) {
-        final idsToFetch = remoteStatsInfo
-            .where((r) => r.isDeleted == false)
-            .map((r) => r.statUuid)
-            .toList();
-
-        final fullRemote = await _fetchFullRemoteStats(idsToFetch);
-        AppLogger.debug(
-          'Fresh restore: fetching all remote stats (${fullRemote.length})',
-        );
-        await _insertStatsWithFallback(fullRemote);
-        notifyListeners();
-        return;
-      }
-
-      // Compare version vectors and handle deletions
-      for (final remoteStat in remoteStatsInfo) {
-        final localStat = localStatsMap[remoteStat.statUuid];
-        final remoteVersionVector = VersionVector.fromString(
-          remoteStat.versionVector,
-        );
-
-        if (localStat == null) {
-          if (!remoteStat.isDeleted) {
-            // Stat doesn't exist locally and is not deleted remotely, need to fetch from remote
-            localUpdates.add(remoteStat.statUuid);
-          }
-          // If the remote stat is deleted and doesn't exist locally, no action needed
-        } else {
-          final localVersionVector = VersionVector.fromString(
-            localStat.versionVector,
+        if (_currentUser?.id != user.id) return;
+        for (final row in page) {
+          if (row['user_id'] != null && row['user_id'] != user.id) return;
+          remote[row['stat_uuid'] as String] = (
+            row['version_vector'] as String,
+            row['is_deleted'] as bool,
           );
+        }
+        if (page.length < _supabasePageSize) break;
+      }
 
-          if (_isRemoteNewer(localVersionVector, remoteVersionVector)) {
-            // Remote is newer, update local
-            localUpdates.add(remoteStat.statUuid);
-          } else if (_isLocalNewer(localVersionVector, remoteVersionVector)) {
-            // Local is newer, update remote
-            remoteUpdates.add(localStat);
-          } else if (localStat.isDeleted != remoteStat.isDeleted) {
-            // Version vectors are equal but deletion status differs
-            // Prefer deletions over restorations
-            if (localStat.isDeleted) {
-              // Local stat is deleted; update remote
-              remoteUpdates.add(localStat);
-            } else {
-              // Remote stat is deleted; update local
-              localUpdates.add(remoteStat.statUuid);
-            }
-          }
-          // If versions are equal and deletion status is the same, do nothing
+      final fetch = <String>[];
+      for (final entry in remote.entries) {
+        final local = localStatsMap[entry.key];
+        final (version, deleted) = entry.value;
+        if (local == null && deleted) continue;
+        // Initial inserts haven't been edited. For edited rows even the same
+        // counter and device can mean two different edits, including clears.
+        if (local != null &&
+            local.versionVector == version &&
+            local.isDeleted == deleted &&
+            (deleted || local.versionVectorObject.version == 1)) {
+          continue;
+        }
+        fetch.add(entry.key);
+      }
+
+      final downloads = <UserStatsModel>[];
+      final fullRows = await _fetchFullRemoteStats(fetch);
+      for (final row in fullRows) {
+        if (_currentUser?.id != user.id) return;
+        // An intervening cloud change invalidates this comparison.
+        if (remote[row.statUuid] != (row.versionVector, row.isDeleted)) {
+          continue;
+        }
+        final local = localStatsMap[row.statUuid];
+        if (local == null ||
+            (diaryEditInfo(local.versionVector).isEmpty &&
+                row.versionVectorObject.version >
+                    local.versionVectorObject.version)) {
+          downloads.add(row);
+        } else {
+          await _compareBrew(local, row, user.id);
         }
       }
+      await _applyRemoteStats(downloads, user.id, localStatsMap);
 
-      // Check for new local stats not present in remote
-      final newLocalStats = localStats.where(
-        (stat) =>
-            !remoteStatsInfo.any((remote) => remote.statUuid == stat.statUuid),
-      );
-      remoteUpdates.addAll(newLocalStats);
-
-      // Perform local updates with enhanced error handling
-      if (localUpdates.isNotEmpty) {
-        final updatedRemoteStats = await _fetchFullRemoteStats(localUpdates);
-        AppLogger.debug(
-          'Fetched ${updatedRemoteStats.length} full remote stats for local update',
-        );
-        await _insertStatsWithFallback(updatedRemoteStats);
+      final missing = localStats.where((s) => !remote.containsKey(s.statUuid));
+      if (_currentUser?.id == user.id && missing.isNotEmpty) {
+        await _insertRemoteStats(missing.toList(), user.id, localStatsMap);
       }
-
-      // Perform remote updates with a timeout
-      if (remoteUpdates.isNotEmpty) {
-        await _updateRemoteStats(remoteUpdates);
-      }
-
-      AppLogger.debug(
-        'Sync completed. Remote metadata: ${remoteStatsInfo.length}, Local updates (downloaded): ${localUpdates.length}, Remote updates (uploaded): ${remoteUpdates.length}',
-      );
-    } catch (e) {
-      AppLogger.error('Error syncing user stats', errorObject: e);
+    } catch (_) {
+      AppLogger.warning('Diary sync deferred until the next connection');
     }
 
     notifyListeners();
   }
 
-  /// Enhanced stats insertion with hybrid batch/individual approach
-  Future<void> _insertStatsWithFallback(List<UserStatsModel> stats) async {
-    if (stats.isEmpty) return;
+  /// Leave missing rows absent and existing rows at their old version. The
+  /// next metadata comparison will fetch the current remote row again, or
+  /// honor a deletion that happened while its parent was missing.
+  Future<void> _applyRemoteStats(
+    List<UserStatsModel> stats,
+    String owner,
+    Map<String, UserStatsModel> before,
+  ) async {
+    if (stats.isEmpty || _currentUser?.id != owner) return;
 
-    AppLogger.debug(
-      'Attempting to insert ${stats.length} stats with enhanced error handling',
-    );
+    final result = await db.userStatsDao.applyUnchangedDownloads(stats, before);
+    if (result.success) return;
 
-    // Phase 1: Try fast batch insert
-    final batchResult = await db.userStatsDao
-        .insertOrUpdateMultipleStatsWithFeedback(stats);
-
-    if (batchResult.success) {
-      AppLogger.debug(
-        'Successfully inserted all ${stats.length} stats in batch',
-      );
-      return;
-    }
-
-    AppLogger.debug(
-      'Batch insert failed, falling back to individual processing',
-    );
-    AppLogger.debug('Failed stats count: ${batchResult.failedStats.length}');
-
-    // Phase 2: Validate recipe references for failed stats
-    final failedRecipeIds = batchResult.failedStats
-        .map((s) => s.recipeId)
-        .toSet()
+    final missing = result.missingRecipeIds
+        .where((id) => id.startsWith('usr-$owner-'))
         .toList();
-    final recipeValidation = await db.userStatsDao.validateRecipeReferences(
-      failedRecipeIds,
-    );
-
-    final validStats = <UserStatsModel>[];
-    final individualProcessingStats = <UserStatsModel>[];
-    int skippedCount = 0;
-
-    for (final stat in batchResult.failedStats) {
-      final recipeExists = recipeValidation[stat.recipeId] ?? false;
-
-      if (recipeExists) {
-        // Recipe exists, include in batch retry
-        validStats.add(stat);
-      } else {
-        // Recipe doesn't exist, handle individually with fallback
-        AppLogger.warning(
-          'Stat ${AppLogger.sanitize(stat.statUuid)} references missing recipe ${AppLogger.sanitize(stat.recipeId)}',
+    var deferred = result.failedStats.length;
+    if (missing.isNotEmpty) {
+      final restored = await _restoreDeletedRecipeParents(missing, owner);
+      if (_currentUser?.id != owner) return;
+      final retry = result.failedStats
+          .where((stat) => restored.contains(stat.recipeId))
+          .toList();
+      if (retry.isNotEmpty) {
+        final retried = await db.userStatsDao.applyUnchangedDownloads(
+          retry,
+          before,
         );
-        individualProcessingStats.add(stat);
+        deferred -= retry.length - retried.failedStats.length;
       }
     }
 
-    // Phase 3: Retry batch insert with valid stats
-    if (validStats.isNotEmpty) {
-      AppLogger.debug(
-        'Retrying batch insert with ${validStats.length} valid stats',
+    if (deferred > 0) {
+      AppLogger.warning(
+        'Deferred $deferred of ${stats.length} downloaded '
+        'diary entries for the next sync',
       );
+    }
+  }
+
+  /// Recipe sync only downloads live recipes. On a new device an owner's
+  /// surviving diary entries may need the exact deleted parent for their FK.
+  Future<Set<String>> _restoreDeletedRecipeParents(
+    List<String> ids,
+    String owner,
+  ) async {
+    final restored = <String>{};
+    final methods = (await db.brewingMethodsDao.getAllBrewingMethods())
+        .map((method) => method.brewingMethodId)
+        .toSet();
+    const chunkSize = 50;
+    for (var i = 0; i < ids.length; i += chunkSize) {
+      if (_currentUser?.id != owner) break;
+      final chunk = ids.skip(i).take(chunkSize).toList();
       try {
-        await db.userStatsDao.insertOrUpdateMultipleStats(validStats);
-        AppLogger.debug(
-          'Successfully inserted ${validStats.length} valid stats in batch retry',
-        );
-      } catch (e) {
-        AppLogger.debug(
-          'Batch retry also failed, falling back to individual processing for valid stats',
-        );
-        individualProcessingStats.addAll(validStats);
-      }
-    }
+        final rows = await _client
+            .from('user_recipes')
+            .select('*, user_recipe_localizations(*), user_steps(*)')
+            .eq('vendor_id', 'usr-$owner')
+            .eq('is_deleted', true)
+            .inFilter('id', chunk)
+            .timeout(NetworkTimeouts.smallSync);
+        if (_currentUser?.id != owner) break;
 
-    // Phase 4: Individual processing for truly problematic stats
-    if (individualProcessingStats.isNotEmpty) {
-      AppLogger.debug(
-        'Processing ${individualProcessingStats.length} stats individually',
-      );
-
-      for (final stat in individualProcessingStats) {
-        try {
-          await db.userStatsDao.insertUserStatWithFallback(stat);
-          AppLogger.debug(
-            'Successfully processed stat ${AppLogger.sanitize(stat.statUuid)} individually',
-          );
-        } catch (e) {
-          AppLogger.error(
-            'Failed to process stat ${AppLogger.sanitize(stat.statUuid)} individually',
-            errorObject: e,
-          );
-          AppLogger.debug(
-            'Original recipe ID: ${AppLogger.sanitize(stat.recipeId)}',
-          );
-          skippedCount++;
+        final confirmed = <String, Map<String, dynamic>>{};
+        for (final row in rows) {
+          final id = row['id'];
+          final names = row['user_recipe_localizations'];
+          final steps = row['user_steps'];
+          if (id is String &&
+              chunk.contains(id) &&
+              ownsUserRecipe(id, row['vendor_id'], owner) &&
+              row['is_deleted'] == true &&
+              names is List &&
+              steps is List &&
+              names
+                  .followedBy(steps)
+                  .every((child) => child is Map && child['recipe_id'] == id) &&
+              methods.contains(row['brewing_method_id'])) {
+            confirmed[id] = row;
+          }
         }
+        if (confirmed.isEmpty) continue;
+        try {
+          await _insertMissingHistoryRecipes(confirmed, owner);
+          restored.addAll(confirmed.keys);
+        } catch (_) {
+          // A malformed child or key collision rolls back the transaction.
+          // Isolate that recipe locally without repeating the network call.
+          for (final entry in confirmed.entries) {
+            if (_currentUser?.id != owner) break;
+            try {
+              await _insertMissingHistoryRecipes({
+                entry.key: entry.value,
+              }, owner);
+              restored.add(entry.key);
+            } catch (_) {
+              AppLogger.warning('Could not restore a diary recipe revision');
+            }
+          }
+        }
+      } catch (error) {
+        AppLogger.warning(
+          'Could not restore deleted recipes for diary entries',
+          errorObject: error,
+        );
       }
     }
-
-    AppLogger.debug('Stats insertion summary:');
-    AppLogger.debug('- Total attempted: ${stats.length}');
-    AppLogger.debug(
-      '- Batch successful: ${stats.length - batchResult.failedStats.length}',
-    );
-    AppLogger.debug(
-      '- Individual processing: ${individualProcessingStats.length}',
-    );
-    AppLogger.debug('- Skipped: $skippedCount');
+    return restored;
   }
 
-  bool _isRemoteNewer(VersionVector local, VersionVector remote) {
-    return remote.isNewerThan(local);
-  }
-
-  bool _isLocalNewer(VersionVector local, VersionVector remote) {
-    return local.isNewerThan(remote);
+  /// Recheck inside the write transaction. A live recipe (and its own
+  /// children) may have arrived in flight. Replacing it would also cascade
+  /// through its existing brews.
+  Future<void> _insertMissingHistoryRecipes(
+    Map<String, Map<String, dynamic>> confirmed,
+    String owner,
+  ) async {
+    await db.transaction(() async {
+      final existing = await (db.select(
+        db.recipes,
+      )..where((r) => r.id.isIn(confirmed.keys))).get();
+      final present = existing.map((recipe) => recipe.id).toSet();
+      if (_currentUser?.id != owner) return;
+      await db.batch((batch) {
+        for (final entry in confirmed.entries) {
+          if (present.contains(entry.key)) continue;
+          final row = entry.value;
+          final deletedAt = row['deleted_at'] as String?;
+          final names = row['user_recipe_localizations'] as List;
+          final steps = row['user_steps'] as List;
+          batch.insert(
+            db.recipes,
+            RecipesCompanionExtension.fromUserRecipeJson(row).copyWith(
+              isDeleted: const Value(true),
+              deletedAt: Value(
+                deletedAt == null ? null : parseCloudTimestamp(deletedAt),
+              ),
+              isPublic: const Value(false),
+              needsModerationReview: const Value(false),
+            ),
+          );
+          batch.insertAll(db.recipeLocalizations, [
+            for (final name in names)
+              RecipeLocalizationsCompanionExtension.fromUserRecipeLocalizationJson(
+                name,
+              ),
+          ]);
+          batch.insertAll(db.steps, [
+            for (final step in steps)
+              StepsCompanionExtension.fromUserStepJson(step),
+          ]);
+        }
+      });
+    });
   }
 
   Future<List<UserStatsModel>> _fetchFullRemoteStats(
@@ -1322,21 +1318,20 @@ class UserStatProvider extends ChangeNotifier {
               .inFilter('stat_uuid', chunk)
               .timeout(NetworkTimeouts.smallSync);
 
-          results.addAll(
-            (response as List<dynamic>)
-                .map((json) => _jsonToUserStatsModel(json))
-                .toList(),
-          );
+          for (final row in response) {
+            if (!chunk.contains(row['stat_uuid']) ||
+                (row['user_id'] != null && row['user_id'] != user.id)) {
+              continue;
+            }
+            results.add(_jsonToUserStatsModel(row));
+          }
         } on TimeoutException catch (e) {
           AppLogger.error(
             'Supabase remote stats fetch timed out for chunk',
             errorObject: e,
           );
-        } catch (e) {
-          AppLogger.error(
-            'Error fetching full remote stats chunk',
-            errorObject: e,
-          );
+        } catch (_) {
+          AppLogger.warning('Could not fetch a batch of diary entries');
         }
       }
 
@@ -1347,24 +1342,34 @@ class UserStatProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _updateRemoteStats(List<UserStatsModel> stats) async {
-    final user = _currentUser;
-    if (user == null || user.isAnonymous) return;
+  Future<void> _insertRemoteStats(
+    List<UserStatsModel> stats,
+    String owner,
+    Map<String, UserStatsModel> before,
+  ) async {
     const chunkSize = 200;
 
     for (var i = 0; i < stats.length; i += chunkSize) {
-      final chunk = stats.skip(i).take(chunkSize).toList();
-
       try {
+        final chunk = await db.userStatsDao.unchangedStats(
+          stats.skip(i).take(chunkSize).toList(),
+          before,
+        );
+        if (_currentUser?.id != owner) return;
+        if (chunk.isEmpty) continue;
         final updates = chunk.map((stat) {
           final data = _userStatModelToJson(stat);
-          data['user_id'] = user.id;
+          data['user_id'] = owner;
           return data;
         }).toList();
 
         await _client
             .from('user_stats')
-            .upsert(updates)
+            .upsert(
+              updates,
+              onConflict: 'user_id,stat_uuid',
+              ignoreDuplicates: true,
+            )
             .timeout(NetworkTimeouts.smallSync);
 
         AppLogger.debug(
@@ -1410,7 +1415,7 @@ class UserStatProvider extends ChangeNotifier {
       'taste_balance': model.tasteBalance,
       'entry_source': model.entrySource,
       'tags': model.tags,
-      'version_vector': model.versionVector,
+      'version_vector': diaryCloudVersion(model.versionVector),
       'is_deleted': model.isDeleted,
       'deleted_at': model.deletedAt?.toIso8601String(),
     };
@@ -1446,7 +1451,7 @@ class UserStatProvider extends ChangeNotifier {
       tags: json['tags'] as String?,
       isMarked: json['is_marked'],
       coffeeBeansUuid: json['coffee_beans_uuid'],
-      versionVector: json['version_vector'],
+      versionVector: diaryCloudVersion(json['version_vector'] as String),
       isDeleted: json['is_deleted'] ?? false, // Handle isDeleted field
       deletedAt: json['deleted_at'] != null
           ? DateTime.parse(json['deleted_at'] as String)

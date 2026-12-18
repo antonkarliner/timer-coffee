@@ -4,7 +4,52 @@ import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/visual/color_schemes.dart';
 import 'package:coffee_timer/utils/diary_tags.dart';
 import 'package:coffee_timer/widgets/fields/chip_input.dart';
+import 'package:coffee_timer/widgets/fields/labeled_field.dart';
+import 'package:coffee_timer/widgets/fields/localized_input_formatters.dart';
 import 'package:flutter/material.dart';
+
+/// Keep invalid pastes visible until validation. Filtering them as the user
+/// types could silently save the previous (prefilled) dose or water amount.
+class DiaryAmountField extends StatelessWidget {
+  const DiaryAmountField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.labelInsideField = false,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final bool labelInsideField;
+
+  static final _decimal = localizedNumberInput(decimal: true);
+
+  static double? parse(String? input) {
+    final normalized = _decimal.formatEditUpdate(
+      TextEditingValue.empty,
+      TextEditingValue(text: input?.trim() ?? ''),
+    );
+    final value = double.tryParse(normalized.text);
+    return value != null && value.isFinite && value > 0 ? value : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    return LabeledField(
+      label: label,
+      controller: controller,
+      labelInsideField: labelInsideField,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      validator: (text) {
+        if (text == null || text.trim().isEmpty) {
+          return loc.numericFieldRequiredError;
+        }
+        return parse(text) == null ? loc.numericFieldInvalidNumberError : null;
+      },
+    );
+  }
+}
 
 /// Taste-balance chip row (sour / balanced / bitter) used by the diary's
 /// focused taste editor. Extracted from `brew_detail_sheet.dart` so it can be

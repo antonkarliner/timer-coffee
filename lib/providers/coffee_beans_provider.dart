@@ -83,6 +83,8 @@ class BeanWeightAdjustmentException implements Exception {
   String toString() => 'Bean weight adjustment failed: $cause';
 }
 
+typedef DiaryWeightChange = ({CoffeeBeansModel before, CoffeeBeansModel after});
+
 class CoffeeBeansProvider with ChangeNotifier {
   SupabaseClient get _client =>
       db.accountScope?.client ?? Supabase.instance.client;
@@ -1133,6 +1135,39 @@ class CoffeeBeansProvider with ChangeNotifier {
       );
       return null;
     }
+  }
+
+  /// Called only once the enclosing diary transaction has committed.
+  Future<void> publishDiaryWeightChange(DiaryWeightChange change) =>
+      _syncUpdatedCoffeeBeans(change.before, change.after);
+
+  /// Run inside the same transaction as the diary write.
+  /// Always apply the delta to the latest live bag, preserving intervening
+  /// edits. Missing, deleted and unweighed bags are left untouched.
+  Future<DiaryWeightChange?> writeDiaryWeightChange(
+    String uuid,
+    double grams,
+  ) async {
+    final before = await db.coffeeBeansDao.fetchCoffeeBeansByUuid(uuid);
+    final weight = before?.packageWeightGrams;
+    if (before == null || weight == null || !weight.isFinite || weight < 0) {
+      return null;
+    }
+    final next = (weight + grams).clamp(0.0, double.infinity).toDouble();
+    if (!next.isFinite || next == weight) return null;
+    final updated = before.copyWith(
+      packageWeightGrams: next,
+      versionVector: VersionVector(
+        deviceId,
+        before.versionVectorObject.version + 1,
+      ).toString(),
+    );
+    await db.coffeeBeansDao.updateCoffeeBeans(updated);
+    final after = await db.coffeeBeansDao.fetchCoffeeBeansByUuid(uuid);
+    if (after == null || after.packageWeightGrams != next) {
+      throw StateError('Diary bag weight was not updated');
+    }
+    return (before: before, after: after);
   }
 
   /// Adds weight back to a coffee bean when beans are removed from a brew diary record.

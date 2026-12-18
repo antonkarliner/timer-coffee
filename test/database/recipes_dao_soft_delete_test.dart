@@ -324,23 +324,34 @@ void main() {
     });
   });
 
-  group('_fetchAnyRecipe fallback', () {
-    test('never reattaches a stat to a tombstoned recipe', () async {
-      // FK constraints must be ON so the fallback path actually triggers.
+  group('diary restore', () {
+    test('reports missing parents and keeps exact historical links', () async {
       final fkDb = AppDatabase(NativeDatabase.memory());
       addTearDown(fkDb.close);
       await _seed(fkDb);
       await fkDb.recipesDao.softDeleteRecipe('usr-user-1-imported');
 
-      // References a recipe that does not exist at all, forcing the FK
-      // fallback to pick any live recipe.
-      await fkDb.userStatsDao.insertUserStatWithFallback(
-        _makeStat(recipeId: 'missing-recipe'),
+      final missingRecipe = _makeStat(recipeId: 'missing-recipe');
+      final missingMethod = _makeStat(
+        uuid: 'other-method',
+        recipeId: 'recipe-live',
+        brewingMethodId: 'missing-method',
       );
+      final result = await fkDb.userStatsDao
+          .insertOrUpdateMultipleStatsWithFeedback([
+        _makeStat(uuid: 'history'),
+        missingRecipe,
+        missingMethod,
+        _makeStat(uuid: 'live', recipeId: 'recipe-live'),
+      ]);
 
-      final saved = await fkDb.userStatsDao.fetchStatByUuid('stat-uuid-1');
-      expect(saved, isNotNull);
-      expect(saved!.recipeId, 'recipe-live');
+      expect(result.success, isFalse);
+      expect(result.failedStats, [missingRecipe, missingMethod]);
+      final saved = await fkDb.select(fkDb.userStats).get();
+      expect({for (final row in saved) row.statUuid: row.recipeId}, {
+        'history': 'usr-user-1-imported',
+        'live': 'recipe-live',
+      });
     });
   });
 }

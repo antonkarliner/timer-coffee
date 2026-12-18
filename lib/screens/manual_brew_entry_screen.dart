@@ -15,6 +15,7 @@ import '../widgets/add_coffee_beans_widget.dart';
 import '../app_router.gr.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
+import '../widgets/brew_diary/diary_field_editors.dart';
 import '../widgets/roaster_logo.dart';
 import '../services/roaster_logo_service.dart';
 import '../services/date_time_format_service.dart';
@@ -350,6 +351,7 @@ class _ManualBrewEntryScreenState extends State<ManualBrewEntryScreen> {
   }
 
   Future<void> _saveEntry() async {
+    if (_isSaving) return;
     // Validate selectors manually
     final loc = AppLocalizations.of(context)!;
     bool hasErrors = false;
@@ -363,13 +365,12 @@ class _ManualBrewEntryScreenState extends State<ManualBrewEntryScreen> {
     }
     if (!_formKey.currentState!.validate() || hasErrors) return;
 
+    final coffeeAmount = DiaryAmountField.parse(_coffeeController.text);
+    final waterAmount = DiaryAmountField.parse(_waterController.text);
+    if (coffeeAmount == null || waterAmount == null) return;
     setState(() => _isSaving = true);
 
     try {
-      final coffeeAmount =
-          double.tryParse(_coffeeController.text.replaceAll(',', '.')) ?? 0;
-      final waterAmount =
-          double.tryParse(_waterController.text.replaceAll(',', '.')) ?? 0;
       final grindSize = _grindSizeController.text.trim().isEmpty
           ? null
           : _grindSizeController.text.trim();
@@ -388,24 +389,23 @@ class _ManualBrewEntryScreenState extends State<ManualBrewEntryScreen> {
         context,
         listen: false,
       );
-      final coffeeBeansProvider = Provider.of<CoffeeBeansProvider>(
-        context,
-        listen: false,
-      );
       final trimmedNotes = _notesController.text.trim();
       final savedTags = diaryTagsWithPending(_tags, _tagPendingController.text);
+      final recipe = _selectedRecipe!;
+      final beanUuid = _selectedBeanUuid;
+      final temperature = _waterTemperature;
 
       await userStatProvider.insertUserStat(
-        recipeId: _selectedRecipe!.id,
+        recipeId: recipe.id,
         coffeeAmount: coffeeAmount,
         waterAmount: waterAmount,
         sweetnessSliderPosition: 1,
         strengthSliderPosition: 1,
-        brewingMethodId: _selectedRecipe!.brewingMethodId,
+        brewingMethodId: recipe.brewingMethodId,
         statUuid: statUuid,
-        coffeeBeansUuid: _selectedBeanUuid,
+        coffeeBeansUuid: beanUuid,
         grindSize: grindSize,
-        waterTemp: _waterTemperature,
+        waterTemp: temperature,
         entrySource: 1,
         createdAt: createdAt,
         notes: trimmedNotes.isEmpty ? null : trimmedNotes,
@@ -415,23 +415,15 @@ class _ManualBrewEntryScreenState extends State<ManualBrewEntryScreen> {
       AnalyticsService.maybeInstance?.track(
         'manual_brew_logged',
         properties: {
-          'brewing_method_id': _selectedRecipe!.brewingMethodId,
-          'has_bean': _selectedBeanUuid != null,
+          'brewing_method_id': recipe.brewingMethodId,
+          'has_bean': beanUuid != null,
           'has_grind': grindSize != null,
-          'has_temp': _waterTemperature != null,
+          'has_temp': temperature != null,
           'has_rating': false,
           'has_notes': trimmedNotes.isNotEmpty,
           'has_tags': savedTags.isNotEmpty,
         },
       );
-
-      // Update bean weight if beans selected
-      if (_selectedBeanUuid != null && coffeeAmount > 0) {
-        await coffeeBeansProvider.updateBeanWeightAfterBrew(
-          _selectedBeanUuid!,
-          coffeeAmount,
-        );
-      }
 
       if (mounted) {
         ScaffoldMessenger.of(
@@ -554,52 +546,21 @@ class _ManualBrewEntryScreenState extends State<ManualBrewEntryScreen> {
                         // Coffee and Water amounts
                         if (_selectedRecipe != null) ...[
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: LabeledField(
+                                child: DiaryAmountField(
                                   label: loc.coffeeamount,
                                   controller: _coffeeController,
                                   labelInsideField: true,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                  validator: (value) {
-                                    if (value == null || value.isEmpty) {
-                                      return loc.coffeeamount;
-                                    }
-                                    if (double.tryParse(
-                                          value.replaceAll(',', '.'),
-                                        ) ==
-                                        null) {
-                                      return loc.coffeeamount;
-                                    }
-                                    return null;
-                                  },
                                 ),
                               ),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: AppSpacing.base),
                               Expanded(
-                                child: LabeledField(
+                                child: DiaryAmountField(
                                   label: loc.wateramount,
                                   controller: _waterController,
                                   labelInsideField: true,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                  validator: (value) {
-                                    if (value == null || value.isEmpty) {
-                                      return loc.wateramount;
-                                    }
-                                    if (double.tryParse(
-                                          value.replaceAll(',', '.'),
-                                        ) ==
-                                        null) {
-                                      return loc.wateramount;
-                                    }
-                                    return null;
-                                  },
                                 ),
                               ),
                             ],

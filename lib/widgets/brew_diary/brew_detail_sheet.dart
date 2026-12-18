@@ -10,6 +10,7 @@ import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/brew_markdown_export_service.dart';
 import 'package:coffee_timer/services/haptics_service.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
+import 'package:coffee_timer/utils/app_logger.dart';
 import 'package:coffee_timer/utils/diary_tags.dart';
 import 'package:coffee_timer/utils/grind_suggestions.dart';
 import 'package:coffee_timer/utils/icon_utils.dart';
@@ -599,40 +600,27 @@ class _BrewDetailSheetState extends State<BrewDetailSheet> {
     );
     if (confirmed != true || !mounted) return;
 
-    // Captured before the awaits: the weight return and the stat deletion
-    // must both complete even if the sheet is dismissed mid-flight —
-    // otherwise the bean weight is refunded but the stat survives.
+    // The sheet may be dismissed while the transaction is in flight.
     final messenger = ScaffoldMessenger.of(context);
-    final coffeeBeansProvider = context.read<CoffeeBeansProvider>();
     final userStatProvider = context.read<UserStatProvider>();
-    if (_entry.coffeeBeansUuid != null) {
-      final newWeight = await coffeeBeansProvider
-          .updateBeanWeightAfterBrewModification(
-            _entry.coffeeBeansUuid!,
-            _entry.coffeeAmount,
-          );
-      if (newWeight != null && mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              loc.beansWeightAddedBack(
-                _entry.coffeeAmount.toString(),
-                _entry.beanName ?? '',
-                newWeight.toStringAsFixed(1),
-                loc.unitGramsShort,
-              ),
-            ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
-    }
-    // Captured before the awaits: read after `deleteUserStat` only from
-    // locals — this State can be disposed (sheet dismissed) mid-flight.
-    final statUuid = _entry.statUuid;
     final entrySource = _entry.entrySource;
     final onUndo = widget.onUndo;
-    await userStatProvider.deleteUserStat(statUuid);
+    final DiaryDeletion deletion;
+    try {
+      deletion = await userStatProvider.deleteDiaryEntry(_entry.statUuid);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Could not delete diary entry',
+        errorObject: error,
+        stackTrace: stackTrace,
+      );
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(loc.unexpectedErrorOccurred)),
+        );
+      }
+      return;
+    }
     AnalyticsService.maybeInstance?.track(
       'diary_entry_deleted',
       properties: {'entry_source': diaryEntrySourceLabel(entrySource)},
@@ -642,13 +630,38 @@ class _BrewDetailSheetState extends State<BrewDetailSheet> {
     // the awaits above stays valid after this element is popped — a fresh
     // ScaffoldMessenger.of(context) here would not be.
     if (mounted) Navigator.of(context).pop(true);
+    final refund = deletion.refund;
+    if (refund != null && messenger.mounted) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            loc.beansWeightAddedBack(
+              _amount(refund.grams),
+              refund.name,
+              refund.newWeight.toStringAsFixed(1),
+              loc.unitGramsShort,
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
     showUndoSnackBar(
       messenger,
       message: loc.entryDeleted,
       undoLabel: loc.undo,
       entity: UndoEntityType.diary,
       onUndo: () async {
-        await userStatProvider.restoreUserStat(statUuid);
+        try {
+          await userStatProvider.undoDiaryDeletion(deletion);
+        } catch (_) {
+          if (messenger.mounted) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(loc.unexpectedErrorOccurred)),
+            );
+          }
+          rethrow;
+        }
         onUndo?.call();
       },
     );
@@ -1290,6 +1303,7 @@ class _FocusedEditDialog<T> extends StatefulWidget {
     required this.initialValue,
     required this.bodyBuilder,
     required this.onSave,
+    this.readValidatedValue,
     this.clearValue,
     this.saveLabel,
   });
@@ -1298,6 +1312,7 @@ class _FocusedEditDialog<T> extends StatefulWidget {
   final T initialValue;
   final _FocusedBodyBuilder<T> bodyBuilder;
   final Future<void> Function(T value) onSave;
+  final T? Function()? readValidatedValue;
   final T? clearValue;
 
   /// Confirm-button label override. Defaults to [AppLocalizations.save].
@@ -1322,6 +1337,13 @@ class _FocusedEditDialogState<T> extends State<_FocusedEditDialog<T>> {
 
   Future<void> _save() async {
     if (_saving) return;
+    final readValue = widget.readValidatedValue;
+    if (readValue != null) {
+      final validated = readValue();
+      if (validated == null) return;
+      _value = validated;
+      FocusScope.of(context).unfocus();
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -1360,7 +1382,7 @@ class _FocusedEditDialogState<T> extends State<_FocusedEditDialog<T>> {
       onPressed: _saving ? null : _save,
     );
 
-    return AlertDialog(
+    final dialog = AlertDialog(
       scrollable: true,
       insetPadding: const EdgeInsets.all(AppSpacing.lg),
       shape: RoundedRectangleBorder(
@@ -1426,6 +1448,11 @@ class _FocusedEditDialogState<T> extends State<_FocusedEditDialog<T>> {
         ],
       ),
     );
+    if (widget.readValidatedValue == null) return dialog;
+    return PopScope(
+      canPop: !_saving,
+      child: AbsorbPointer(absorbing: _saving, child: dialog),
+    );
   }
 }
 
@@ -1445,41 +1472,53 @@ class _AmountDialog extends StatefulWidget {
 }
 
 class _AmountDialogState extends State<_AmountDialog> {
-  late double _coffeeAmount = widget.coffeeAmount;
-  late double _waterAmount = widget.waterAmount;
+  final _formKey = GlobalKey<FormState>();
+  late final _coffee = TextEditingController(
+    text: widget.coffeeAmount.toString(),
+  );
+  late final _water = TextEditingController(
+    text: widget.waterAmount.toString(),
+  );
+
+  @override
+  void dispose() {
+    _coffee.dispose();
+    _water.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     return _FocusedEditDialog<(double, double)>(
       title: loc.brewDiaryEditAmounts,
-      initialValue: (_coffeeAmount, _waterAmount),
-      bodyBuilder: (context, value, onChanged, error) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          NumericTextField(
-            key: const Key('focusedCoffeeAmountInput'),
-            label: loc.coffeeamount,
-            initialValue: value.$1,
-            allowDecimal: true,
-            onChanged: (next) {
-              _coffeeAmount = next ?? value.$1;
-              onChanged((_coffeeAmount, _waterAmount));
-            },
-          ),
-          const SizedBox(height: AppSpacing.fieldGap),
-          NumericTextField(
-            key: const Key('focusedWaterAmountInput'),
-            label: loc.wateramount,
-            initialValue: value.$2,
-            allowDecimal: true,
-            helperText: error,
-            onChanged: (next) {
-              _waterAmount = next ?? value.$2;
-              onChanged((_coffeeAmount, _waterAmount));
-            },
-          ),
-        ],
+      initialValue: (widget.coffeeAmount, widget.waterAmount),
+      readValidatedValue: () {
+        if (!_formKey.currentState!.validate()) return null;
+        return (
+          DiaryAmountField.parse(_coffee.text)!,
+          DiaryAmountField.parse(_water.text)!,
+        );
+      },
+      bodyBuilder: (context, value, onChanged, error) => Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DiaryAmountField(
+              key: const Key('focusedCoffeeAmountInput'),
+              label: loc.coffeeamount,
+              controller: _coffee,
+            ),
+            const SizedBox(height: AppSpacing.fieldGap),
+            DiaryAmountField(
+              key: const Key('focusedWaterAmountInput'),
+              label: loc.wateramount,
+              controller: _water,
+            ),
+            if (error != null) _InlineError(error),
+          ],
+        ),
       ),
       onSave: widget.onSave,
     );

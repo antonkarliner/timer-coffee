@@ -260,6 +260,58 @@ void main() {
     expect(find.byKey(const Key('editGrindButton')), findsOneWidget);
   });
 
+  testWidgets(
+    'manual edits reject invalid text and persist localized quantities once',
+    (tester) async {
+      final harness = await _WidgetHarness.create(beanAWeight: 85);
+      addTearDown(harness.close);
+      await harness.pump(tester, _entry.copyWith(entrySource: 1));
+      await tester.tap(find.byKey(const Key('editAmountsButton')));
+      await tester.pumpAndSettle();
+      final coffee = find.byKey(const Key('focusedCoffeeAmountInput'));
+      final water = find.byKey(const Key('focusedWaterAmountInput'));
+      final save = find.byKey(const Key('focusedSaveButton'));
+      for (final (dose, volume) in [
+        ('', '250'),
+        ('0', '250'),
+        ('-15', '250'),
+        ('15g', '250'),
+        ('15', 'NaN'),
+        ('15', ''),
+        ('15', '۰'),
+        ('15', 'Infinity'),
+      ]) {
+        await tester.enterText(coffee, dose);
+        await tester.enterText(water, volume);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(save, findsOneWidget);
+        expect(harness.stats.amountCalls, 0);
+      }
+      expect(await harness.weight('bean-1'), 85);
+      expect((await harness.stat()).coffeeAmount, 15);
+
+      await tester.enterText(coffee, '۱۶,۵');
+      await tester.enterText(water, '٢٥١٫٥');
+      harness.stats.amountGate = Completer<void>();
+      await tester.tap(save);
+      await tester.pump();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(save, findsOneWidget);
+      harness.stats.amountGate!.complete();
+      await tester.pumpAndSettle();
+      expect(harness.stats.amountCalls, 1);
+      expect(await harness.weight('bean-1'), 83.5);
+      final saved = await harness.stat();
+      expect(saved.coffeeAmount, 16.5);
+      expect(saved.waterAmount, 251.5);
+      expect(find.text('16.5 g → 251.5 g'), findsOneWidget);
+    },
+  );
+
   testWidgets('focused saves call only their matching provider mutation', (
     tester,
   ) async {
@@ -908,6 +960,7 @@ class _RecordingUserStatProvider extends UserStatProvider {
   int tagsCalls = 0;
   bool failRating = false;
   bool failBean = false;
+  Completer<void>? amountGate;
   Completer<void>? ratingGate;
   Completer<void>? beanGate;
 
@@ -926,6 +979,7 @@ class _RecordingUserStatProvider extends UserStatProvider {
     required double waterAmount,
   }) async {
     amountCalls++;
+    await amountGate?.future;
     await super.updateDiaryAmounts(
       statUuid: statUuid,
       coffeeAmount: coffeeAmount,

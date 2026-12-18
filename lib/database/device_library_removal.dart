@@ -5,6 +5,7 @@ import '../recap/album_reset.dart';
 import '../recap/fig_reminders.dart';
 import '../services/local_notification_scheduler_service.dart';
 import '../utils/app_logger.dart';
+import '../utils/diary_revision.dart';
 import 'account_data_store.dart';
 import 'extensions.dart';
 
@@ -73,6 +74,14 @@ extension DeviceLibraryRemoval on AccountDataStore {
     }
 
     try {
+      // Two offline edits can share a version. Verify every synced diary
+      // field before reporting that this device's copy is backed up.
+      const diaryFields =
+          'stat_uuid,recipe_id,coffee_amount,water_amount,sweetness_slider_position,'
+          'strength_slider_position,brewing_method_id,created_at,notes,beans,roaster,'
+          'rating,coffee_beans_id,is_marked,coffee_beans_uuid,grind_size,tds_percent,'
+          'extraction_yield_percent,water_temp,taste_balance,entry_source,tags,'
+          'version_vector,is_deleted,deleted_at';
       const preferenceFields =
           'recipe_id,last_used,is_favorite,sweetness_slider_position,'
           'strength_slider_position,coffee_chronicler_slider_position,custom_coffee_amount,'
@@ -84,11 +93,10 @@ extension DeviceLibraryRemoval on AccountDataStore {
             .get()
             .then((rows) => rows.length),
         check(
-          localQuery:
-              'SELECT stat_uuid, version_vector, is_deleted FROM user_stats',
+          localQuery: 'SELECT $diaryFields FROM user_stats',
           remoteTable: 'user_stats',
           id: 'stat_uuid',
-          columns: 'stat_uuid,version_vector,is_deleted',
+          columns: diaryFields,
         ),
         check(
           localQuery:
@@ -190,6 +198,7 @@ extension DeviceLibraryRemoval on AccountDataStore {
       )..where((r) => r.recipeId.isInQuery(customIds))).go();
       await (db.delete(db.recipes)..where((r) => r.id.like('usr-%'))).go();
     });
+    clearDiaryReviews(db);
     final scope = db.accountScope;
     if (scope != null) {
       await FigReminders(
@@ -220,7 +229,10 @@ extension DeviceLibraryRemoval on AccountDataStore {
 
 bool _matchesCloudField(String key, Object? local, Object? remote) {
   if (local is int && remote is bool) return local == (remote ? 1 : 0);
-  if (key == 'last_used' || key == 'last_modified') {
+  if (key == 'last_used' ||
+      key == 'last_modified' ||
+      key == 'created_at' ||
+      key == 'deleted_at') {
     if (local is int && remote is String) {
       // Zone-less cloud timestamps are UTC, as in the sync code.
       try {

@@ -32,14 +32,11 @@ void main() {
     expect(await harness.weight(), 80);
     expect((await harness.stat())!.coffeeAmount, 20);
 
-    final savedDose = (await harness.stat())!.coffeeAmount;
-    await harness.beans.updateBeanWeightAfterBrewModification(
-      _Harness.beanUuid,
-      savedDose,
-    );
-    await harness.stats.deleteUserStat(_Harness.statUuid);
-
+    final deletion = await harness.stats.deleteDiaryEntry(_Harness.statUuid);
+    expect(deletion.refund?.grams, 20);
     expect(await harness.weight(), 100);
+    await harness.stats.undoDiaryDeletion(deletion);
+    expect(await harness.weight(), 80);
   });
 
   test('deleting a bean keeps its UUID on existing diary entries', () async {
@@ -80,14 +77,126 @@ void main() {
     expect(await harness.weight(), 90);
     expect((await harness.stat())!.coffeeAmount, 10);
 
-    final savedDose = (await harness.stat())!.coffeeAmount;
-    await harness.beans.updateBeanWeightAfterBrewModification(
-      _Harness.beanUuid,
-      savedDose,
-    );
-    await harness.stats.deleteUserStat(_Harness.statUuid);
-
+    final deletion = await harness.stats.deleteDiaryEntry(_Harness.statUuid);
+    expect(deletion.refund?.grams, 10);
     expect(await harness.weight(), 100);
+    await harness.stats.undoDiaryDeletion(deletion);
+    expect(await harness.weight(), 90);
+  });
+
+  test('Undo uses the edited bag, ignores duplicates and cannot undo a later deletion', () async {
+    final harness = await _Harness.create(packageWeight: 85);
+    addTearDown(harness.close);
+    final stats = harness.stats;
+    final first = await stats.deleteDiaryEntry(_Harness.statUuid);
+    expect(await harness.weight(), 100);
+    await harness.beans.updateCoffeeBeans(
+      (await harness.bean())!.copyWith(
+        name: 'Renamed',
+        isFavorite: true,
+        packageWeightGrams: 92,
+      ),
+    );
+    await Future.wait([
+      stats.undoDiaryDeletion(first),
+      stats.undoDiaryDeletion(first),
+    ]);
+    final edited = (await harness.bean())!;
+    expect(edited.name, 'Renamed');
+    expect(edited.isFavorite, isTrue);
+    expect(edited.packageWeightGrams, 77);
+    final second = await stats.deleteDiaryEntry(_Harness.statUuid);
+    await stats.undoDiaryDeletion(first);
+    expect(await harness.weight(), 92);
+    expect(await harness.stat(), isNull);
+    await stats.undoDiaryDeletion(second);
+    expect(await harness.weight(), 77);
+    expect((await harness.stat())!.coffeeBeansUuid, _Harness.beanUuid);
+  });
+
+  test('no deduction when tracking starts after deletion or an archived bag returns', () async {
+    for (final archived in [false, true]) {
+      final harness = await _Harness.create(
+        packageWeight: archived ? 85 : null,
+      );
+      addTearDown(harness.close);
+      if (archived) await harness.beans.deleteCoffeeBeans(_Harness.beanUuid);
+      final deletion = await harness.stats.deleteDiaryEntry(_Harness.statUuid);
+      expect(deletion.refund, isNull);
+      if (archived) {
+        expect(await harness.bean(), isNull);
+        await harness.beans.restoreCoffeeBeans(_Harness.beanUuid);
+      } else {
+        await harness.beans.updateCoffeeBeans(
+          (await harness.bean())!.copyWith(packageWeightGrams: 85),
+        );
+      }
+      await harness.stats.undoDiaryDeletion(deletion);
+      expect(await harness.weight(), 85);
+      expect((await harness.stat())!.coffeeBeansUuid, _Harness.beanUuid);
+    }
+  });
+
+  test(
+    'failed stat writes roll back both directions and retry deducts once',
+    () async {
+      final harness = await _Harness.create(packageWeight: 85);
+      addTearDown(harness.close);
+      final initial = await harness.bean();
+      final stats = harness.stats;
+      var notifications = 0;
+      stats.addListener(() => notifications++);
+      harness.beans.addListener(() => notifications++);
+      await harness.installFailingStatTrigger();
+      await expectLater(
+        stats.deleteDiaryEntry(_Harness.statUuid),
+        throwsA(anything),
+      );
+      expect(await harness.bean(), initial);
+      expect(await harness.stat(), isNotNull);
+      expect(notifications, 0);
+      await harness.db.customStatement(
+        'DROP TRIGGER fail_diary_bean_stat_update',
+      );
+      final deletion = await stats.deleteDiaryEntry(_Harness.statUuid);
+      final refunded = await harness.bean();
+      expect(refunded!.packageWeightGrams, 100);
+      expect(notifications, 2);
+      await harness.installFailingStatTrigger();
+      await expectLater(stats.undoDiaryDeletion(deletion), throwsA(anything));
+      expect(await harness.bean(), refunded);
+      expect(await harness.stat(), isNull);
+      expect(notifications, 2);
+      await harness.db.customStatement(
+        'DROP TRIGGER fail_diary_bean_stat_update',
+      );
+      await stats.undoDiaryDeletion(deletion);
+      expect(await harness.weight(), 85);
+      expect(notifications, 4);
+    },
+  );
+
+  test('failed bag edits cannot leave a deleted or restored brew', () async {
+    final harness = await _Harness.create(packageWeight: 85);
+    addTearDown(harness.close);
+    final stats = harness.stats;
+    Future<void> rejectBagWrite() => harness.db.customStatement('''
+      CREATE TRIGGER reject_bag BEFORE UPDATE ON coffee_beans
+      BEGIN SELECT RAISE(FAIL, 'bag write failed'); END;
+    ''');
+    await rejectBagWrite();
+    await expectLater(
+      stats.deleteDiaryEntry(_Harness.statUuid),
+      throwsA(anything),
+    );
+    expect(await harness.weight(), 85);
+    expect(await harness.stat(), isNotNull);
+    await harness.db.customStatement('DROP TRIGGER reject_bag');
+    final deletion = await stats.deleteDiaryEntry(_Harness.statUuid);
+    await rejectBagWrite();
+    await expectLater(stats.undoDiaryDeletion(deletion), throwsA(anything));
+    expect(await harness.weight(), 100);
+    expect(await harness.stat(), isNull);
   });
 
   test('same dose skips bean write and notifies stat listeners once', () async {
