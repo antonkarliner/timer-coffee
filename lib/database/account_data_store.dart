@@ -274,11 +274,21 @@ class AccountDataStore extends ChangeNotifier {
     return _open(partitionId, null);
   }
 
-  bool _isClaimedOfflinePartition(String partitionId) => prefs.getKeys().any(
-    (key) =>
-        key.startsWith(_offlineHandoffPrefix) &&
-        prefs.getString(key) == partitionId,
-  );
+  /// A pending handoff makes openCurrent allocate a different guest library.
+  static bool retainsOfflinePartition(SharedPreferences prefs, String id) =>
+      id.startsWith('offline:') &&
+      prefs.get(_offlineKey) == id &&
+      !_hasOfflineHandoff(prefs, id);
+
+  bool _isClaimedOfflinePartition(String partitionId) =>
+      _hasOfflineHandoff(prefs, partitionId);
+
+  static bool _hasOfflineHandoff(SharedPreferences prefs, String partitionId) =>
+      prefs.getKeys().any(
+        (key) =>
+            key.startsWith(_offlineHandoffPrefix) &&
+            prefs.getString(key) == partitionId,
+      );
 
   Future<void> startAnonymousSession() => _anonymousStartup ??=
       _claimOfflinePartition().whenComplete(() => _anonymousStartup = null);

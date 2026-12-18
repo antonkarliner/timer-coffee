@@ -4,10 +4,13 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/coffee_beans_model.dart';
+import 'package:coffee_timer/recap/preview.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
+import 'package:coffee_timer/services/local_notification_manager.dart';
 import 'package:coffee_timer/services/notification_image_helper.dart';
 import 'package:coffee_timer/services/notification_service.dart';
 import 'package:coffee_timer/services/notification_settings_service.dart';
@@ -15,6 +18,23 @@ import 'package:coffee_timer/services/roaster_contribution_service.dart';
 import 'package:coffee_timer/services/roaster_directory_service.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
 import 'package:coffee_timer/utils/app_logger.dart';
+
+extension _ReminderLibrary on AppDatabase {
+  bool get activeLibrary => accountScope?.isLocalLibraryActive ?? true;
+  String get reminderOwner => accountScope?.partitionId ?? 'local';
+  String reminderKey(String key) => '$key.$reminderOwner';
+
+  // Keep the ID used by earlier builds so editing or removing a reservation
+  // also replaces or cancels an already pending OS request.
+  int get januaryAlarm =>
+      januaryAlarmBase +
+      (accountScope?.databaseName.codeUnits.fold<int>(
+            0,
+            (v, c) => (v * 31 + c) & 0x00ffffff,
+          ) ??
+          0);
+  String get januaryKey => reminderKey('notif_january_2027.$januaryAlarm');
+}
 
 class LocalNotificationSchedulerService {
   static final LocalNotificationSchedulerService instance =
@@ -117,6 +137,7 @@ class LocalNotificationSchedulerService {
   // of truth for materialize; at most one pending reminder exists at a time —
   // setting a new one overwrites.
   static const _keyBrewLaterScheduled = 'notif_brew_later_v1';
+  static const _keyOwner = 'notif_active_library';
 
   // --- Milestone thresholds ---
   static const _milestoneThresholds = [10, 25, 50, 100, 250, 500];
@@ -136,12 +157,17 @@ class LocalNotificationSchedulerService {
   static final List<int> testCancelledIds = [];
 
   Future<void> _beanReviewOperationTail = Future<void>.value();
+  Future<void> _januaryTail = Future<void>.value();
+  AppDatabase? _activeDatabase;
+  Future<void>? _cancelling;
 
   @visibleForTesting
   static void resetTestState() {
     testScheduled.clear();
     testCancelledIds.clear();
     instance._beanReviewOperationTail = Future<void>.value();
+    instance._januaryTail = Future<void>.value();
+    instance._activeDatabase = null;
   }
 
   /// Idempotent reschedule: cancels all engagement notifications, then
@@ -154,14 +180,20 @@ class LocalNotificationSchedulerService {
   }) async {
     var secondBrewScheduled = false;
     try {
-      if (!testMode && !await _canSchedule()) {
+      if (!database.activeLibrary) return (secondBrewScheduled: false);
+      _activeDatabase = database;
+      final prefs = await SharedPreferences.getInstance();
+      await _discardUnownedReminders(prefs);
+      if (!await _canSchedule()) {
         return (secondBrewScheduled: false);
       }
 
-      await _cancelAll();
+      if (!database.activeLibrary) return (secondBrewScheduled: false);
+      await _claimLibrary(prefs, database);
+      await _cancelAll(database);
+      if (!database.activeLibrary) return (secondBrewScheduled: false);
 
       final l10n = lookupAppLocalizations(Locale(locale));
-      final prefs = await SharedPreferences.getInstance();
       final userStatsDao = UserStatsDao(database);
       final coffeeBeansDao = CoffeeBeansDao(database);
       final recipesDao = RecipesDao(database);
@@ -190,8 +222,9 @@ class LocalNotificationSchedulerService {
             settings, coffeeBeansDao, userStatsDao, l10n, prefs),
         _scheduleBeanReviewNudges(
             settings, coffeeBeansDao, userStatsDao, l10n, prefs),
-        _materializeRoasterContribNudges(l10n: l10n),
+        _materializeRoasterContribNudges(database: database, l10n: l10n),
         _materializeBrewLater(userStatsDao, l10n),
+        _restoreJanuary(database, l10n, prefs),
         _scheduleSecondBrewReminder(
           userStatsDao,
           recipesDao,
@@ -218,28 +251,128 @@ class LocalNotificationSchedulerService {
   // ---------------------------------------------------------------------------
 
   Future<bool> _canSchedule() async {
+    if (testMode) {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(KEY_MASTER_ENABLED) ?? true;
+    }
     final service = NotificationService.instance;
     if (!service.isInitialized) return false;
     return await service.settings.isMasterEnabled();
   }
 
-  /// Remove only engagement reminders; brewing timers use other IDs.
-  Future<void> cancelEngagementReminders() async {
+  Future<Set<int>?> _pendingAlarmIds({String? matchingPayload}) async {
+    if (!testMode) {
+      return NotificationService.instance.pendingLocalAlarmIds(
+        matchingPayload: matchingPayload,
+      );
+    }
+    return {
+      for (final request in testScheduled)
+        if (matchingPayload == null || request.payload == matchingPayload)
+          request.id,
+    };
+  }
+
+  // Old entries contain private names but no reliable indication of who
+  // saved them. Never assign them to whoever opens the app after an update.
+  Future<void> _discardUnownedReminders(SharedPreferences prefs) async {
+    final brew = prefs.containsKey(_keyBrewLaterScheduled);
+    final roasters = prefs.containsKey(_keyRoasterContribScheduled);
+    if (!brew && !roasters && prefs.containsKey(_keyOwner)) return;
+
+    // Older builds could remove a preference before cancelling the OS
+    // request. Clear orphaned slots even if no library ever finishes opening.
+    final pending = await _pendingAlarmIds();
     for (final id in _allIds) {
+      final owner = prefs.getString(_keyOwner);
+      final legacyBrew = brew &&
+          id == _idBrewLater &&
+          !prefs.containsKey('$_keyBrewLaterScheduled.$owner');
+      final legacyRoaster = roasters &&
+          _roasterContribNudgeIds.contains(id) &&
+          !prefs.containsKey('$_keyRoasterContribScheduled.$owner');
+      if (legacyBrew ||
+          legacyRoaster ||
+          (owner == null && (pending?.contains(id) ?? true))) {
+        await _cancelNotification(id);
+      }
+    }
+    if (brew) await prefs.remove(_keyBrewLaterScheduled);
+    if (roasters) await prefs.remove(_keyRoasterContribScheduled);
+  }
+
+  Future<void> _claimLibrary(SharedPreferences prefs, AppDatabase db) async {
+    await _cancelling;
+    if (!db.activeLibrary) return;
+    final old = prefs.getString(_keyOwner);
+    if (old == db.reminderOwner) return;
+    if (old != null) await cancelEngagementReminders();
+    if (db.activeLibrary) await prefs.setString(_keyOwner, db.reminderOwner);
+  }
+
+  /// Runs before opening a partition, even if the new one never finishes
+  /// loading. A lost session that retains the library is not a departure.
+  Future<void> releaseInactiveLibrary(
+    SharedPreferences prefs,
+    String? localOwnerId,
+  ) async {
+    if (_activeDatabase?.activeLibrary == false) _activeDatabase = null;
+    await _discardUnownedReminders(prefs);
+    final old = prefs.getString(_keyOwner);
+    if (old == null) return;
+    final retained = localOwnerId == null
+        ? AccountDataStore.retainsOfflinePartition(prefs, old)
+        : old == 'user:$localOwnerId';
+    if (retained) return;
+    await cancelEngagementReminders();
+    if (prefs.getString(_keyOwner) == old) await prefs.remove(_keyOwner);
+  }
+
+  Future<void> forgetLibrary(SharedPreferences prefs, AppDatabase db) async {
+    await _discardUnownedReminders(prefs);
+    await _cancelNotification(db.januaryAlarm);
+    for (final id in _allIds) {
+      if (prefs.getString(_keyOwner) != db.reminderOwner) return;
+      await _cancelNotification(id);
+    }
+    // The removal transaction clears this partition’s suffixed preferences.
+    if (prefs.getString(_keyOwner) == db.reminderOwner) {
+      await prefs.remove(_keyOwner);
+    }
+  }
+
+  /// Remove only engagement reminders; brewing timers use other IDs.
+  Future<void> cancelEngagementReminders() => _cancelling ??=
+      _cancelEngagementReminders().whenComplete(() {
+        _cancelling = null;
+      });
+
+  Future<void> _cancelEngagementReminders() async {
+    final pending = testMode
+        ? testScheduled.map((call) => call.id).where(isJanuaryAlarm)
+        : await NotificationService.instance.pendingJanuaryAlarms();
+    final prefs = await SharedPreferences.getInstance();
+    final ids = <int>{..._allIds, ...pending};
+    for (final key in prefs.getKeys().where(
+      (k) => k.startsWith('notif_january_2027.'),
+    )) {
+      final id = int.tryParse(key.split('.')[1]);
+      if (id != null && isJanuaryAlarm(id)) ids.add(id);
+    }
+    for (final id in ids) {
       await _cancelNotification(id);
     }
   }
 
-  Future<void> _cancelAll() async {
-    final beanReviewCancellation =
-        _enqueueBeanReviewOperation(_cancelBeanReviewNudges);
+  Future<void> _cancelAll(AppDatabase database) async {
+    final beanReviewCancellation = _enqueueBeanReviewOperation(() async {
+      if (database.activeLibrary) await _cancelBeanReviewNudges();
+    });
 
-    if (!testMode) {
-      final service = NotificationService.instance;
-      for (final id in _allIds) {
-        if (_beanReviewNudgeIds.contains(id)) continue;
-        await service.cancelNotification(id);
-      }
+    for (final id in _allIds) {
+      if (!database.activeLibrary) break;
+      if (_beanReviewNudgeIds.contains(id)) continue;
+      await _cancelNotification(id);
     }
     await beanReviewCancellation;
   }
@@ -252,6 +385,7 @@ class LocalNotificationSchedulerService {
   }
 
   Future<bool> _schedule({
+    AppDatabase? database,
     required int id,
     required String title,
     required String body,
@@ -259,20 +393,28 @@ class LocalNotificationSchedulerService {
     String? payload,
     String? imagePath,
   }) async {
-    if (at.isBefore(DateTime.now())) return false;
+    if (database?.activeLibrary == false || !at.isAfter(DateTime.now())) {
+      return false;
+    }
     if (testMode) {
       testScheduled.removeWhere((call) => call.id == id);
       testScheduled.add((id: id, payload: payload));
       return true;
     }
-    return NotificationService.instance.scheduleLocalNotification(
-      id: id,
-      title: title,
-      body: body,
-      scheduledDate: at,
-      payload: payload,
-      imagePath: imagePath,
-    );
+    final accepted = await NotificationService.instance
+        .scheduleLocalNotification(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: at,
+          payload: payload,
+          imagePath: imagePath,
+        );
+    if (accepted && database?.activeLibrary == false) {
+      await _cancelNotification(id);
+      return false;
+    }
+    return accepted;
   }
 
   Future<void> _cancelNotification(int id) async {
@@ -368,6 +510,7 @@ class LocalNotificationSchedulerService {
       ];
       final i = rng.nextInt(reminderTitles.length);
       await _schedule(
+        database: dao.db,
         id: _idBrewReminder,
         title: reminderTitles[i],
         body: reminderBodies[i],
@@ -389,6 +532,7 @@ class LocalNotificationSchedulerService {
       ];
       final j = rng.nextInt(escalationTitles.length);
       await _schedule(
+        database: dao.db,
         id: _idBrewEscalation,
         title: escalationTitles[j],
         body: escalationBodies[j],
@@ -421,6 +565,7 @@ class LocalNotificationSchedulerService {
     if (!await _isFirstBrewOldEnough(dao, 5)) return;
 
     await _schedule(
+      database: dao.db,
       id: _idDiscoverBeans,
       title: l10n.notifDiscoverBeansTitle,
       body: l10n.notifDiscoverBeansBody,
@@ -439,6 +584,7 @@ class LocalNotificationSchedulerService {
 
     // Stagger 3 days after beans discovery
     await _schedule(
+      database: dao.db,
       id: _idDiscoverPulse,
       title: l10n.notifDiscoverPulseTitle,
       body: l10n.notifDiscoverPulseBody,
@@ -472,6 +618,7 @@ class LocalNotificationSchedulerService {
 
     await prefs.setInt(_keyLastCelebratedMilestone, milestoneToFire);
     await _schedule(
+      database: dao.db,
       id: _idBrewMilestone,
       title: l10n.notifBrewMilestoneTitle,
       body: l10n.notifBrewMilestoneBody(milestoneToFire),
@@ -538,6 +685,7 @@ class LocalNotificationSchedulerService {
 
     await prefs.setBool(_keyRecipeExploreShown, true);
     await _schedule(
+      database: userStatsDao.db,
       id: _idRecipeExplore,
       title: l10n.notifExploreRecipesTitle(targetMethodName ?? targetMethodId),
       body: l10n.notifExploreRecipesBody(brewedRecipeIds.length),
@@ -566,7 +714,7 @@ class LocalNotificationSchedulerService {
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// Re-arms only the morning reminder. Called when the app returns to the
+  /// Re-arms the morning reminder. Called when the app returns to the
   /// foreground: a warm resume skips [rescheduleAll] (which runs on cold
   /// start), so without this a user who resumes at 07:00 would still get the
   /// 08:30 reminder.
@@ -574,17 +722,121 @@ class LocalNotificationSchedulerService {
     required String locale,
   }) async {
     try {
-      if (!testMode && !await _canSchedule()) return;
+      if (!await _canSchedule()) return;
+      final prefs = await SharedPreferences.getInstance();
+      final l10n = lookupAppLocalizations(Locale(locale));
+      final database = _activeDatabase;
+      if (database != null) {
+        await _restoreJanuary(database, l10n, prefs);
+      }
       await _scheduleMorningReminder(
         NotificationSettingsService.instance,
-        lookupAppLocalizations(Locale(locale)),
-        await SharedPreferences.getInstance(),
+        l10n,
+        prefs,
       );
     } catch (e) {
       AppLogger.error('Failed to reschedule morning reminder on resume',
           errorObject: e);
     }
   }
+
+  // Store the selected wall time without a zone, so a restart or resume
+  // after travel can replace the same alarm at the new local time.
+  Future<DateTime?> januaryReminder(AppDatabase db) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!db.activeLibrary) return null;
+    return DateTime.tryParse(prefs.getString(db.januaryKey) ?? '');
+  }
+
+  // A restore or edit already in progress must finish before the reset
+  // cancels its request. Later edits check the album inside this queue.
+  Future<T> _januaryInOrder<T>(Future<T> Function() work) {
+    final next = _januaryTail.then((_) => work());
+    _januaryTail = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
+
+  Future<void> clearJanuaryReminder(
+    AppDatabase db,
+    SharedPreferences prefs, {
+    required Future<void> Function(int) cancel,
+  }) => _januaryInOrder(() async {
+    if (!db.activeLibrary) throw StateError('Inactive January reminder owner');
+    // Earlier releases scheduled the alarm without saving its date.
+    final id = db.januaryAlarm;
+    await (testMode ? _cancelNotification(id) : cancel(id));
+    if (!db.activeLibrary) throw StateError('Inactive January reminder owner');
+    if (prefs.containsKey(db.januaryKey) && !await prefs.remove(db.januaryKey)) {
+      throw StateError('Could not clear the January reminder');
+    }
+  });
+
+  Future<bool> setJanuaryReminder(
+    AppDatabase db,
+    AppLocalizations l10n,
+    DateTime? at, {
+    Future<bool> Function()? isCurrent,
+  }) => _januaryInOrder(() async {
+    if (previewWildBrews || !db.activeLibrary) return false;
+    try {
+      if (isCurrent != null && !await isCurrent()) return false;
+      final prefs = await SharedPreferences.getInstance();
+      if (!db.activeLibrary) return false;
+      await prefs.remove(db.januaryKey);
+      await _cancelNotification(db.januaryAlarm);
+      if (at == null || !db.activeLibrary || !await _canSchedule()) {
+        return false;
+      }
+      if (!testMode) {
+        final api = NotificationService.instance;
+        if (!await api.hasNotificationPermission &&
+            !await api.requestPermissions()) {
+          return false;
+        }
+      }
+      await _claimLibrary(prefs, db);
+      if (!await _scheduleJanuary(db, l10n, at) || !db.activeLibrary) {
+        return false;
+      }
+      if (await prefs.setString(db.januaryKey, at.toIso8601String())) {
+        return true;
+      }
+      await _cancelNotification(db.januaryAlarm);
+      await prefs.remove(db.januaryKey);
+    } catch (error) {
+      AppLogger.warning('Could not set January reminder', errorObject: error);
+    }
+    return false;
+  });
+
+  Future<bool> _scheduleJanuary(
+    AppDatabase db,
+    AppLocalizations l10n,
+    DateTime at,
+  ) => _schedule(
+    database: db,
+    id: db.januaryAlarm,
+    title: 'Timer.Coffee',
+    body: l10n.wbReady,
+    at: at,
+  );
+
+  Future<void> _restoreJanuary(
+    AppDatabase db,
+    AppLocalizations l10n,
+    SharedPreferences prefs,
+  ) => _januaryInOrder(() async {
+    if (previewWildBrews || !db.activeLibrary) return;
+    final raw = prefs.getString(db.januaryKey);
+    if (raw == null) return;
+    final at = DateTime.tryParse(raw);
+    if (at == null || !at.isAfter(DateTime.now())) {
+      await prefs.remove(db.januaryKey);
+      await _cancelNotification(db.januaryAlarm);
+      return;
+    }
+    await _scheduleJanuary(db, l10n, at);
+  });
 
   Future<void> _scheduleMorningReminder(
     NotificationSettingsService settings,
@@ -677,13 +929,15 @@ class LocalNotificationSchedulerService {
           DateTime(nextSunday.year, nextSunday.month, nextSunday.day, 18, 0);
     }
 
-    await _schedule(
+    final accepted = await _schedule(
+      database: dao.db,
       id: _idWeeklySummary,
       title: l10n.notifWeeklyTitle(brewCount),
       body: l10n.notifWeeklyBody(distinctRecipes),
       at: target,
       payload: '/stats?period=thisWeek',
     );
+    if (!accepted) return;
     await _trackScheduledOnce(
       prefs: prefs,
       key: _keyWeeklyLastTrackedMs,
@@ -937,6 +1191,7 @@ class LocalNotificationSchedulerService {
         ? l10n.notifBeanFreshnessRestBody(beanName)
         : l10n.notifBeanFreshnessIdleBody(beanName);
     await _schedule(
+      database: dao.db,
       id: _idBeanFreshness,
       title: l10n.notifBeanFreshnessTitle,
       body: body,
@@ -998,7 +1253,7 @@ class LocalNotificationSchedulerService {
     try {
       final settings = NotificationSettingsService.instance;
       if (!await settings.isBeanReviewNudgeEnabled()) return;
-      if (!testMode && !await _canSchedule()) return;
+      if (!await _canSchedule()) return;
 
       final coffeeBeansDao = CoffeeBeansDao(database);
       final userStatsDao = UserStatsDao(database);
@@ -1046,7 +1301,7 @@ class LocalNotificationSchedulerService {
     try {
       final settings = NotificationSettingsService.instance;
       if (!await settings.isBeanReviewNudgeEnabled()) return;
-      if (!testMode && !await _canSchedule()) return;
+      if (!await _canSchedule()) return;
 
       final coffeeBeansDao = CoffeeBeansDao(database);
       final userStatsDao = UserStatsDao(database);
@@ -1422,6 +1677,7 @@ class LocalNotificationSchedulerService {
     required CoffeeBeansDao dao,
     required AppLocalizations l10n,
   }) async {
+    if (!dao.db.activeLibrary) return;
     await _cancelBeanReviewNudges();
 
     final prefs = await SharedPreferences.getInstance();
@@ -1455,6 +1711,7 @@ class LocalNotificationSchedulerService {
           : '/beans/${bean.beansUuid}?focus=review';
 
       await _schedule(
+        database: dao.db,
         id: id,
         title: _beanReviewTitleFor(l10n, bean),
         body: l10n.notifBeanReviewNudgeBody,
@@ -1662,7 +1919,7 @@ class LocalNotificationSchedulerService {
     required String locale,
   }) async {
     try {
-      if (!testMode && !await _canSchedule()) return;
+      if (!await _canSchedule()) return;
 
       final coffeeBeansDao = CoffeeBeansDao(database);
       final bean = await coffeeBeansDao.fetchCoffeeBeansByUuid(beansUuid);
@@ -1675,7 +1932,11 @@ class LocalNotificationSchedulerService {
       if (!eligibility.eligible || clusterId == null) return;
 
       final prefs = await SharedPreferences.getInstance();
-      final map = _readRoasterContribScheduled(prefs);
+      if (!database.activeLibrary) return;
+      await _claimLibrary(prefs, database);
+      if (!database.activeLibrary) return;
+      final key = database.reminderKey(_keyRoasterContribScheduled);
+      final map = _readRoasterContribScheduled(prefs, key);
       if (map.containsKey(clusterId)) return; // one-shot per roaster cluster
 
       final fireAt =
@@ -1685,7 +1946,7 @@ class LocalNotificationSchedulerService {
         'beanUuid': beansUuid,
         'f': fireAt.millisecondsSinceEpoch,
       };
-      await prefs.setString(_keyRoasterContribScheduled, jsonEncode(map));
+      await prefs.setString(key, jsonEncode(map));
 
       if (!testMode) {
         AnalyticsService.instance.track(
@@ -1699,7 +1960,7 @@ class LocalNotificationSchedulerService {
       }
 
       final l10n = lookupAppLocalizations(Locale(locale));
-      await _materializeRoasterContribNudges(l10n: l10n);
+      await _materializeRoasterContribNudges(database: database, l10n: l10n);
     } catch (e) {
       AppLogger.error('Failed to schedule roaster contribution nudge',
           errorObject: e);
@@ -1709,21 +1970,38 @@ class LocalNotificationSchedulerService {
   /// Cancels a still-pending roaster-contribution nudge for [clusterId] because
   /// the user resolved it (submitted or dismissed via the in-app card). Drops it
   /// from the scheduled map and, if it hadn't fired yet, emits
-  /// `notification_cancelled`. The stale OS notification is removed on the next
-  /// [rescheduleAll] (materialize also skips resolved clusters). No-op if none
-  /// pending.
+  /// `notification_cancelled`. Slot numbers change when fire times are sorted,
+  /// so match the actual pending bean link rather than guessing its position.
   Future<void> cancelRoasterContribNudge(
     String clusterId, {
+    required AppDatabase? database,
     String reason = 'resolved',
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final map = _readRoasterContribScheduled(prefs);
+      if (database == null || !database.activeLibrary) return;
+      final key = database.reminderKey(_keyRoasterContribScheduled);
+      final map = _readRoasterContribScheduled(prefs, key);
       final raw = map.remove(clusterId);
       if (raw == null) return;
-      await prefs.setString(_keyRoasterContribScheduled, jsonEncode(map));
+      await prefs.setString(key, jsonEncode(map));
 
       final entry = (raw as Map).cast<String, dynamic>();
+      final beanUuid = entry['beanUuid'];
+      final ids = beanUuid is String && beanUuid.isNotEmpty
+          ? await _pendingAlarmIds(
+              matchingPayload: '/beans/$beanUuid?t=roaster_contribution',
+            )
+          : null;
+      // On lookup failure retire the band. Other entries stay in the scoped
+      // map and can be restored by the next reschedule.
+      for (final id in _roasterContribNudgeIds) {
+        if (!database.activeLibrary ||
+            prefs.getString(_keyOwner) != database.reminderOwner) {
+          return;
+        }
+        if (ids == null || ids.contains(id)) await _cancelNotification(id);
+      }
       final fireMs = entry['f'] as int? ?? 0;
       if (fireMs > DateTime.now().millisecondsSinceEpoch && !testMode) {
         AnalyticsService.instance.track(
@@ -1746,13 +2024,17 @@ class LocalNotificationSchedulerService {
   /// across restarts, the same pattern the bean-review nudge uses. Flushes
   /// past-due entries (presumed delivered) and drops resolved clusters.
   Future<void> _materializeRoasterContribNudges({
+    required AppDatabase database,
     required AppLocalizations l10n,
   }) async {
-    await _cancelRoasterContribNudges();
+    if (!database.activeLibrary) return;
+    await _cancelRoasterContribNudges(database);
 
     final now = DateTime.now();
     final prefs = await SharedPreferences.getInstance();
-    final map = _readRoasterContribScheduled(prefs);
+    final key = database.reminderKey(_keyRoasterContribScheduled);
+    final snapshot = prefs.getString(key);
+    final map = _readRoasterContribScheduled(prefs, key);
     if (map.isEmpty) return;
 
     final pending = <({
@@ -1796,8 +2078,9 @@ class LocalNotificationSchedulerService {
       ));
     }
 
-    if (mutated) {
-      await prefs.setString(_keyRoasterContribScheduled, jsonEncode(map));
+    if (!database.activeLibrary) return;
+    if (mutated && prefs.getString(key) == snapshot) {
+      await prefs.setString(key, jsonEncode(map));
     }
 
     // Soonest first so the earliest nudge takes the base ID.
@@ -1817,8 +2100,14 @@ class LocalNotificationSchedulerService {
           AppLogger.debug('Roaster logo resolve failed: $e');
         }
       }
-      await _schedule(
-        id: _idRoasterContribNudgeBase + i,
+      // Dismissal can race the logo download or the OS scheduling call.
+      bool stillPending() =>
+          _readRoasterContribScheduled(prefs, key).containsKey(p.clusterId);
+      if (!stillPending()) continue;
+      final id = _idRoasterContribNudgeBase + i;
+      final accepted = await _schedule(
+        database: database,
+        id: id,
         title: l10n.roasterContributionNotifTitle(
             p.roaster.isNotEmpty ? p.roaster : l10n.roaster),
         body: l10n.roasterContributionNotifBody,
@@ -1826,18 +2115,24 @@ class LocalNotificationSchedulerService {
         payload: '/beans/${p.beanUuid}?t=roaster_contribution',
         imagePath: imagePath,
       );
+      if (accepted && database.activeLibrary && !stillPending()) {
+        await _cancelNotification(id);
+      }
     }
   }
 
-  Future<void> _cancelRoasterContribNudges() async {
-    if (testMode) return;
+  Future<void> _cancelRoasterContribNudges([AppDatabase? database]) async {
     for (final id in _roasterContribNudgeIds) {
-      await NotificationService.instance.cancelNotification(id);
+      if (database?.activeLibrary == false) return;
+      await _cancelNotification(id);
     }
   }
 
-  Map<String, dynamic> _readRoasterContribScheduled(SharedPreferences prefs) {
-    final raw = prefs.getString(_keyRoasterContribScheduled);
+  Map<String, dynamic> _readRoasterContribScheduled(
+    SharedPreferences prefs,
+    String key,
+  ) {
+    final raw = prefs.getString(key);
     if (raw == null || raw.isEmpty) return <String, dynamic>{};
     try {
       return (jsonDecode(raw) as Map).cast<String, dynamic>();
@@ -1859,8 +2154,8 @@ class LocalNotificationSchedulerService {
     DateTime fireAt,
     DateTime setAt,
     String source,
-  })? _readBrewLater(SharedPreferences prefs) {
-    final raw = prefs.getString(_keyBrewLaterScheduled);
+  })? _readBrewLater(SharedPreferences prefs, String key) {
+    final raw = prefs.getString(key);
     if (raw == null || raw.isEmpty) return null;
     try {
       final entry = (jsonDecode(raw) as Map).cast<String, dynamic>();
@@ -1889,6 +2184,7 @@ class LocalNotificationSchedulerService {
   /// one. Returns false (and does nothing) when [fireAt] is not in the future
   /// or, outside test mode, notifications cannot be scheduled.
   Future<bool> setBrewLater({
+    required AppDatabase database,
     required String recipeId,
     required String methodId,
     required DateTime fireAt,
@@ -1898,27 +2194,38 @@ class LocalNotificationSchedulerService {
     DateTime? now,
   }) async {
     final setAt = now ?? DateTime.now();
-    if (!fireAt.isAfter(setAt)) return false;
-    if (!testMode && !await _canSchedule()) return false;
+    if (!fireAt.isAfter(setAt) || !database.activeLibrary) return false;
+    if (!await _canSchedule()) return false;
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyBrewLaterScheduled, jsonEncode({
-      'recipeId': recipeId,
-      'methodId': methodId,
-      'recipeName': recipeName,
-      'fireAtMs': fireAt.millisecondsSinceEpoch,
-      'setAtMs': setAt.millisecondsSinceEpoch,
-      'source': source,
-    }));
-
+    await _claimLibrary(prefs, database);
     final l10n = lookupAppLocalizations(Locale(locale));
-    await _schedule(
+    final accepted = await _schedule(
+      database: database,
       id: _idBrewLater,
       title: l10n.notifBrewLaterTitle(recipeName),
       body: l10n.notifBrewLaterBody,
       at: fireAt,
       payload: '/recipes/$methodId/$recipeId?t=brew_later',
     );
+    if (!accepted || !database.activeLibrary) return false;
+
+    final key = database.reminderKey(_keyBrewLaterScheduled);
+    if (!await prefs.setString(
+      key,
+      jsonEncode({
+        'recipeId': recipeId,
+        'methodId': methodId,
+        'recipeName': recipeName,
+        'fireAtMs': fireAt.millisecondsSinceEpoch,
+        'setAtMs': setAt.millisecondsSinceEpoch,
+        'source': source,
+      }),
+    )) {
+      await prefs.remove(key);
+      if (database.activeLibrary) await _cancelNotification(_idBrewLater);
+      return false;
+    }
 
     AnalyticsService.maybeInstance?.track(
       'notification_scheduled',
@@ -1930,12 +2237,17 @@ class LocalNotificationSchedulerService {
   /// Cancels a still-pending brew-later reminder (e.g. the user started
   /// brewing after all). Removes the entry, cancels OS id [_idBrewLater] and
   /// emits `notification_cancelled`. No-op when nothing is pending.
-  Future<void> cancelBrewLater({required String reason}) async {
+  Future<void> cancelBrewLater({
+    required AppDatabase database,
+    required String reason,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    final entry = _readBrewLater(prefs);
+    if (!database.activeLibrary) return;
+    final key = database.reminderKey(_keyBrewLaterScheduled);
+    final entry = _readBrewLater(prefs, key);
     if (entry == null) return;
-    await prefs.remove(_keyBrewLaterScheduled);
-    await _cancelNotification(_idBrewLater);
+    await prefs.remove(key);
+    if (database.activeLibrary) await _cancelNotification(_idBrewLater);
     AnalyticsService.maybeInstance?.track(
       'notification_cancelled',
       properties: {'notification_type': 'brew_later', 'reason': reason},
@@ -1945,13 +2257,15 @@ class LocalNotificationSchedulerService {
   /// The pending reminder, as long as its fire time is still in the future.
   /// Corrupt entries read as absent and are removed.
   Future<({String recipeId, String methodId, DateTime fireAt})?>
-      pendingBrewLater() async {
+  pendingBrewLater({required AppDatabase database}) async {
     final prefs = await SharedPreferences.getInstance();
-    final entry = _readBrewLater(prefs);
+    if (!await _canSchedule() || !database.activeLibrary) return null;
+    final key = database.reminderKey(_keyBrewLaterScheduled);
+    final entry = _readBrewLater(prefs, key);
     if (entry == null) {
       // Present but unparseable → clean the key up so it doesn't sit forever.
-      if (prefs.containsKey(_keyBrewLaterScheduled)) {
-        await prefs.remove(_keyBrewLaterScheduled);
+      if (prefs.containsKey(key)) {
+        await prefs.remove(key);
       }
       return null;
     }
@@ -1975,18 +2289,21 @@ class LocalNotificationSchedulerService {
     AppLocalizations l10n,
   ) async {
     final prefs = await SharedPreferences.getInstance();
-    final entry = _readBrewLater(prefs);
+    final database = userStatsDao.db;
+    if (!database.activeLibrary) return;
+    final key = database.reminderKey(_keyBrewLaterScheduled);
+    final entry = _readBrewLater(prefs, key);
     if (entry == null) {
       // Present but unparseable → drop it; nothing to re-arm.
-      if (prefs.containsKey(_keyBrewLaterScheduled)) {
-        await prefs.remove(_keyBrewLaterScheduled);
+      if (prefs.containsKey(key)) {
+        await prefs.remove(key);
       }
       return;
     }
 
     if (!entry.fireAt.isAfter(DateTime.now())) {
       // Past-due → presumed delivered; count once, then drop.
-      await prefs.remove(_keyBrewLaterScheduled);
+      await prefs.remove(key);
       AnalyticsService.maybeInstance?.track(
         'notification_presumed_delivered',
         properties: {'notification_type': 'brew_later'},
@@ -1996,8 +2313,9 @@ class LocalNotificationSchedulerService {
 
     // The user brewed after the reminder was set → it is moot.
     final allStats = await userStatsDao.fetchAllStats();
+    if (!database.activeLibrary || _readBrewLater(prefs, key) != entry) return;
     if (allStats.any((s) => s.createdAt.isAfter(entry.setAt))) {
-      await prefs.remove(_keyBrewLaterScheduled);
+      await prefs.remove(key);
       AnalyticsService.maybeInstance?.track(
         'notification_cancelled',
         properties: {'notification_type': 'brew_later', 'reason': 'brewed'},
@@ -2006,6 +2324,7 @@ class LocalNotificationSchedulerService {
     }
 
     await _schedule(
+      database: database,
       id: _idBrewLater,
       title: l10n.notifBrewLaterTitle(entry.recipeName),
       body: l10n.notifBrewLaterBody,
@@ -2084,6 +2403,7 @@ class LocalNotificationSchedulerService {
     if (recipeName == null || recipeName.trim().isEmpty) return false;
 
     final accepted = await _schedule(
+      database: userStatsDao.db,
       id: _idSecondBrew,
       title: l10n.notifSecondBrewTitle,
       body: l10n.notifSecondBrewBody(recipeName),

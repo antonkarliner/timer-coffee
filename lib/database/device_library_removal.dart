@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../config/network_timeouts.dart';
 import '../recap/fig_reminders.dart';
+import '../services/local_notification_scheduler_service.dart';
 import '../utils/app_logger.dart';
 import 'account_data_store.dart';
 import 'extensions.dart';
@@ -140,6 +141,10 @@ extension DeviceLibraryRemoval on AccountDataStore {
   }
 
   Future<void> resumePendingLibraryRemovals() async {
+    await LocalNotificationSchedulerService.instance.releaseInactiveLibrary(
+      prefs,
+      localOwnerId,
+    );
     for (final key in prefs.getKeys().where(
       (k) => k.startsWith(_removalPrefix),
     )) {
@@ -162,6 +167,7 @@ extension DeviceLibraryRemoval on AccountDataStore {
     if (prefs.getBool('$_removalPrefix$ownerId') != true) return;
     if (ownerId == currentUserId) throw StateError('Sign out before removal');
     final db = openAccount(ownerId);
+    await LocalNotificationSchedulerService.instance.forgetLibrary(prefs, db);
     // Operate on this account's partition only. Keep bundled recipes and the
     // migration ledger, which prevents previously adopted rows reappearing.
     await db.transaction(() async {

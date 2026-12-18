@@ -18,6 +18,7 @@ import 'package:coffee_timer/config/network_timeouts.dart';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/services/local_notification_scheduler_service.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
@@ -84,6 +85,10 @@ void main() {
   late List<http.Request> requests;
 
   setUp(() async {
+    // Opening a library also checks for reminders from a previous owner.
+    // Model the OS queue so the handoff does not need a native plugin.
+    LocalNotificationSchedulerService.testMode = true;
+    LocalNotificationSchedulerService.resetTestState();
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     auth = _Auth();
@@ -125,6 +130,8 @@ void main() {
   });
 
   tearDown(() async {
+    LocalNotificationSchedulerService.testMode = false;
+    LocalNotificationSchedulerService.resetTestState();
     for (final db in databases) {
       await db.close();
     }
@@ -196,6 +203,11 @@ void main() {
       final destination = store.openAccount('registered');
       final async = FakeAsync();
       final warnings = <String>[];
+      final pending = LocalNotificationSchedulerService.testScheduled;
+      pending.addAll([
+        (id: 1003, payload: '/recipes/v60/usr-private?t=second_brew'),
+        (id: 42, payload: 'timer'),
+      ]);
       final records = Logger.root.onRecord.listen((record) {
         if (record.level == Level.WARNING) warnings.add(record.message);
       });
@@ -212,6 +224,7 @@ void main() {
       async.elapse(NetworkTimeouts.smallSync - const Duration(milliseconds: 1));
       async.flushMicrotasks();
       expect(mount.opened, isNull, reason: 'still inside the bound');
+      expect(pending.map((alarm) => alarm.id), [42]);
       expect(warnings, isEmpty);
 
       async.elapse(const Duration(milliseconds: 1));

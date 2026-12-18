@@ -1,7 +1,9 @@
+import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/local_notification_manager.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -26,7 +28,46 @@ class _Plugin extends Fake implements FlutterLocalNotificationsPlugin {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(tzdata.initializeTimeZones);
+  test(
+    'January failures report a category without the library alarm ID',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final analytics = await AnalyticsService.initialize(
+        await SharedPreferences.getInstance(),
+      );
+      addTearDown(AnalyticsService.resetForTesting);
+      final manager = LocalNotificationManager(
+        _Plugin()..fail = true,
+        generalChannelName: 'General',
+        generalChannelDescription: 'General notifications',
+      );
+      addTearDown(manager.onNotificationTapped.close);
+      for (final id in [0x26000000, 0x26bcdef0]) {
+        expect(
+          await manager.scheduleNotification(
+            id: id,
+            title: 'Timer.Coffee',
+            body: 'Ready',
+            scheduledDate: DateTime.now().add(const Duration(days: 1)),
+            exact: false,
+          ),
+          isFalse,
+        );
+      }
+      final failures = analytics.bufferedEventsForTesting.where(
+        (e) => e['event_name'] == 'notification_schedule_failed',
+      );
+      expect(failures, hasLength(2));
+      for (final failure in failures) {
+        expect(failure['properties'], {
+          'notification_type': 'january',
+          'error_code': 'scheduler_unavailable',
+        });
+      }
+    },
+  );
   test(
     'manager returns the actual acceptance of the platform request',
     () async {

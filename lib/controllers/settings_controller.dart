@@ -241,7 +241,12 @@ class SettingsController extends ChangeNotifier {
   ///
   /// Returns [ToggleNotificationResult] so the screen can decide whether to
   /// show a dialog (e.g. when permission is denied).
-  Future<ToggleNotificationResult> toggleNotifications(bool enabled) async {
+  Future<ToggleNotificationResult> toggleNotifications(
+    bool enabled, {
+    required AppDatabase database,
+    required OnboardingService onboarding,
+    required String locale,
+  }) async {
     if (kIsWeb) return ToggleNotificationResult.error;
 
     try {
@@ -267,11 +272,24 @@ class SettingsController extends ChangeNotifier {
       await _notificationService.updateMasterToggle(
         enabled: enabled,
         userId: Supabase.instance.client.auth.currentUser?.id,
+        permissionAlreadyGranted: enabled,
       );
 
+      if (enabled && !await _notificationService.settings.isMasterEnabled()) {
+        return ToggleNotificationResult.error;
+      }
       masterNotificationsEnabled = enabled;
       notificationsEnabled = enabled && !systemPermissionDenied;
       notifyListeners();
+      if (enabled) {
+        // Master-off removed OS requests but kept the user's weekly and
+        // other reminder preferences. Reconcile them immediately.
+        await LocalNotificationSchedulerService.instance.rescheduleAll(
+          database: database,
+          onboarding: onboarding,
+          locale: locale,
+        );
+      }
 
       return ToggleNotificationResult.success;
     } catch (e) {

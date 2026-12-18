@@ -167,7 +167,9 @@ class _BrewLaterLinkState extends State<BrewLaterLink> {
       _readPending() {
     final reader = widget.readPending;
     if (reader != null) return reader();
-    return LocalNotificationSchedulerService.instance.pendingBrewLater();
+    return LocalNotificationSchedulerService.instance.pendingBrewLater(
+      database: context.read<UserStatProvider>().db,
+    );
   }
 
   Future<void> _refresh({bool checkEligibility = true}) async {
@@ -250,18 +252,22 @@ class _BrewLaterLinkState extends State<BrewLaterLink> {
     required String source,
     required String locale,
     required String recipeName,
-  }) =>
-      LocalNotificationSchedulerService.instance.setBrewLater(
-        recipeId: recipeId,
-        methodId: methodId,
-        fireAt: fireAt,
-        source: source,
-        locale: locale,
-        recipeName: recipeName,
-      );
+  }) async {
+    if (!mounted) return false;
+    return LocalNotificationSchedulerService.instance.setBrewLater(
+      database: context.read<UserStatProvider>().db,
+      recipeId: recipeId,
+      methodId: methodId,
+      fireAt: fireAt,
+      source: source,
+      locale: locale,
+      recipeName: recipeName,
+    );
+  }
 
   Future<void> _defaultCancelReminder({required String reason}) =>
       LocalNotificationSchedulerService.instance.cancelBrewLater(
+        database: context.read<UserStatProvider>().db,
         reason: reason,
       );
 
@@ -368,6 +374,7 @@ class _BrewLaterSheetState extends State<_BrewLaterSheet> {
   bool _timeChanged = false;
   bool _inFlight = false;
   bool _denied = false;
+  bool _scheduleFailed = false;
 
   @override
   void initState() {
@@ -416,7 +423,10 @@ class _BrewLaterSheetState extends State<_BrewLaterSheet> {
 
   Future<void> _confirm() async {
     if (_inFlight) return;
-    setState(() => _inFlight = true);
+    setState(() {
+      _scheduleFailed = false;
+      _inFlight = true;
+    });
     try {
       final usable = await widget.checkPermissionUsable();
       var permission = 'already_granted';
@@ -452,7 +462,7 @@ class _BrewLaterSheetState extends State<_BrewLaterSheet> {
       );
       if (!scheduled) {
         if (!mounted) return;
-        setState(() => _denied = true);
+        setState(() => _scheduleFailed = true);
         return;
       }
 
@@ -470,6 +480,9 @@ class _BrewLaterSheetState extends State<_BrewLaterSheet> {
       );
       if (!mounted) return;
       Navigator.of(context).pop();
+    } catch (error) {
+      AppLogger.warning('Could not set Brew later reminder', errorObject: error);
+      if (mounted) setState(() => _scheduleFailed = true);
     } finally {
       if (mounted && !_denied) {
         setState(() => _inFlight = false);
@@ -611,6 +624,14 @@ class _BrewLaterSheetState extends State<_BrewLaterSheet> {
             ),
           ),
         ),
+        if (_scheduleFailed)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
+            child: Text(
+              l10n.brewLaterScheduleFailed,
+              style: AppTextStyles.body.copyWith(color: colorScheme.error),
+            ),
+          ),
         const SizedBox(height: AppSpacing.lg),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),

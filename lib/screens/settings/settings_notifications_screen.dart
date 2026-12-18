@@ -203,7 +203,12 @@ class _SettingsNotificationsScreenState
   // ---------------------------------------------------------------------------
 
   Future<void> _handleToggleNotifications(bool enabled) async {
-    final result = await _controller.toggleNotifications(enabled);
+    final result = await _controller.toggleNotifications(
+      enabled,
+      database: context.read<AppDatabase>(),
+      onboarding: context.read<OnboardingService>(),
+      locale: Localizations.localeOf(context).languageCode,
+    );
     if (result == ToggleNotificationResult.permissionDenied && mounted) {
       _showPermissionDeniedDialog();
     }

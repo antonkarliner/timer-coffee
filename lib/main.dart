@@ -343,6 +343,14 @@ Future<void> _startWithSessionStorage(
   late final LocalStorage storage;
   try {
     prefs = await SharedPreferences.getInstance();
+    // Session restoration consumes the sign-out marker. Retire pending
+    // reminders first, even if the previous sign-out was interrupted.
+    if (prefs.containsKey(ProjectSessionStorage.explicitSignOutKey)) {
+      await LocalNotificationSchedulerService.instance.releaseInactiveLibrary(
+        prefs,
+        null,
+      );
+    }
     storage = await ProjectSessionStorage.prepare(
       directUrl: SupabaseEndpointResolver.directUrl,
       proxyUrl: SupabaseEndpointResolver.proxyUrl,

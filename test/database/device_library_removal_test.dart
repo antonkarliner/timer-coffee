@@ -5,8 +5,13 @@ import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/database/device_library_removal.dart';
+import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/recap/fig_reminders.dart';
+import 'package:coffee_timer/services/local_notification_scheduler_service.dart';
+import 'package:coffee_timer/services/notification_settings_service.dart';
+import 'package:coffee_timer/services/onboarding_service.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -130,6 +135,93 @@ void main() {
       expect(prefs.getBool('legacyRecipesRecovered.a'), true);
       expect(prefs.getKeys().where((k) => k.startsWith(first)), isEmpty);
       expect(prefs.getBool('$other.alerts'), isTrue);
+    },
+  );
+
+  test(
+    'reminders follow a retained library and disappear on removal',
+    () async {
+      final store = open();
+      final a = store.openAccount('a');
+      final guest = store.openAccount('guest');
+      final onboarding = OnboardingService(prefs);
+      addTearDown(onboarding.dispose);
+      await NotificationSettingsService.instance.init();
+      LocalNotificationSchedulerService.testMode = true;
+      addTearDown(() {
+        LocalNotificationSchedulerService.resetTestState();
+        LocalNotificationSchedulerService.testMode = false;
+      });
+      final scheduler = LocalNotificationSchedulerService.instance;
+      final pending = LocalNotificationSchedulerService.testScheduled;
+      final fire = DateTime(DateTime.now().year + 1, 1, 12, 9);
+      Future<void> restore(AppDatabase db) async {
+        await scheduler.rescheduleAll(
+          database: db,
+          onboarding: onboarding,
+          locale: 'en',
+        );
+      }
+
+      Future<bool> brew(AppDatabase db, String id) => scheduler.setBrewLater(
+        database: db,
+        recipeId: id,
+        methodId: 'v60',
+        fireAt: fire,
+        source: 'test',
+        locale: 'en',
+        recipeName: 'Private $id',
+      );
+      const roasterKey = 'notif_roaster_contrib_scheduled_v1.user:a';
+      await prefs.setString(
+        roasterKey,
+        jsonEncode({
+          'cluster': {
+            'roaster': 'Private roaster',
+            'beanUuid': 'a-bean',
+            'f': fire.millisecondsSinceEpoch,
+          },
+        }),
+      );
+      expect(await brew(a, 'a-private'), isTrue);
+      expect(
+        await scheduler.setJanuaryReminder(
+          a,
+          lookupAppLocalizations(const Locale('en')),
+          fire,
+        ),
+        isTrue,
+      );
+      await restore(a);
+      final alarm = pending.singleWhere((e) => e.id >= 0x26000000).id;
+      expect(pending.map((e) => e.id), containsAll([1901, 1801, alarm]));
+      await store.beginExplicitSignOut();
+      auth.currentSession = null;
+      await store.observeAuthState();
+      await store.resumePendingLibraryRemovals();
+      expect(pending, isEmpty);
+      auth.signIn('guest', guest: true);
+      await restore(guest);
+      expect(await scheduler.pendingBrewLater(database: guest), isNull);
+      expect(await scheduler.januaryReminder(guest), isNull);
+      expect(await brew(a, 'late'), isFalse);
+      await restore(a);
+      expect(pending, isEmpty);
+      expect(await brew(guest, 'guest-private'), isTrue);
+
+      auth.signIn('a');
+      await store.observeAuthState();
+      await restore(a);
+      expect(pending.map((e) => e.id), containsAll([1901, 1801, alarm]));
+      await store.prepareLibraryRemoval('a');
+      auth.signIn('guest', guest: true);
+      await store.removeLibraryFromDevice('a');
+      expect(pending, isEmpty);
+      expect(prefs.containsKey(roasterKey), isFalse);
+      expect(prefs.containsKey('notif_brew_later_v1.user:a'), isFalse);
+      expect(await scheduler.januaryReminder(a), isNull);
+      await restore(guest);
+      expect(pending.single.payload, '/recipes/v60/guest-private?t=brew_later');
     },
   );
 

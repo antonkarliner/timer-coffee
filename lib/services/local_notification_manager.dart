@@ -8,6 +8,10 @@ import 'package:rxdart/rxdart.dart';
 
 import 'analytics_service.dart';
 
+// January IDs contain a library-derived suffix. Never send it to analytics.
+const januaryAlarmBase = 0x26000000;
+bool isJanuaryAlarm(int id) => (id & 0xff000000) == januaryAlarmBase;
+
 /// Uses exact scheduling only when exact alarms are already allowed.
 AndroidScheduleMode scheduleModeFor({required bool canScheduleExact}) =>
     canScheduleExact
@@ -207,7 +211,10 @@ class LocalNotificationManager {
       AnalyticsService.maybeInstance?.track(
         'notification_schedule_failed',
         properties: {
-          'notification_id': id,
+          if (isJanuaryAlarm(id))
+            'notification_type': 'january'
+          else
+            'notification_id': id,
           'error_code': e is PlatformException ? e.code : 'unknown',
         },
       );

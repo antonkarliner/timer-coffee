@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../database/database.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/local_notification_scheduler_service.dart';
 import '../../services/roaster_contribution_service.dart';
@@ -137,6 +139,7 @@ class _RoasterContributionPromptCardState
         // Resolving via the card cancels the parallel notification nudge.
         LocalNotificationSchedulerService.instance.cancelRoasterContribNudge(
           clusterId,
+          database: context.read<AppDatabase?>(),
           reason: 'submitted',
         );
       }
@@ -154,6 +157,7 @@ class _RoasterContributionPromptCardState
       // Dismissing the card also cancels the parallel notification nudge.
       LocalNotificationSchedulerService.instance.cancelRoasterContribNudge(
         clusterId,
+        database: context.read<AppDatabase?>(),
         reason: 'dismissed',
       );
     }

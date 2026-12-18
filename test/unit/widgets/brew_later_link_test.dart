@@ -339,6 +339,28 @@ void main() {
     },
   );
 
+  testWidgets('a failed schedule offers retry without blaming permission', (
+    tester,
+  ) async {
+    final fakes = FakeCollaborators()
+      ..permissionUsable = true
+      ..setReminderResult = false;
+    await pumpLink(tester, fakes);
+    await openSheet(tester);
+    await tester.tap(find.text(_confirmLabel));
+    await tester.pumpAndSettle();
+    expect(find.text('Couldn’t set the reminder.'), findsOneWidget);
+    expect(find.text(_openSettingsLabel), findsNothing);
+    expect(eventsNamed('brew_later_scheduled'), isEmpty);
+    expect(eventsNamed('brew_later_permission_denied'), isEmpty);
+
+    fakes.setReminderResult = true;
+    await tester.tap(find.text(_confirmLabel));
+    await tester.pumpAndSettle();
+    expect(find.text(_sheetTitle), findsNothing);
+    expect(eventsNamed('brew_later_scheduled'), hasLength(1));
+  });
+
   testWidgets(
     'confirm with permission request denied → nothing scheduled, denied state',
     (tester) async {

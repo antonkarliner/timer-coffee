@@ -1,6 +1,7 @@
 import 'local_notification_scheduler_service.dart';
 import 'dart:async';
 import 'dart:ui' show Locale;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:coffee_timer/providers/fcm_provider.dart';
@@ -79,6 +80,7 @@ class NotificationService {
   /// Tracks whether service has been initialized
   /// Prevents duplicate initialization and ensures proper setup
   bool _initialized = false;
+  bool _localReady = false;
   bool get isInitialized => _initialized;
 
   bool? _lastMasterEnabled;
@@ -127,6 +129,7 @@ class NotificationService {
 
       // CRITICAL: Initialize LocalNotificationManager to create Android channels
       await _localManager.initialize();
+      _localReady = true;
 
       // Check permissions silently without triggering system dialog
       final initialPermission =
@@ -135,6 +138,9 @@ class NotificationService {
 
       final initialMaster = await _settingsService.isMasterEnabled();
       _lastMasterEnabled = initialMaster;
+      if (!initialMaster) {
+        await LocalNotificationSchedulerService.instance.cancelEngagementReminders();
+      }
 
       // Initialize FcmProvider through getter to ensure proper initialization
       final fcmProvider = fcm;
@@ -154,7 +160,7 @@ class NotificationService {
 
         if (enabled) {
           await fcm.ensureActiveToken();
-        } else if (previousMaster == true && !enabled) {
+        } else if (previousMaster == true && _lastMasterEnabled == false) {
           await _handleDisableNotifications();
         }
       });
@@ -207,9 +213,6 @@ class NotificationService {
       fcmProvider.onNotificationTapped.listen(onNotificationTapped.add);
 
       _initialized = true;
-      if (!initialMaster) {
-        await LocalNotificationSchedulerService.instance.cancelEngagementReminders();
-      }
       AppLogger.debug(
           'NotificationService initialized successfully with enhanced PermissionService');
     } catch (e) {
@@ -453,8 +456,38 @@ class NotificationService {
 
   /// Cancels a scheduled or shown local notification by its ID
   Future<void> cancelNotification(int id) async {
-    if (!_initialized) return;
-    await _localManager.cancelNotification(id);
+    // Local cancellation must not depend on push token setup succeeding.
+    if (_localReady) return _localManager.cancelNotification(id);
+    // Startup can time out before the local manager is ready. Cancelling by
+    // ID needs no channels or permissions, and may remove a private title.
+    try {
+      await _localNotificationsPlugin.cancel(id);
+    } catch (error) {
+      AppLogger.warning('Could not cancel a notification during startup',
+          errorObject: error);
+    }
+  }
+
+  // Includes January alarms created before the app stored their dates.
+  Future<Iterable<int>> pendingJanuaryAlarms() async =>
+      (await pendingLocalAlarmIds())?.where(isJanuaryAlarm) ?? const [];
+
+  /// A failed lookup cannot establish that the legacy slots are empty.
+  Future<Set<int>?> pendingLocalAlarmIds({String? matchingPayload}) async {
+    if (kIsWeb) return const {};
+    if (!_localReady) return null;
+    try {
+      final pending =
+          await _localNotificationsPlugin.pendingNotificationRequests();
+      return {
+        for (final request in pending)
+          if (matchingPayload == null || request.payload == matchingPayload)
+            request.id,
+      };
+    } catch (_) {
+      AppLogger.warning('Could not inspect pending reminders');
+      return null;
+    }
   }
 
   // --- Getters for services ---

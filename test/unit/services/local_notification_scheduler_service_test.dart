@@ -1,14 +1,16 @@
 import 'dart:convert';
 
 import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/coffee_beans_model.dart';
 import 'package:coffee_timer/models/user_stat_model.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
+import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:coffee_timer/services/local_notification_scheduler_service.dart';
 import 'package:coffee_timer/services/notification_settings_service.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
 import 'package:coffee_timer/utils/version_vector.dart';
-import 'package:flutter/material.dart' show TimeOfDay;
+import 'package:flutter/material.dart' show Locale, TimeOfDay;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -814,6 +816,317 @@ void main() {
   // ─────────────────────────────────────────────────────────────────────────
   // Weekly reminder (ID 1301)
   // ─────────────────────────────────────────────────────────────────────────
+
+  test(
+    'master-off cancels every January slot and preserves brewing timers',
+    () async {
+      final scheduler = LocalNotificationSchedulerService.instance;
+      await NotificationSettingsService.instance.setMasterEnabled(true);
+      await NotificationSettingsService.instance.setWeeklySummaryEnabled(true);
+      final at = DateTime(DateTime.now().year + 1, 1, 19, 14, 30);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(await scheduler.setJanuaryReminder(db, l10n, at), isTrue);
+      await runScheduler();
+      expect(scheduled(1301), isTrue);
+      expect(scheduled(0x26000000), isTrue);
+      LocalNotificationSchedulerService.testScheduled.addAll([
+        (id: 0x26ffffff, payload: null),
+        (id: 42, payload: 'timer'),
+      ]);
+      await NotificationSettingsService.instance.setMasterEnabled(false);
+      await scheduler.cancelEngagementReminders();
+      await runScheduler();
+      await scheduler.rescheduleMorningReminderOnResume(locale: 'en');
+      expect(LocalNotificationSchedulerService.testScheduled.single.id, 42);
+      expect(
+        await NotificationSettingsService.instance.isWeeklySummaryEnabled(),
+        isTrue,
+      );
+      await NotificationSettingsService.instance.setMasterEnabled(true);
+      await runScheduler();
+      expect(scheduled(1301), isTrue);
+      expect(scheduled(0x26000000), isTrue);
+      expect(scheduled(0x26ffffff), isFalse);
+      expect(await scheduler.januaryReminder(db), at);
+      LocalNotificationSchedulerService.testScheduled.clear();
+      await scheduler.rescheduleMorningReminderOnResume(locale: 'en');
+      expect(scheduled(0x26000000), isTrue);
+      await scheduler.setJanuaryReminder(db, l10n, null);
+      await runScheduler();
+      expect(scheduled(0x26000000), isFalse);
+    },
+  );
+
+  test('an upgrade never adopts device-wide private reminder titles', () async {
+    final ms = DateTime.now()
+        .add(const Duration(days: 1))
+        .millisecondsSinceEpoch;
+    await prefs.setString(
+      'notif_brew_later_v1',
+      jsonEncode({
+        'recipeId': 'private',
+        'methodId': 'v60',
+        'recipeName': 'Private',
+        'fireAtMs': ms,
+      }),
+    );
+    await prefs.setString(
+      'notif_roaster_contrib_scheduled_v1',
+      jsonEncode({
+        'old': {'roaster': 'Private', 'beanUuid': 'old', 'f': ms},
+      }),
+    );
+    LocalNotificationSchedulerService.testScheduled.addAll([
+      (id: 1901, payload: 'old'),
+      (id: 1801, payload: 'old'),
+    ]);
+    await runScheduler();
+    expect(scheduled(1901), isFalse);
+    expect(scheduled(1801), isFalse);
+    expect(prefs.containsKey('notif_brew_later_v1'), isFalse);
+    expect(prefs.containsKey('notif_roaster_contrib_scheduled_v1'), isFalse);
+  });
+
+  group('legacy one-shot reminders', () {
+    const brewKey = 'notif_brew_later_v1';
+    const roasterKey = 'notif_roaster_contrib_scheduled_v1';
+    const brewPayload = '/recipes/v60/usr-a-private?t=brew_later';
+    const beanPayload = '/beans/private-bag?t=roaster_contribution';
+    final scheduler = LocalNotificationSchedulerService.instance;
+    final pending = LocalNotificationSchedulerService.testScheduled;
+
+    Future<void> seed({
+      bool? master = true,
+      String source = 'recipe_detail',
+      Duration delay = const Duration(hours: 2),
+    }) async {
+      if (master != null) await prefs.setBool(KEY_MASTER_ENABLED, master);
+      final now = DateTime.now();
+      await prefs.setString(
+        brewKey,
+        jsonEncode({
+          'recipeId': 'usr-a-private',
+          'methodId': 'v60',
+          'recipeName': 'Private recipe',
+          'setAtMs': now.millisecondsSinceEpoch,
+          'fireAtMs': now.add(delay).millisecondsSinceEpoch,
+          'source': source,
+        }),
+      );
+      await prefs.setString(
+        roasterKey,
+        jsonEncode({
+          'cluster-a': {
+            'beanUuid': 'private-bag',
+            'roaster': 'Private roaster',
+            'f': DateTime(now.year, now.month, now.day + 1, 10)
+                .millisecondsSinceEpoch,
+          },
+        }),
+      );
+      pending.addAll([
+        (id: 1901, payload: brewPayload),
+        (id: 1801, payload: beanPayload),
+      ]);
+    }
+
+    void expectScrubbed() {
+      expect(prefs.containsKey(brewKey), isFalse);
+      expect(prefs.containsKey(roasterKey), isFalse);
+      for (final key in prefs.getKeys().where((k) => k.startsWith('notif_'))) {
+        expect('$key ${prefs.get(key)}', isNot(contains('Private')));
+        expect('$key ${prefs.get(key)}', isNot(contains('usr-a-private')));
+        expect('$key ${prefs.get(key)}', isNot(contains('private-bag')));
+      }
+      expect(pending.map((p) => p.payload), isNot(contains(brewPayload)));
+      expect(pending.map((p) => p.payload), isNot(contains(beanPayload)));
+    }
+
+    for (final master in [false, null]) {
+      test('master $master prevents recovery even after re-enabling', () async {
+        await seed(master: master);
+        await scheduler.releaseInactiveLibrary(prefs, 'b');
+        expectScrubbed();
+        expect(pending, isEmpty);
+        await prefs.setBool(KEY_MASTER_ENABLED, true);
+        await runScheduler();
+        expect(pending, isEmpty);
+      });
+    }
+
+    test('a stale preference cannot revive a missing or different alarm',
+        () async {
+      await seed();
+      pending
+        ..clear()
+        ..add((id: 1901, payload: '/recipes/v60/other?t=brew_later'));
+      await runScheduler();
+      expectScrubbed();
+      expect(pending, isEmpty);
+    });
+
+    test('orphaned slots are cancelled before opening the next library',
+        () async {
+      pending.addAll([
+        (id: 1003, payload: '/recipes/v60/usr-a-private?t=second_brew'),
+        (id: 1401, payload: '/beans/private-bag'),
+        (id: 1601, payload: '/beans/private-bag?focus=review'),
+        (id: 1610, payload: '/beans/another-private-bag?focus=review'),
+        (id: 1901, payload: brewPayload),
+        (id: 1810, payload: beanPayload),
+        (id: 42, payload: 'timer'),
+      ]);
+      await scheduler.releaseInactiveLibrary(prefs, 'b');
+      expect(pending.single, (id: 42, payload: 'timer'));
+    });
+
+    test('only the exact unclaimed offline partition retains its alarms',
+        () async {
+      await prefs.setString('accountDataGuestPartition', 'offline:a');
+      await prefs.setString('notif_active_library', 'offline:a');
+      pending.addAll([
+        (id: 1401, payload: '/beans/private-bag'),
+        (id: 42, payload: 'timer'),
+      ]);
+      await scheduler.releaseInactiveLibrary(prefs, null);
+      expect(scheduled(1401), isTrue);
+      await prefs.setString('accountDataGuestPartition', 'offline:b');
+      await scheduler.releaseInactiveLibrary(prefs, null);
+      expect(pending.single, (id: 42, payload: 'timer'));
+      expect(prefs.containsKey('notif_active_library'), isFalse);
+
+      await prefs.setString('notif_active_library', 'offline:b');
+      await prefs.setString('accountDataGuestHandoff.user', 'offline:b');
+      pending.add((id: 1901, payload: brewPayload));
+      await scheduler.releaseInactiveLibrary(prefs, null);
+      expect(pending.single, (id: 42, payload: 'timer'));
+      expect(prefs.containsKey('notif_active_library'), isFalse);
+    });
+
+    test('a missing offline selection cannot retain an older guest alarm',
+        () async {
+      await prefs.setString('notif_active_library', 'offline:departed');
+      pending.add((id: 1601, payload: '/beans/private-bag?focus=review'));
+      await scheduler.releaseInactiveLibrary(prefs, null);
+      expect(pending, isEmpty);
+      expect(prefs.containsKey('notif_active_library'), isFalse);
+    });
+
+    test('malformed records do not interrupt startup or keep private alarms',
+        () async {
+      await seed();
+      await prefs.setInt(brewKey, 123);
+      await prefs.setString(roasterKey, '{"cluster-a":"Private roaster"}');
+      await scheduler.releaseInactiveLibrary(prefs, 'b');
+      expectScrubbed();
+      expect(pending, isEmpty);
+      await runScheduler();
+      expect(pending, isEmpty);
+    });
+
+    test('a matching bag UUID and name cannot establish reminder ownership',
+        () async {
+      await seed();
+      await db.coffeeBeansDao.insertCoffeeBeans(
+        _makeBean(uuid: 'private-bag').copyWith(roaster: 'Private roaster'),
+      );
+      await scheduler.releaseInactiveLibrary(prefs, 'a');
+      await runScheduler();
+      expectScrubbed();
+      expect(await scheduler.pendingBrewLater(database: db), isNull);
+      expect(prefs.containsKey('$brewKey.local'), isFalse);
+      expect(prefs.containsKey('$roasterKey.local'), isFalse);
+      expect(scheduledCountFor('brew_later'), 0);
+      expect(scheduledCountFor('roaster_contribution_nudge'), 0);
+    });
+
+    test('a retained library keeps its own slots even after a restart',
+        () async {
+      await prefs.setString('notif_active_library', 'user:b');
+      pending.addAll([
+        (id: 1003, payload: '/recipes/v60/b?t=second_brew'),
+        (id: 1401, payload: '/beans/b'),
+        (id: 1601, payload: '/beans/b?focus=review'),
+        (id: 1901, payload: '/recipes/v60/b?t=brew_later'),
+        (id: 1810, payload: '/beans/b?t=roaster_contribution'),
+      ]);
+      await scheduler.releaseInactiveLibrary(prefs, 'b');
+      expect(pending, hasLength(5));
+      expect(LocalNotificationSchedulerService.testCancelledIds, isEmpty);
+    });
+
+    test('scoped reminders take precedence over leftover legacy data',
+        () async {
+      await seed();
+      await scheduler.setBrewLater(
+        database: db,
+        recipeId: 'scoped',
+        methodId: 'v60',
+        fireAt: DateTime.now().add(const Duration(hours: 1)),
+        source: 'preparation',
+        locale: 'en',
+        recipeName: 'Scoped recipe',
+      );
+      await prefs.setString(
+        '$roasterKey.local',
+        jsonEncode({
+          'cluster-b': {
+            'beanUuid': 'scoped',
+            'roaster': 'Scoped roaster',
+            'f': DateTime.now()
+                .add(const Duration(hours: 2))
+                .millisecondsSinceEpoch,
+          },
+        }),
+      );
+      await runScheduler();
+      expectScrubbed();
+      expect(payloadOf(1901), '/recipes/v60/scoped?t=brew_later');
+      expect(payloadOf(1801), '/beans/scoped?t=roaster_contribution');
+      expect(pending, hasLength(2));
+    });
+
+    test('unknown sources and dismissed roasters stay cancelled', () async {
+      await seed(source: 'quiet');
+      await prefs.setStringList('roaster_contrib_resolved_v1', ['cluster-a']);
+      await runScheduler();
+      expectScrubbed();
+      expect(pending, isEmpty);
+    });
+
+    for (final delay in [const Duration(hours: -1), const Duration(days: 30)]) {
+      test('ignores a Brew later time outside its window ($delay)', () async {
+        await seed(delay: delay);
+        await prefs.remove(roasterKey);
+        await runScheduler();
+        expectScrubbed();
+        expect(pending, isEmpty);
+      });
+    }
+
+    test('an interrupted explicit sign-out retires both before restart',
+        () async {
+      await seed();
+      await prefs.setString(ProjectSessionStorage.explicitSignOutKey, 'a');
+      await scheduler.releaseInactiveLibrary(prefs, null);
+      expectScrubbed();
+      expect(pending, isEmpty);
+      await prefs.remove(ProjectSessionStorage.explicitSignOutKey);
+      LocalNotificationSchedulerService.resetTestState();
+      await runScheduler();
+      expect(pending, isEmpty);
+    });
+
+    test('removal before opening the database cannot leave a fallback',
+        () async {
+      await seed();
+      await scheduler.forgetLibrary(prefs, db);
+      expectScrubbed();
+      expect(pending, isEmpty);
+      await runScheduler();
+      expect(pending, isEmpty);
+    });
+  });
 
   group('weekly reminder', () {
     test('does not schedule when setting is disabled (default off)', () async {
@@ -2092,7 +2405,7 @@ void main() {
   // ─────────────────────────────────────────────────────────────────────────
 
   group('roaster contribution nudge', () {
-    const scheduledKey = 'notif_roaster_contrib_scheduled_v1';
+    const scheduledKey = 'notif_roaster_contrib_scheduled_v1.local';
     const resolvedKey = 'roaster_contrib_resolved_v1';
 
     int msIn(Duration d) => DateTime.now().add(d).millisecondsSinceEpoch;
@@ -2171,6 +2484,58 @@ void main() {
       expect(scheduled(1801), isFalse);
     });
 
+    for (final reason in ['dismissed', 'submitted']) {
+      test('$reason removes only the matching scheduled roaster immediately',
+          () async {
+        await prefs.setString(
+          scheduledKey,
+          jsonEncode({
+            for (final i in [1, 2])
+              'cluster-$i': {
+                'roaster': 'Roaster $i',
+                'beanUuid': 'bean-$i',
+                'f': msIn(Duration(hours: 3 - i)),
+              },
+          }),
+        );
+        await runScheduler();
+        const first = '/beans/bean-1?t=roaster_contribution';
+        const second = '/beans/bean-2?t=roaster_contribution';
+        expect(payloadOf(1801), second);
+        expect(payloadOf(1802), first);
+        final pending = LocalNotificationSchedulerService.testScheduled;
+        pending.add((id: 42, payload: first));
+        await LocalNotificationSchedulerService.instance
+            .cancelRoasterContribNudge('cluster-1', database: db, reason: reason);
+        expect(scheduled(1802), isFalse);
+        expect(payloadOf(1801), second);
+        expect(payloadOf(42), first);
+        expect((jsonDecode(prefs.getString(scheduledKey)!) as Map).keys,
+            ['cluster-2']);
+      });
+    }
+
+    test('a late dismissal cannot cancel another library’s matching alarm',
+        () async {
+      await prefs.setString(
+        scheduledKey,
+        jsonEncode({
+          'cluster-1': {
+            'roaster': 'Roaster',
+            'beanUuid': 'bean-1',
+            'f': msIn(const Duration(hours: 2)),
+          },
+        }),
+      );
+      await prefs.setString('notif_active_library', 'user:b');
+      const link = '/beans/bean-1?t=roaster_contribution';
+      LocalNotificationSchedulerService.testScheduled
+          .add((id: 1801, payload: link));
+      await LocalNotificationSchedulerService.instance
+          .cancelRoasterContribNudge('cluster-1', database: db);
+      expect(payloadOf(1801), link);
+    });
+
     test('cancelRoasterContribNudge removes a pending nudge', () async {
       SharedPreferences.setMockInitialValues({
         scheduledKey: jsonEncode({
@@ -2183,7 +2548,7 @@ void main() {
       });
 
       await LocalNotificationSchedulerService.instance
-          .cancelRoasterContribNudge('cluster-1');
+          .cancelRoasterContribNudge('cluster-1', database: db);
 
       // Dropped from the scheduled map…
       final p = await SharedPreferences.getInstance();
@@ -2201,7 +2566,7 @@ void main() {
   // ─────────────────────────────────────────────────────────────────────────
 
   group('brew later', () {
-    const pendingKey = 'notif_brew_later_v1';
+    const pendingKey = 'notif_brew_later_v1.local';
 
     // The currently stored brew-later entry, or null when absent.
     Future<Map<String, dynamic>?> storedEntry() async {
@@ -2246,6 +2611,7 @@ void main() {
       DateTime? fireAt,
     }) {
       return LocalNotificationSchedulerService.instance.setBrewLater(
+        database: db,
         recipeId: recipeId,
         methodId: methodId,
         fireAt: fireAt ?? DateTime.now().add(const Duration(days: 1)),
@@ -2290,6 +2656,31 @@ void main() {
       expect(eventsFor('notification_scheduled'), isEmpty);
     });
 
+    test(
+      'a request rejected at scheduling never replaces the accepted reminder',
+      () async {
+        await setReminder();
+        final before = await storedEntry();
+        // Valid at confirmation, elapsed by the time the platform is called.
+        final now = DateTime.now();
+        final ok = await LocalNotificationSchedulerService.instance
+            .setBrewLater(
+              database: db,
+              recipeId: 'recipe-2',
+              methodId: 'method-1',
+              fireAt: now.subtract(const Duration(minutes: 1)),
+              now: now.subtract(const Duration(hours: 1)),
+              source: 'test',
+              locale: 'en',
+              recipeName: 'Rejected',
+            );
+        expect(ok, isFalse);
+        expect(await storedEntry(), before);
+        expect(payloadOf(1901), '/recipes/method-1/recipe-1?t=brew_later');
+        expect(eventsFor('notification_scheduled'), hasLength(1));
+      },
+    );
+
     test('a second reminder overwrites the first (one entry, one id)',
         () async {
       await setReminder();
@@ -2309,7 +2700,7 @@ void main() {
       await setReminder(fireAt: fireAt);
 
       final pending = await LocalNotificationSchedulerService.instance
-          .pendingBrewLater();
+          .pendingBrewLater(database: db);
       expect(pending, isNotNull);
       expect(pending!.recipeId, 'recipe-1');
       expect(pending.methodId, 'method-1');
@@ -2326,7 +2717,7 @@ void main() {
       );
 
       final pending = await LocalNotificationSchedulerService.instance
-          .pendingBrewLater();
+          .pendingBrewLater(database: db);
       expect(pending, isNull);
     });
 
@@ -2335,7 +2726,7 @@ void main() {
       await p.setString(pendingKey, '{not json');
 
       final pending = await LocalNotificationSchedulerService.instance
-          .pendingBrewLater();
+          .pendingBrewLater(database: db);
       expect(pending, isNull);
       final after = await SharedPreferences.getInstance();
       expect(after.containsKey(pendingKey), isFalse);
@@ -2345,7 +2736,7 @@ void main() {
       await setReminder();
 
       await LocalNotificationSchedulerService.instance
-          .cancelBrewLater(reason: 'dismissed');
+          .cancelBrewLater(database: db, reason: 'dismissed');
 
       expect(await storedEntry(), isNull);
       expect(scheduled(1901), isFalse);
@@ -2358,7 +2749,7 @@ void main() {
 
     test('cancelBrewLater with no entry does nothing', () async {
       await LocalNotificationSchedulerService.instance
-          .cancelBrewLater(reason: 'dismissed');
+          .cancelBrewLater(database: db, reason: 'dismissed');
 
       expect(LocalNotificationSchedulerService.testCancelledIds,
           isNot(contains(1901)));
