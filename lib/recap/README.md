@@ -33,10 +33,14 @@ Omit this flag from production builds.
    note, receive the gift. Support is voluntary. A known supporter sees
    thanks. Everyone can choose monthly or one-time support or continue to
    the same gift without donating.
-3. Use the existing authenticated peer service only for up to six recorded
-   timer completions. Each lookup covers the previous minute. Discard all
-   peer information on exit. The worldwide total is water in litres over
-   the inclusive 2026 range. A missing result never implies a local match.
+3. My globe checks all synced, undeleted 2026 timer completions in one
+   authenticated `get_recap_countries_2026` call. Only the two local year
+   boundary offsets in minutes go up. Distinct country codes come back.
+   The database calls Finish’s `get_brew_peers` for each preceding minute.
+   Guests and servers missing the annual RPC (`PGRST202`) keep the labelled
+   sample of up to six timed brews. Empty annual results, network failures
+   and permission errors never trigger uploads of local brew times.
+   Drop matches on exit. Worldwide totals are independent of My globe.
 4. Evaluate the rules in time order in `earn.dart`. Store the first
    qualifying snapshot of each design when keeping or opening a pack.
    Reopening preserves the contents of an issued pack, its frozen dates,
@@ -92,7 +96,7 @@ controls a single `RecapSound` for the route. Starting a new cue replaces
 the previous one. Muting, pausing the café, backgrounding, interruptions
 and leaving the route stop playback. The sound choice is local to the
 visit. No setting or event is uploaded. The [sound credits](../../tool/recap/SOUNDS.md)
-list the CC0 sources for all 63 clips. With Python 3, NumPy and FFmpeg on PATH, run
+list the CC0 sources for all 65 clips. With Python 3, NumPy and FFmpeg on PATH, run
 `python3 tool/recap/chimes.py --download --preview` to rebuild the WAVs
 and listen to `artifacts/cafe-sounds-v4.wav`.
 

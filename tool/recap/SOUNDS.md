@@ -1,6 +1,6 @@
 # Wild Brews sound credits
 
-The 63 effects below use the credited Freesound recordings. Each recording was listed
+The 65 effects below use the credited Freesound recordings. Each recording was listed
 under the [CC0 1.0 public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/)
 when selected. The links go to the original uploads. We used the high-quality MP3
 previews, trimmed and faded them, and adjusted levels, pitch or EQ as needed.
@@ -78,6 +78,8 @@ Each Gold ability has its own effect, separate from the shared reveal.
 | 111.93 | The Switch | `valve.wav` | [Button.wav by dster777](https://freesound.org/people/dster777/sounds/344548/) · [coffee_serve01.flac by Aiyumi](https://freesound.org/people/Aiyumi/sounds/421927/) |
 | 113.88 | The Lock Keeper | `gate.wav` | [Antique Coffee Grinder With Beans by alexanderdanner](https://freesound.org/people/alexanderdanner/sounds/418790/) · [Cup set Down by aldenroth2](https://freesound.org/people/aldenroth2/sounds/272022/) · [Coffee Pour.wav by loganrando](https://freesound.org/people/loganrando/sounds/553148/) |
 | 115.83 | Fig’s letter | `letter.wav` | [Sharp and quick teabag paper envelope rip 1 by FOSSarts](https://freesound.org/people/FOSSarts/sounds/740171/) · [wings.wav by Godowan](https://freesound.org/people/Godowan/sounds/240476/) · [paper - folding 01.wav by Anthousai](https://freesound.org/people/Anthousai/sounds/398896/) · [Cat Purring.wav by Joao_Janz](https://freesound.org/people/Joao_Janz/sounds/473696/) |
+| 117.51 | Wind up the globe | `globe.wav` | [Egg Timer, Ticking, Ringing by Kinoton](https://freesound.org/people/Kinoton/sounds/468081/) · [Harp Glissando Up.aiff by Cunningar0807](https://freesound.org/people/Cunningar0807/sounds/436128/) · [Glock-F#3.wav by hollandm](https://freesound.org/people/hollandm/sounds/693351/) |
+| 119.15 | Turn the globe | `spin.wav` | [Antique Coffee Grinder With Beans by alexanderdanner](https://freesound.org/people/alexanderdanner/sounds/418790/) · [Egg Timer, Ticking, Ringing by Kinoton](https://freesound.org/people/Kinoton/sounds/468081/) · [Button.wav by dster777](https://freesound.org/people/dster777/sounds/344548/) |
 
 ## Rebuild
 

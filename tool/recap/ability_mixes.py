@@ -1,4 +1,4 @@
-"""Mix the final card effects from the original mono café edits.
+"""Mix the final card and globe effects from the original mono café edits.
 
 Offsets and trims are seconds. Gain is a peak target in dBFS. Keep the
 inputs separate so an edited cue never becomes another cue’s source.
@@ -237,4 +237,20 @@ def mixes(original, rate):
     section(0.79)
     add(0.172, src("stamp", 0, 0.594, tail=0.11), -7)
     save("stamp")
+
+    # Wind the key as the globe appears. Let the last note ring over the stars.
+    section(1.34)
+    for j, at in enumerate([0.0, 0.105, 0.186, 0.249]):
+        add(at, src("tick", 0.0, 0.113, speed=0.86 + j * 0.09, hi=4200), -17 + j)
+    add(0.086, src("sunCrown", 0.51, 1.65, speed=1.03, fade=0.12, tail=0.36), -16)
+    add(0.322, src("gold", 0.0, 1.23, speed=1.26, tail=0.32), -12, echo=0.58)
+    save("globe")
+
+    # The 730 ms turn coasts to a stop, then catches in the next notch.
+    section(0.73)
+    add(0, src("grind", 0.44, 1.08, speed=1.16, hi=3500, tail=0.19), -15)
+    for j, at in enumerate([0.018, 0.082, 0.166, 0.28, 0.427]):
+        add(at, src("tick", 0.0, 0.115, speed=1.42 - j * 0.12, hi=4700), -12 - j)
+    add(0.544, src("pin", 0, 0.18, speed=1.08, hi=4900), -9)
+    save("spin")
     return output

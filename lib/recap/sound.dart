@@ -10,6 +10,8 @@ import 'edition.dart';
 enum RecapCue {
   bell,
   ticket,
+  globe,
+  spin,
   purr,
   toast,
   lights,

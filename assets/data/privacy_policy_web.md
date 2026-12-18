@@ -1,6 +1,6 @@
 # Privacy Policy for Timer.Coffee (Web Version)
 
-Last Updated: 17.12.2026 (revision 3)
+Last Updated: 18.12.2026
 
 1. INTRODUCTION
 
@@ -8,7 +8,7 @@ Timer.Coffee respects your privacy and is committed to handling your data respon
 
 2. DATA COLLECTION AND USAGE
 
-The year-end café makes a local album from your library. When signed in to a non-guest account, you sync your cards, frozen statistics and dates, references to bags and recipes, pack status, letter contents, issue and delivery times, opening progress, yearly achievement stamps and pins to that account. Guest albums stay local until a verified sign-in. Removing the local library removes the device copy. Synced cards can be restored by signing in again. Account deletion removes the cloud copy. A January reservation and any reminder stay on the device. This device remembers which letter it last showed after a brew and when. The café can check up to six timed brew windows for anonymous country matches using the same service as the finish screen. It does not save other people’s identities. You choose whether to export an image, add initials and statistics or share an invitation. The app does not upload those images or your invitation text.
+The year-end café makes a local album from your library. When signed in to a non-guest account, you sync your cards, frozen statistics and dates, references to bags and recipes, pack status, letter contents, issue and delivery times, opening progress, yearly achievement stamps and pins to that account. Guest albums stay local until a verified sign-in. Removing the local library removes the device copy. Synced cards can be restored by signing in again. Account deletion removes the cloud copy. A January reservation and any reminder stay on the device. This device remembers which letter it last showed after a brew and when. The café globe shows where other people brewed coffee in the minute leading up to one of your timed brews. For signed-in accounts, the app sends the UTC offsets at the start and end of the year so the server can check all synced timer entries for your local year. It returns only a list of distinct country codes. For guests, or while the yearly lookup is unavailable on an older server, the app sends up to six one-minute windows from your timed brews to the same service as the finish screen. Manual entries and entries of unknown origin are excluded. The app discards the matches when you leave the story. You choose whether to export an image, add initials and statistics or share an invitation. The app does not upload those images or your invitation text.
 
 On iOS and Android, Timer.Coffee makes built-in recipes and brewing methods available to supported system search, shortcuts and assistant features. It keeps a local copy of public catalog details, including names, IDs, search aliases, amounts, temperatures and brewing times. Your device may display recipe names in search or on the home screen.
 

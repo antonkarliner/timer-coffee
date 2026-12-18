@@ -165,6 +165,8 @@ void main() {
       RecapCue.bell,
       RecapCue.pour,
       RecapCue.ticket,
+      RecapCue.globe,
+      RecapCue.spin,
       RecapCue.purr,
       RecapCue.toast,
       RecapCue.lights,

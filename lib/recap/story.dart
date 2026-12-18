@@ -41,6 +41,7 @@ class _CafeStoryState extends State<CafeStory> {
   int index = 0;
   int turns = 0;
   List<String> places = [];
+  EncounterResult? matches;
   bool global = false, started = false;
   bool spun = false;
   double dragOrigin = 0;
@@ -50,15 +51,17 @@ class _CafeStoryState extends State<CafeStory> {
   void company() {
     if (started) return;
     started = true;
-    final locale = Localizations.localeOf(context);
-    encounters(widget.album).then((codes) {
-      if (mounted && widget.album.active) {
-        setState(
-          () => places = codes
-              .where((iso) => localizedCountryName(iso, locale) != null)
-              .toList(),
-        );
-      }
+    final album = widget.album;
+    encounters(album).then((result) {
+      if (!mounted || widget.album != album || !album.active) return;
+      final locale = Localizations.localeOf(context);
+      setState(() {
+        matches = result;
+        places = result.countries
+            .where((iso) => localizedCountryName(iso, locale) != null)
+            .toList();
+        if (spun && places.isEmpty) global = true;
+      });
     });
     worldwide(context.read<DatabaseProvider?>()).then((value) {
       if (mounted) setState(() => litres = value);
@@ -99,6 +102,7 @@ class _CafeStoryState extends State<CafeStory> {
         final cue = switch (id) {
           'usual' when diary.usual != null => RecapCue.pour,
           'ticket' => RecapCue.ticket,
+          'world' => RecapCue.globe,
           'pet' => RecapCue.purr,
           'lights' => RecapCue.lights,
           'gift' => RecapCue.gift,
@@ -143,20 +147,27 @@ class _CafeStoryState extends State<CafeStory> {
       return edition[brewerCards[cup.method]]?.instrument ?? cup.method;
     }
 
-    void spin(int direction) => setState(() {
-      if (!spun) {
-        // Reveal the first match whichever way we swiped. Late matches
-        // remain available via My globe without replacing the totals.
-        spun = true;
-        global = places.isEmpty;
-      } else if (global) {
-        turns += direction;
-      } else if (places.length == 1) {
-        global = true;
-      } else {
-        index += direction;
-      }
-    });
+    void spin(int direction, {bool? worldwide}) {
+      if (!paused) context.read<RecapSound?>()?.play(RecapCue.spin);
+      setState(() {
+        if (worldwide != null) {
+          global = worldwide;
+        } else if (!spun) {
+          spun = true;
+          // A quick spin should still reveal the first match. An explicit
+          // choice of worldwide totals stays put when matches arrive.
+          global = matches != null && places.isEmpty;
+        } else if (global || places.isEmpty) {
+          turns += direction;
+        } else if (places.length == 1) {
+          global = true;
+        } else {
+          index += direction;
+        }
+      });
+    }
+
+    String? globeNote;
     VoidCallback action = go;
     Widget? extra;
     void secondary(String label, VoidCallback onTap, {IconData? icon}) {
@@ -218,6 +229,24 @@ class _CafeStoryState extends State<CafeStory> {
           action = () => spin(1);
           break;
         }
+        final result = matches;
+        if (result == null && !global) {
+          caption = l.regionWorldwide;
+          title = l.wbGlobeChecking;
+          primary = l.wbSeeWorld;
+          action = () => spin(1, worldwide: true);
+          break;
+        }
+        final sample = result?.sample;
+        if (sample != null &&
+            (!global || (places.isEmpty && sample.failed > 0))) {
+          globeNote = l.wbGlobeSample(sample.checked, sample.eligible);
+          if (sample.failed > 0) globeNote += '\n${l.wbGlobePartial}';
+        } else if (result?.unavailable == true) {
+          globeNote = l.wbGlobeUnavailable;
+        } else if (!global) {
+          globeNote = l.wbGlobeYear;
+        }
         if (!global && places.isNotEmpty) {
           code = places[index % places.length];
           caption = localizedCountryName(
@@ -253,7 +282,7 @@ class _CafeStoryState extends State<CafeStory> {
             );
           }
           primary = l.wbSeeWorld;
-          action = () => setState(() => global = true);
+          action = () => spin(1, worldwide: true);
         } else {
           caption = l.regionWorldwide;
           title = l.wbCoffeeBreak;
@@ -262,10 +291,11 @@ class _CafeStoryState extends State<CafeStory> {
           if (litres != null) {
             body += ' ${l.wbWater(litres!.round())}';
           }
+          if (result == null) globeNote = l.wbGlobeChecking;
           if (places.isNotEmpty) {
             secondary(
               l.wbMyGlobe,
-              () => setState(() => global = false),
+              () => spin(-1, worldwide: false),
               icon: Icons.public,
             );
           }
@@ -328,7 +358,10 @@ class _CafeStoryState extends State<CafeStory> {
         // scroll for larger type or unusually long recipe names.
         final controls = switch (id) {
           'usual' when primary == null => 276.0,
-          'world' || 'lights' => 288.0,
+          // Keep the globe the same size throughout a turn, including
+          // when the sample count or a network warning appears.
+          'world' => 312.0,
+          'lights' => 288.0,
           'critic' || 'ticket' => 244.0,
           _ => 0.0,
         };
@@ -440,6 +473,12 @@ class _CafeStoryState extends State<CafeStory> {
                               style: AppTextStyles.body.copyWith(color: cream),
                               textAlign: TextAlign.center,
                             ),
+                          ),
+                        if (globeNote != null)
+                          Text(
+                            globeNote,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.caption.copyWith(color: cream),
                           ),
                         ?extra,
                         if (primary != null) ...[

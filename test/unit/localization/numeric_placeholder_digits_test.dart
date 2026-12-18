@@ -38,6 +38,7 @@ void main() {
   final messages = <String, String Function(AppLocalizations, int)>{
     'wbUsualResult': (l, n) => l.wbUsualResult('X', n),
     'wbGuessed': (l, n) => l.wbGuessed(n),
+    'wbGlobeSample': (l, n) => l.wbGlobeSample(n, n),
     'wbReach': (l, n) => l.wbReach('X', n),
     'wbWater': (l, n) => l.wbWater(n),
     'seconds': (l, n) => l.seconds(n),
