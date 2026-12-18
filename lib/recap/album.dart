@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
 
+import '../config/network_timeouts.dart';
 import '../database/database.dart';
 import '../services/supporter_status_service.dart';
+import 'album_reset.dart';
 import 'album_sync.dart';
 import 'diary.dart';
 import 'earn.dart';
@@ -23,17 +24,27 @@ extension EnvelopeIdentity on FigEnvelope {
 }
 
 class Album extends ChangeNotifier {
+  /// An explicitly supplied diary is a fixed snapshot. Albums loaded from
+  /// the library can read the original sources again at first issue.
   Album(
     this.db,
-    this.diary,
+    this._diary,
     this.labels,
     this.bagNames,
     this.recipes,
     this.supported,
-  );
+  ) : _locale = null,
+      _today = null;
+  Album._library(this.db, this._locale, this._today, this.supported)
+    : labels = {},
+      bagNames = {},
+      recipes = {};
   final AppDatabase db;
   AppDatabase get _prints => printsFor(db);
-  final Diary diary;
+  final String? _locale;
+  final DateTime? _today;
+  late Diary _diary;
+  Diary get diary => _diary;
   final Map<String, String> labels, bagNames;
   final Map<String, Recipe> recipes;
   final bool supported;
@@ -45,7 +56,10 @@ class Album extends ChangeNotifier {
   final _unread = <int, List<int>>{};
   bool _hasPostscript = false;
   bool get showFinalNote =>
-      opened && _hasPostscript && _unread.isEmpty && diary.now.year >= 2027;
+      opened &&
+      _hasPostscript &&
+      _unread.isEmpty &&
+      (_today ?? (_locale == null ? diary.now : DateTime.now())).year >= 2027;
 
   /// The original schedule never grows. Extra mail has its own queue.
   int get letterCount => _post?.letters.length ?? 0;
@@ -87,7 +101,8 @@ class Album extends ChangeNotifier {
   bool opened = false;
   bool kept = false;
   final openedArchives = <int>{};
-  bool confirmed = false;
+  bool _synced = false, _pending = false;
+  bool get confirmed => _synced && !_pending;
   bool syncing = false;
   bool get signedIn => AlbumSync.signedIn(db);
   Iterable<int> get archives => [2025, 2024].where(
@@ -99,7 +114,22 @@ class Album extends ChangeNotifier {
   static const reservationKey = '2026:reservation';
   static const openKey = '2026:opened';
   static const keptKey = '2026:sealed';
-  bool get active => db.accountScope?.isLocalLibraryActive ?? true;
+  int? _generation;
+  bool _stale = false;
+  bool get active => !_stale && (db.accountScope?.isLocalLibraryActive ?? true);
+
+  // An old story, envelope animation or settings sheet must not reissue
+  // anything after the album has been reset, even for the same account.
+  void _checkGeneration(int current) {
+    _generation ??= current;
+    if (_generation != current) _stale = true;
+  }
+
+  Future<bool> isCurrent() async {
+    if (!active) return false;
+    _checkGeneration(await AlbumReset.generation(_prints));
+    return active;
+  }
 
   static Future<Album> load(
     AppDatabase db,
@@ -110,82 +140,90 @@ class Album extends ChangeNotifier {
     // Resolve the print store before the diary transaction. Its lifetime
     // must follow the library, not the transaction's update stream.
     final confirmed = await AlbumSync.run(printsFor(db), refresh: true);
-    final now = today ?? DateTime.now();
-    var updated = false;
-    final result = await db.transaction(() async {
-      final rows =
-          await (db.select(db.userStats)
-                ..where(
-                  (s) =>
-                      s.isDeleted.equals(false) &
-                      s.createdAt.isBiggerOrEqualValue(DateTime(2024)) &
-                      s.createdAt.isSmallerThanValue(DateTime(now.year + 1)),
-                )
-                ..orderBy([
-                  (s) => OrderingTerm.asc(s.createdAt),
-                  (s) => OrderingTerm.asc(s.statUuid),
-                ]))
-              .get();
-      final beans = await (db.select(
-        db.coffeeBeans,
-      )..where((t) => t.isDeleted.equals(false))).get();
-      final recipes = await db.select(db.recipes).get();
-      final byId = {
-        for (final r in recipes)
-          if (!r.isDeleted) r.id: r,
-      };
-      // A soft-deleted recipe must not erase a logged Stagg brew. A saved
-      // import is also a custom recipe, unlike the built-in vendor recipes.
-      final custom = {
-        for (final r in recipes)
-          if (r.vendorId?.startsWith('usr-') == true) r.id,
-      };
-      final names = await (db.select(
-        db.recipeLocalizations,
-      )..where((t) => t.locale.isIn(['en', locale]))).get();
-      final labels = {
+    final album = Album._library(
+      db,
+      locale,
+      today,
+      SupporterStatusService(prefs: prefs).hasSupported,
+    );
+    final updated = await db.transaction(() async {
+      final (cups, bags) = await album._readDiary();
+      await album._read();
+      if ((!album.opened && !album.kept) || !album.active) return false;
+      return album._deliver(cups, bags);
+    });
+    album._synced = confirmed && !updated;
+    if (updated && album.signedIn) await album.sync();
+    return album;
+  }
+
+  Future<(List<Cup>, List<Bag>)> _readDiary() async {
+    final locale = _locale!;
+    final now = _today ?? DateTime.now();
+    final rows =
+        await (db.select(db.userStats)
+              ..where(
+                (s) =>
+                    s.isDeleted.equals(false) &
+                    s.createdAt.isBiggerOrEqualValue(DateTime(2024)) &
+                    s.createdAt.isSmallerThanValue(DateTime(now.year + 1)),
+              )
+              ..orderBy([
+                (s) => OrderingTerm.asc(s.createdAt),
+                (s) => OrderingTerm.asc(s.statUuid),
+              ]))
+            .get();
+    final beans = await (db.select(
+      db.coffeeBeans,
+    )..where((t) => t.isDeleted.equals(false))).get();
+    final allRecipes = await db.select(db.recipes).get();
+    // A soft-deleted recipe must not erase a logged Stagg brew. A saved
+    // import is also a custom recipe, unlike the built-in vendor recipes.
+    final custom = {
+      for (final r in allRecipes)
+        if (r.vendorId?.startsWith('usr-') == true) r.id,
+    };
+    final names = await (db.select(
+      db.recipeLocalizations,
+    )..where((t) => t.locale.isIn(['en', locale]))).get();
+    labels
+      ..clear()
+      ..addAll({
         for (final r in names)
           if (r.locale == 'en') r.recipeId: r.name,
         for (final r in names)
           if (r.locale == locale) r.recipeId: r.name,
-      };
-      final cups = <Cup>[
-        for (final r in rows)
-          Cup(
-            r.createdAt.toLocal(),
-            r.brewingMethodId,
-            r.recipeId,
-            r.coffeeAmount.isFinite ? r.coffeeAmount : 0,
-            r.waterAmount.isFinite ? r.waterAmount : 0,
-            balance: r.tasteBalance,
-            bag: r.coffeeBeansUuid,
-            timer: r.entrySource == 0,
-            custom: custom.contains(r.recipeId),
-          ),
-      ];
-      final bags = <Bag>[
-        for (final b in beans)
-          if (bagDate(b.beansUuid) case final at?)
-            (id: b.beansUuid, at: at, roaster: b.roaster),
-      ];
-      final diary = Diary(cups, bags, now);
-      final album = Album(
-        db,
-        diary,
-        labels,
-        {for (final b in beans) b.beansUuid: b.name},
-        byId,
-        SupporterStatusService(prefs: prefs).hasSupported,
-      );
-      await album._read();
-      if ((album.opened || album.kept) && album.active) {
-        updated = await album._deliver(cups, bags);
-      }
-      album.confirmed = confirmed && !updated;
-      return album;
-    });
-    if (updated && result.signedIn) await result.sync();
-    return result;
+      });
+    final cups = <Cup>[
+      for (final r in rows)
+        Cup(
+          r.createdAt.toLocal(),
+          r.brewingMethodId,
+          r.recipeId,
+          r.coffeeAmount.isFinite ? r.coffeeAmount : 0,
+          r.waterAmount.isFinite ? r.waterAmount : 0,
+          balance: r.tasteBalance,
+          bag: r.coffeeBeansUuid,
+          timer: r.entrySource == 0,
+          custom: custom.contains(r.recipeId),
+        ),
+    ];
+    final bags = <Bag>[
+      for (final b in beans)
+        if (bagDate(b.beansUuid) case final at?)
+          (id: b.beansUuid, at: at, roaster: b.roaster),
+    ];
+    recipes
+      ..clear()
+      ..addAll({
+        for (final r in allRecipes)
+          if (!r.isDeleted) r.id: r,
+      });
+    bagNames
+      ..clear()
+      ..addAll({for (final b in beans) b.beansUuid: b.name});
+    _diary = Diary(cups, bags, now);
+    return (cups, bags);
   }
 
   FigEnvelope? get envelope {
@@ -202,7 +240,13 @@ class Album extends ChangeNotifier {
   /// During the season a single new brew can earn a card even in an
   /// album with no scheduled mail. Later, only check for unlock dates.
   static Future<
-    ({FigEnvelope? letter, bool more, bool hasRead, bool watchActivity})
+    ({
+      FigEnvelope? letter,
+      bool more,
+      bool hasRead,
+      bool watchActivity,
+      int generation,
+    })
   >
   checkMail(AppDatabase db, DateTime now, {bool checkHistory = true}) async {
     final a = Album(db, Diary([], [], now), {}, {}, {}, false);
@@ -250,6 +294,7 @@ class Album extends ChangeNotifier {
     final next = a.nextLetter;
     return (
       letter: a.envelope,
+      generation: a._generation!,
       more: next != null,
       watchActivity: inSeason() || waiting(),
       hasRead:
@@ -363,14 +408,72 @@ class Album extends ChangeNotifier {
       return row != null;
     });
     if (!active) return [];
-    confirmed = false;
+    _synced = false;
     notifyListeners();
     unawaited(sync());
     return inserted ? letter.ids : [];
   }
 
-  Future<void> _read() async {
-    final rows = await _prints.select(_prints.recapPrints).get();
+  // FigMailbox writes deliveries here for both guests and members. Watch
+  // while the collection is mounted, including an initial read after returning
+  // from another room. Checking the mailbox itself must never start a watch.
+  StreamSubscription<Set<TableUpdate>>? _watch;
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    if (_watch != null) return;
+    _watch = _prints
+        .tableUpdates(TableUpdateQuery.onTable(_prints.recapPrints))
+        .listen((_) => _refreshPrints());
+    unawaited(_refreshPrints());
+  }
+
+  Future<void> _refreshPrints() async {
+    if (!opened || !active || !hasListeners) return;
+    final watch = _watch;
+    try {
+      final rows = await _prints.select(_prints.recapPrints).get();
+      if (watch != _watch || !active || !hasListeners) return;
+      _apply(rows);
+      notifyListeners();
+    } catch (error) {
+      if (active) debugPrint('Album refresh skipped (${error.runtimeType})');
+    }
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) {
+      unawaited(_watch?.cancel());
+      _watch = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_watch?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _read() async =>
+      _apply(await _prints.select(_prints.recapPrints).get());
+
+  void _apply(List<RecapPrint> rows) {
+    _checkGeneration(
+      rows
+              .where((r) => r.editionKey == AlbumReset.key)
+              .firstOrNull
+              ?.cloudRevision ??
+          0,
+    );
+    if (_stale) return;
+    _pending = rows.any(
+      (row) =>
+          row.editionKey != reservationKey &&
+          (row.cloudRevision == null || row.pinEdit != null),
+    );
     cards.clear();
     pins.clear();
     stamps.clear();
@@ -381,6 +484,7 @@ class Album extends ChangeNotifier {
     kept = false;
     booking = null;
     for (final r in rows) {
+      if (r.editionKey == AlbumReset.key) continue;
       if (r.editionKey == '2024:opened' || r.editionKey == '2025:opened') {
         openedArchives.add(int.parse(r.editionKey.substring(0, 4)));
         continue;
@@ -436,7 +540,14 @@ class Album extends ChangeNotifier {
   }
 
   Future<void> sync({bool refresh = false}) async {
-    if (!active || !signedIn) return;
+    if (!active) return;
+    if (!signedIn) {
+      if (refresh) {
+        await _read();
+        if (active) notifyListeners();
+      }
+      return;
+    }
     final token = ++_request;
     syncing = true;
     notifyListeners();
@@ -444,7 +555,7 @@ class Album extends ChangeNotifier {
     if (token != _request || !active) return;
     try {
       await _read();
-      confirmed = ok;
+      _synced = ok;
     } finally {
       if (token == _request) {
         syncing = false;
@@ -502,16 +613,31 @@ class Album extends ChangeNotifier {
   Future<void> collect({bool keep = false, int year = 2026}) async {
     if (!active) return;
     if (year != 2026 && !archives.contains(year)) return;
-    // Replaying on a fresh install must never issue a replacement pack
-    // against an empty, partially restored or differently zoned diary.
-    final frozen = year == 2026
-        ? opened || kept
-        : openedArchives.contains(year);
-    final earned = frozen ? <int, Award>{} : earn(diary);
-    // Store eligible back issues with the initial pack. Their independent
-    // opened markers stay absent until the collector tears each wrapper.
-    if (year != 2026) earned.removeWhere((_, a) => a.design.year != year);
+    if (year == 2026 && !opened && !kept && _locale != null && signedIn) {
+      // Wait outside the transaction so the restore can write. If it is
+      // still busy, let the existing retry UI handle the timeout without
+      // permanently issuing a partial pack.
+      await db.accountScope?.initialHistorySync?.timeout(
+        NetworkTimeouts.handshake,
+      );
+      if (!active) return;
+    }
     await _prints.transaction(() async {
+      // History or an already issued pack may have arrived during the story.
+      // Check both in the transaction that freezes the first opening or seal.
+      await _read();
+      if (!active) return;
+      final frozen = year == 2026
+          ? opened || kept
+          : openedArchives.contains(year);
+      if (year == 2026 && _locale != null && (!frozen || !opened)) {
+        await _readDiary();
+      }
+      if (!active) return;
+      final earned = frozen ? <int, Award>{} : earn(diary);
+      // Store eligible back issues with the initial pack. Their independent
+      // opened markers stay absent until the collector tears each wrapper.
+      if (year != 2026) earned.removeWhere((_, a) => a.design.year != year);
       if (year == 2026 && kept && !opened && !keep) {
         await _persist(_additions(diary));
       }
@@ -540,7 +666,7 @@ class Album extends ChangeNotifier {
       await _read();
     });
     if (active) {
-      confirmed = false;
+      _synced = false;
       notifyListeners();
       await sync();
     }
@@ -548,41 +674,54 @@ class Album extends ChangeNotifier {
 
   Future<void> pin(int no) async {
     if (!active || !cards.containsKey(no)) return;
-    final add = !pins.contains(no);
-    await (_prints.update(
-      _prints.recapPrints,
-    )..where((p) => p.editionKey.equals(edition[no]!.key))).write(
-      RecapPrintsCompanion(
-        pinned: Value(add),
-        pinEdit: Value(const Uuid().v4()),
-      ),
-    );
+    final key = edition[no]!.key;
+    final add = await _prints.transaction(() async {
+      if (!await isCurrent()) return null;
+      final row = await (_prints.select(
+        _prints.recapPrints,
+      )..where((p) => p.editionKey.equals(key))).getSingleOrNull();
+      if (row == null || !active) return null;
+      await (_prints.update(
+        _prints.recapPrints,
+      )..where((p) => p.editionKey.equals(key))).write(
+        RecapPrintsCompanion(
+          pinned: Value(!row.pinned),
+          pinEdit: Value(AlbumSync.newPinEdit(row.pinEdit)),
+        ),
+      );
+      return !row.pinned;
+    });
+    if (add == null || !active) return;
     if (add) {
       pins.add(no);
     } else {
       pins.remove(no);
     }
-    confirmed = false;
+    _synced = false;
     notifyListeners();
     await sync();
   }
 
   Future<void> reserve(String? id) async {
     if (!active) return;
-    if (id == null) {
-      await (_prints.delete(
-        _prints.recapPrints,
-      )..where((p) => p.editionKey.equals(reservationKey))).go();
-    } else {
-      await _prints
-          .into(_prints.recapPrints)
-          .insertOnConflictUpdate(
-            RecapPrintsCompanion.insert(
-              editionKey: reservationKey,
-              snapshot: id,
-            ),
-          );
-    }
+    await _prints.transaction(() async {
+      if (!await isCurrent()) return;
+      if (id == null) {
+        await (_prints.delete(
+          _prints.recapPrints,
+        )..where((p) => p.editionKey.equals(reservationKey))).go();
+      } else {
+        await _prints
+            .into(_prints.recapPrints)
+            .insertOnConflictUpdate(
+              RecapPrintsCompanion.insert(
+                editionKey: reservationKey,
+                snapshot: id,
+              ),
+            );
+      }
+    });
+    if (!active) return;
     booking = id;
     notifyListeners();
   }

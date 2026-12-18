@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,8 +9,7 @@ import '../app_router.gr.dart';
 import '../database/database.dart';
 import '../l10n/app_localizations.dart';
 import '../services/date_time_format_service.dart';
-import '../services/notification_service.dart';
-import '../services/notification_settings_service.dart';
+import '../services/local_notification_scheduler_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/app_switch_list_tile.dart';
 import '../widgets/base_buttons.dart';
@@ -30,63 +30,71 @@ class January extends StatefulWidget {
 class _JanuaryState extends State<January> {
   Album get a => widget.album;
   bool edit = false, reminder = false, busy = false;
+  final scheduler = LocalNotificationSchedulerService.instance;
   String? chosen;
+  bool surprise = true;
+  DateTime? savedTime;
   DateTime day = DateTime(2027);
   TimeOfDay time = const TimeOfDay(hour: 10, minute: 0);
   late final options = a.recipes.values
       .where((r) => a.labels.containsKey(r.id))
       .toList();
-  // Use the partition's stable name so a different library cannot replace it.
-  int get alarm =>
-      0x26000000 +
-      (a.db.accountScope?.databaseName.codeUnits.fold<int>(
-            0,
-            (v, c) => (v * 31 + c) & 0x00ffffff,
-          ) ??
-          0);
-  Future<bool> schedule(AppLocalizations l) async {
-    if (kIsWeb || previewWildBrews) return false;
-    try {
-      final api = NotificationService.instance;
-      await api.cancelNotification(alarm);
-      if (!reminder ||
-          !a.active ||
-          !await NotificationSettingsService.instance.isMasterEnabled()) {
-        return false;
-      }
-      if (!await api.hasNotificationPermission &&
-          !await api.requestPermissions()) {
-        return false;
-      }
-      if (!a.active) return false;
-      return await api.scheduleLocalNotification(
-        id: alarm,
-        title: 'Timer.Coffee',
-        body: l.wbReady,
-        scheduledDate: DateTime(2027, 1, day.day, time.hour, time.minute),
-      );
-    } catch (_) {
-      return false;
-    }
+
+  Future<void> beginEdit() async {
+    if (busy || !a.active) return;
+    setState(() => busy = true);
+    final at = kIsWeb || previewWildBrews
+        ? null
+        : await scheduler.januaryReminder(a.db);
+    if (!mounted || !a.active) return;
+    setState(() {
+      chosen = a.booking;
+      surprise = false;
+      savedTime = at;
+      reminder = at != null;
+      day = DateTime(2027, 1, at?.day ?? 1);
+      time = at == null
+          ? const TimeOfDay(hour: 10, minute: 0)
+          : TimeOfDay.fromDateTime(at);
+      edit = true;
+      busy = false;
+    });
   }
 
   Future<void> save(AppLocalizations l, {bool cancel = false}) async {
     if (busy || !a.active) return;
     setState(() => busy = true);
     try {
+      if (!cancel && !surprise && chosen == null) return;
       final id = cancel
           ? null
-          : chosen ?? options[Random().nextInt(options.length)].id;
-      await a.reserve(id);
-      if (cancel) reminder = false;
-      final scheduled = await schedule(l);
-      if (!mounted) return;
-      if (reminder && !scheduled) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l.wbNoAlert)));
+          : surprise
+          ? options[Random().nextInt(options.length)].id
+          : chosen;
+      final at = !cancel && reminder
+          ? DateTime(2027, 1, day.day, time.hour, time.minute)
+          : null;
+      if (id != a.booking) await a.reserve(id);
+      // The alarm text is generic. An unchanged time (including a recipe-only
+      // edit) must never cancel an existing request or ask for permission.
+      final changeAlarm =
+          !kIsWeb && !previewWildBrews && (cancel || at != savedTime);
+      final scheduled = !changeAlarm ||
+          await scheduler.setJanuaryReminder(a.db, l, at, isCurrent: a.isCurrent);
+      if (!mounted || !a.active) return;
+      if (at != null && !scheduled) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.wbNoAlert)));
       }
-      setState(() => edit = false);
+      setState(() {
+        edit = false;
+        if (cancel) {
+          chosen = null;
+          savedTime = null;
+          surprise = true;
+          reminder = false;
+        }
+      });
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -108,6 +116,9 @@ class _JanuaryState extends State<January> {
           )
           .take(2),
     ];
+    if (current != null && !visible.any((r) => r.id == current.id)) {
+      visible.add(current);
+    }
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.base),
@@ -157,10 +168,7 @@ class _JanuaryState extends State<January> {
                 },
               ),
             ],
-            AppTextButton(
-              label: l.edit,
-              onPressed: () => setState(() => edit = true),
-            ),
+            AppTextButton(label: l.edit, onPressed: busy ? null : beginEdit),
             AppTextButton(
               label: l.cancel,
               onPressed: busy ? null : () => save(l, cancel: true),
@@ -175,16 +183,24 @@ class _JanuaryState extends State<January> {
                   ChoiceChip(
                     label: Text(a.labels[r.id] ?? r.brewingMethodId),
                     selected: chosen == r.id,
-                    onSelected: (_) => setState(() => chosen = r.id),
+                    onSelected: (_) => setState(() {
+                      chosen = r.id;
+                      surprise = false;
+                    }),
                   ),
+                if (current == null && chosen != null)
+                  ChoiceChip(label: Text(l.unknownRecipe), selected: true),
                 ChoiceChip(
                   label: Text(l.wbSurprise),
-                  selected: chosen == null,
-                  onSelected: (_) => setState(() => chosen = null),
+                  selected: surprise,
+                  onSelected: (_) => setState(() {
+                    chosen = null;
+                    surprise = true;
+                  }),
                 ),
               ],
             ),
-            if (!kIsWeb && !previewWildBrews && !january)
+            if (!kIsWeb && !previewWildBrews && (!january || savedTime != null))
               AppSwitchListTile(
                 title: l.wbRemind,
                 value: reminder,

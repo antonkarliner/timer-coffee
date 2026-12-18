@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/database.dart';
 import 'album.dart';
+import 'album_reset.dart';
 import 'fig_reminders.dart';
 import 'preview.dart';
 
@@ -57,6 +58,7 @@ class FigMailbox extends ChangeNotifier {
   bool get offerReminders =>
       active && reminders.available && ((_read && _more) || reminders.enabled);
   FigEnvelope? _letter;
+  int _generation = 0;
   FigEnvelope? get letter => active ? _letter : null;
 
   // A diary import can update many rows in quick succession. Queue at
@@ -84,6 +86,13 @@ class FigMailbox extends ChangeNotifier {
         _activityChanged = false;
         final mail = await Album.checkMail(db, now, checkHistory: scan);
         if (!active) return;
+        final reset = _generation != mail.generation;
+        if (reset) {
+          _generation = mail.generation;
+          clearRequest();
+          _lastKey = null;
+          _lastShown = null;
+        }
         final changed =
             mail.letter?.key != _letter?.key ||
             mail.hasRead != _read ||
@@ -92,7 +101,11 @@ class FigMailbox extends ChangeNotifier {
         _watchActivity = mail.watchActivity;
         _read = mail.hasRead;
         _more = mail.more;
-        if (changed) notifyListeners();
+        if (changed || reset) notifyListeners();
+        // The reset owns cancellation until the OS acknowledges it. Ordinary
+        // reconciliation could otherwise discard the pending alarm on error.
+        if (_generation != 0 && await AlbumReset.pending(printsFor(db))) return;
+        if (!active) return;
         await reminders.reconcile(_letter?.key, now, restore: restore);
       } catch (error) {
         // A closing library or unavailable OS scheduler must never block Finish.
@@ -104,7 +117,16 @@ class FigMailbox extends ChangeNotifier {
   Future<bool> toggle(bool value) async {
     if (!active || !offerReminders) return false;
     try {
-      if (!await reminders.setEnabled(value) || !active) return false;
+      final generation = _generation;
+      var saved = false;
+      await FigReminders.inOrder(() async {
+        if (await AlbumReset.generation(printsFor(db)) != generation ||
+            !active) {
+          return;
+        }
+        saved = await reminders.setEnabled(value);
+      });
+      if (!saved || !active) return false;
       notifyListeners();
       await refresh();
       return true;
@@ -146,14 +168,21 @@ class FigMailbox extends ChangeNotifier {
     return item;
   }
 
-  Future<void> shown(FigEnvelope item) async {
-    if (letter?.key != item.key) return;
-    _lastKey = item.key;
-    _lastShown = _clock().millisecondsSinceEpoch;
-    if (!previewWildBrews) {
-      await prefs.setString('$_scope.key', item.key);
-      await prefs.setInt('$_scope.shown', _lastShown!);
-    }
+  Future<void> shown(FigEnvelope item) {
+    final generation = _generation;
+    return FigReminders.inOrder(() async {
+      if (!active ||
+          await AlbumReset.generation(printsFor(db)) != generation ||
+          letter?.key != item.key) {
+        return;
+      }
+      _lastKey = item.key;
+      _lastShown = _clock().millisecondsSinceEpoch;
+      if (!previewWildBrews) {
+        await prefs.setString('$_scope.key', item.key);
+        await prefs.setInt('$_scope.shown', _lastShown!);
+      }
+    });
   }
 
   String? _requested;

@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../config/network_timeouts.dart';
+import '../recap/album_reset.dart';
 import '../recap/diary.dart';
 import '../recap/letters.dart';
 import '../utils/app_logger.dart';
@@ -644,8 +645,10 @@ Future<void> copyAccountData({
     final locales = await source.select(source.supportedLocales).get();
     // Only a proven private handoff can move keepsakes. Leave a destination
     // print frozen, but preserve a guest pin even on a duplicate.
-    final prints = includePrivateRows && source.accountScope != null
-        ? await source.select(source.recapPrints).get()
+    final guestPrints = includePrivateRows && source.accountScope != null
+        ? await (source.select(
+            source.recapPrints,
+          )..where((p) => p.editionKey.equals(AlbumReset.key).not())).get()
         : <RecapPrint>[];
 
     await destination.transaction(() async {
@@ -653,6 +656,13 @@ Future<void> copyAccountData({
         beans.map((row) => row.toCompanion(false)),
       );
       final progress = <String, String>{};
+      // Guest prints have no account generation. A delayed handoff cannot
+      // prove that they were issued after a member's reset.
+      final prints =
+          guestPrints.isNotEmpty &&
+              await AlbumReset.generation(destination) != 0
+          ? <RecapPrint>[]
+          : guestPrints;
       if (prints.isNotEmpty) {
         final host =
             await (destination.select(destination.recapPrints)

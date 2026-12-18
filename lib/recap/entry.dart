@@ -17,8 +17,8 @@ enum CafeInvitation {
   const CafeInvitation(this.scene);
   final String scene;
 
-  static bool inSeason(DateTime now) =>
-      !now.isBefore(DateTime(2026, 12, 24)) && now.isBefore(DateTime(2027, 2));
+  // The update starts the invitation. January bookings outlast the story.
+  static bool inSeason(DateTime now) => now.isBefore(DateTime(2027, 2));
 
   static CafeInvitation? forLibrary(DateTime now, Set<String> keys) {
     if (!inSeason(now)) return null;

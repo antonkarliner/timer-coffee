@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
+import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -39,6 +42,7 @@ class _RecapScreenState extends State<RecapScreen> {
   _Room room = _Room.cafe;
   late Future<Album> future;
   AppDatabase? db;
+  StreamSubscription<Set<TableUpdate>>? _resets;
   bool busy = false;
 
   @override
@@ -49,12 +53,40 @@ class _RecapScreenState extends State<RecapScreen> {
       db?.accountScope?.guestCopyRevision.removeListener(reload);
       db = active;
       db?.accountScope?.guestCopyRevision.addListener(reload);
+      unawaited(_resets?.cancel());
       future = load(active);
+      if (active.accountScope != null) {
+        _resets = active
+            .tableUpdates(TableUpdateQuery.onTable(active.recapPrints))
+            .listen((_) => unawaited(_checkReset(active)));
+      }
+    }
+  }
+
+  // The story and sealed pack have no card listeners yet. A reset on
+  // foregrounding must also take those screens back to the new opening.
+  Future<void> _checkReset(AppDatabase library) async {
+    final loading = future;
+    try {
+      final album = await loading;
+      if (!mounted || db != library || await album.isCurrent()) return;
+    } catch (_) {
+      // FutureBuilder already handles a failed load or a closing library.
+      return;
+    }
+    if (mounted &&
+        db == library &&
+        loading == future &&
+        library.accountScope!.isLocalLibraryActive) {
+      reload();
     }
   }
 
   void reload() {
-    if (mounted) setState(() => future = load(db!));
+    if (!mounted) return;
+    setState(() {
+      future = load(db!);
+    });
   }
 
   Future<Album> load(AppDatabase db) async {
@@ -77,6 +109,7 @@ class _RecapScreenState extends State<RecapScreen> {
 
   @override
   void dispose() {
+    unawaited(_resets?.cancel());
     db?.accountScope?.guestCopyRevision.removeListener(reload);
     super.dispose();
   }

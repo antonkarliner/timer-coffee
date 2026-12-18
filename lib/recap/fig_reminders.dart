@@ -68,17 +68,27 @@ class FigReminders {
     });
   }
 
-  /// Called only on confirmed library removal, never on a plain sign-out.
+  /// Called on confirmed library removal or a recap reset, never on sign-out.
   /// Keep the device-wide rate limit, which has no account identifier.
-  Future<void> forgetLibrary() => inOrder(() async {
+  Future<void> forgetLibrary({
+    void Function()? checkActive,
+    Future<void> Function(int)? cancel,
+  }) => inOrder(() async {
+    checkActive?.call();
     final pending = prefs.getStringList(_pending);
     if (pending != null &&
         pending.isNotEmpty &&
         pending.first.startsWith('$scope.')) {
-      if (alerts.available) await alerts.cancel();
-      await prefs.remove(_pending);
+      if (alerts.available) {
+        await (cancel == null ? alerts.cancel() : cancel(FigAlerts._id));
+      }
+      checkActive?.call();
+      if (!await prefs.remove(_pending)) {
+        throw StateError('Could not clear the pending Fig reminder');
+      }
     }
     for (final k in prefs.getKeys().where((k) => k.startsWith('$scope.'))) {
+      checkActive?.call();
       if (!await prefs.remove(k)) {
         throw StateError('Could not clear Fig mail settings');
       }

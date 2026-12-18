@@ -15,6 +15,8 @@ import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/recipe_provider.dart';
 import 'package:coffee_timer/providers/roaster_profile_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
+import 'package:coffee_timer/recap/album_reset.dart';
+import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:coffee_timer/services/authentication_service.dart';
 import 'package:coffee_timer/services/data_export_service.dart';
@@ -931,6 +933,94 @@ void main() {
           'skipped': 'already_migrated',
         }),
         isTrue,
+      );
+    },
+  );
+
+  test(
+    'a recap reset stays local to the destination during guest handoff',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'legacyRecipesRecovered.guest': true,
+      });
+      final auth = GoTrueClient(
+        url: 'https://account.example/auth/v1',
+        autoRefreshToken: false,
+        httpClient: MockClient(
+          (_) async => throw StateError('Unexpected request'),
+        ),
+      );
+      addTearDown(auth.dispose);
+      await _restoreSession(auth, 'owner', anonymous: false);
+      final store = AccountDataStore(
+        auth: auth,
+        prefs: await SharedPreferences.getInstance(),
+        supabaseUrl: 'https://account.example',
+        supabaseKey: 'anon-key',
+        databaseFactory: (scope) {
+          addTearDown(scope.client.dispose);
+          final db = AppDatabase(NativeDatabase.memory(), accountScope: scope);
+          addTearDown(db.close);
+          return db;
+        },
+      );
+      final guest = store.openAccount('guest');
+      final owner = store.openAccount('owner');
+      await _populate(guest, 'guest');
+      final prints = [
+        for (final year in [2024, 2025, 2026])
+          RecapPrint(editionKey: '$year:opened', snapshot: '1', pinned: false),
+        RecapPrint(
+          editionKey: '2026:wb.001',
+          snapshot: Award(1, DateTime(2026, 12, 1), '1').encode(),
+          pinned: true,
+        ),
+        const RecapPrint(
+          editionKey: '2026:read.01',
+          snapshot: '1',
+          pinned: false,
+        ),
+        const RecapPrint(
+          editionKey: '2026:reservation',
+          snapshot: 'usr-guest-brew',
+          pinned: false,
+        ),
+      ];
+      await guest.batch((batch) => batch.insertAll(guest.recapPrints, prints));
+      const reset = RecapPrint(
+        editionKey: AlbumReset.key,
+        snapshot: 'done',
+        pinned: false,
+        cloudRevision: 1,
+      );
+      await owner.into(owner.recapPrints).insert(reset);
+      expect(await store.libraryRemovalSummary('owner'), 0);
+
+      await store.migrateVerifiedGuest('guest', 'owner');
+      expect(await owner.select(owner.recapPrints).get(), [reset]);
+      expect(await store.libraryRemovalSummary('owner'), 4);
+      final brew = await owner.select(owner.userStats).getSingle();
+      expect(brew.recipeId, 'usr-owner-brew');
+      expect(brew.notes, 'guest notes');
+      expect(
+        (await owner.select(owner.coffeeBeans).getSingle()).beansUuid,
+        'bean-guest',
+      );
+
+      // A marker in the source must never reset a different library.
+      final other = store.openAccount('other');
+      await guest.into(guest.recapPrints).insert(reset);
+      await copyAccountData(
+        source: guest,
+        destination: other,
+        sourceUserId: 'guest',
+        destinationUserId: 'other',
+        includePrivateRows: true,
+      );
+      final copied = await other.select(other.recapPrints).get();
+      expect(
+        copied.map((p) => p.editionKey),
+        unorderedEquals(prints.map((p) => p.editionKey)),
       );
     },
   );

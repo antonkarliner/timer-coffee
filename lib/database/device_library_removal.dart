@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../config/network_timeouts.dart';
+import '../recap/album_reset.dart';
 import '../recap/fig_reminders.dart';
 import '../services/local_notification_scheduler_service.dart';
 import '../utils/app_logger.dart';
@@ -19,7 +20,7 @@ extension DeviceLibraryRemoval on AccountDataStore {
     final db = openAccount(ownerId);
     final result = await db.customSelect('''
       SELECT (SELECT COUNT(*) FROM user_stats)
-           + (SELECT COUNT(*) FROM recap_prints)
+           + (SELECT COUNT(*) FROM recap_prints WHERE edition_key <> '${AlbumReset.key}')
            + (SELECT COUNT(*) FROM coffee_beans)
            + (SELECT COUNT(*) FROM recipes WHERE id LIKE 'usr-%')
            + (SELECT COUNT(*) FROM user_recipe_preferences) AS total

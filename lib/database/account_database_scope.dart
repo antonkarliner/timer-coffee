@@ -39,6 +39,10 @@ class AccountDatabaseScope {
   final bool Function()? _localPartitionIsActive;
   late final SupabaseClient client;
 
+  // Startup can stop waiting before the initial diary and bag downloads finish.
+  // Keep the original operation scoped to this library for first-time readers.
+  Future<void>? initialHistorySync;
+
   final _guestCopyRevision = ValueNotifier<int>(0);
   ValueListenable<int> get guestCopyRevision => _guestCopyRevision;
   void recordGuestCopy() => _guestCopyRevision.value++;

@@ -2,16 +2,17 @@
 
 Open Wild Brews in More → Your Coffee. After the first opening this goes to
 the album. A sealed pack goes back to its seam. About → Season Specials
-replays the story at `/yearly_stats_story_26`. The home invitation runs from
-24 December through 15 January, with a January reservation taking priority.
+replays the story at `/yearly_stats_story_26`. The Home invitation appears
+as soon as the app is updated and runs through 15 January 2027. A January
+reservation takes priority throughout January.
 The invitation shows the café before a visit, a saved wrapper if sealed and
 a place setting for a January booking. Dismissing it hides that invitation
 while Home stays mounted. It shares a banner slot with contribution thanks.
 
 ## Rehearsing a fresh album
 
-Build the native app with `--dart-define=WILD_BREWS_PREVIEW=true` to see the
-Home invitation today. This only changes the banner clock. The café reads
+Build the native app with `--dart-define=WILD_BREWS_PREVIEW=true` to rehearse
+with a fresh album. The banner clock stays on 24 December 2026. The café reads
 the active diary and writes album progress to an in-memory database for
 that library. Album sync, letter reminders and January reminders are disabled. Reopening the
 screen keeps progress. Quitting the process starts a fresh rehearsal.
@@ -150,6 +151,25 @@ entry and after edits. Tap the cloud to retry. Check for the cloud with
 a tick before uninstalling. A failed transfer leaves the data in Drift.
 Device removal warns about unsent prints and pins and removes the local
 copy. Deleting the account cascades to its server prints.
+
+### One-time QA reset with live sync
+
+Use the standard build with the reset-aware sync client. Leave
+`WILD_BREWS_PREVIEW` off. There is no reset button or client reset RPC.
+Only after explicit approval, the operator locks the verified account,
+advances its counter and removes its album rows in one transaction. See
+`scripts/tests/recap_resets.sql` in the backend for a synthetic example.
+Accounts without a reset keep the original array request format.
+
+After a reset, an old build can display its offline copy but cannot sync its
+album through the RPC. Open the updated app online on each device. On the
+first sync the app discards pre-reset prints, pins, mail, reservations and
+opening progress, writes the local counter atomically and cancels that
+library’s recap reminders. It then pulls any new collection from another
+device. Subsequent sessions resume normal sync with that counter. Unsynced
+guest keepsakes lack a counter and stay out of an already reset album.
+Diary, bean and recipe transfers continue. Opening a new pack can earn the
+same cards again from the unchanged history.
 
 ## Verification before release
 

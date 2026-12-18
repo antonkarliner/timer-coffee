@@ -489,6 +489,7 @@ class AnalyticsService extends ChangeNotifier {
     'brew_reminder',
     'feature_discovery_beans',
     'feature_discovery_pulse',
+    'january',
     'morning_reminder',
     'recipe_exploration',
     'roaster_contribution_nudge',

@@ -206,6 +206,44 @@ void main() {
       expect(b.stamps[152]!.single.at, DateTime(2027, 1, 24));
     },
   );
+  testWidgets('a replacement envelope stays sealed during a tear', (t) async {
+    final a = winterAlbum(db);
+    await a.collect();
+    final original = a.envelope!;
+    await t.pumpWidget(
+      harness(
+        db,
+        Scaffold(
+          body: Collection(
+            a,
+            onEnd: () {},
+            onPicks: () async {},
+            onReserve: () {},
+            onReplay: () {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byType(FigLetter));
+    await t.pumpAndSettle();
+    expect(find.byType(SealedLetter), findsOneWidget);
+    await (db.update(
+      db.recapPrints,
+    )..where((r) => r.editionKey.equals(FigPost.hostKey))).write(
+      RecapPrintsCompanion(
+        snapshot: Value(FigPost.seal(a.cards, DateTime(2026, 12, 25))),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(a.envelope!.key, isNot(original.key));
+    expect(a.envelope!.ids, original.ids);
+    await t.tap(find.text('Tear open the envelope'));
+    await t.pumpAndSettle();
+    expect(a.nextLetter, 0);
+    expect((await Album.load(db, 'en')).nextLetter, 0);
+  });
   for (final lang in ['en', 'ru', 'ar']) {
     testWidgets(
       'a small album opens mail once and X returns to the index in $lang',

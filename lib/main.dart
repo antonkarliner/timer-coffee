@@ -751,6 +751,16 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
   analyticsService.setCatalogRecipeIds(catalogRecipes.keys);
   unawaited(AlbumSync.run(database));
   try {
+    final history =
+        Future.wait<void>([
+              userStatProvider.syncNewUserStats(),
+              coffeeBeansProvider.syncNewCoffeeBeans(),
+            ])
+            .then<void>((_) {})
+            .catchError(
+              (e) => AppLogger.error('History sync failed', errorObject: e),
+            );
+    database.accountScope?.initialHistorySync = history;
     await Future.wait([
       databaseProvider
           .reconcileUserPreferences()
@@ -761,18 +771,10 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
               errorObject: e,
             ),
           ),
-      userStatProvider
-          .syncNewUserStats()
+      history
           .timeout(NetworkTimeouts.handshake)
           .catchError(
-            (e) => AppLogger.error('User stats sync timed out', errorObject: e),
-          ),
-      coffeeBeansProvider
-          .syncNewCoffeeBeans()
-          .timeout(NetworkTimeouts.handshake)
-          .catchError(
-            (e) =>
-                AppLogger.error('Coffee beans sync timed out', errorObject: e),
+            (e) => AppLogger.error('History sync timed out', errorObject: e),
           ),
     ]);
   } catch (e) {
@@ -1502,7 +1504,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
 
       if (deepLink == FigAlerts.link) {
         await _figMailbox.refresh();
-        if (mounted && _figMailbox.letter != null &&
+        if (mounted &&
+            _figMailbox.letter != null &&
             widget.appRouter.current.name != RecapRoute.name) {
           await widget.appRouter.push(RecapRoute(album: true));
         }

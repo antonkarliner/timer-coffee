@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/recap/album.dart';
 import 'package:coffee_timer/recap/finish_letter.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:coffee_timer/recap/fig_letter.dart';
@@ -89,6 +90,68 @@ void main() {
       await db.close();
     });
   }
+
+  test('guest mail counts a brew between sealing and opening', () async {
+    await start();
+    await winterAlbum(db).collect(keep: true);
+    await addBrew(db, now);
+    final a = await Album.load(db, 'en', today: now);
+    await a.collect();
+    await box.refresh();
+    await a.openLetter(0);
+    await box.refresh();
+    expect(box.letter?.index, 1);
+    expect(a.envelope?.key, box.letter?.key);
+  });
+
+  test(
+    'an open guest album follows delivery, re-entry and local refresh',
+    () async {
+      await start();
+      final a = winterAlbum(db);
+      await a.collect();
+      await a.openLetter(0);
+      await box.refresh();
+      expect(a.envelope, isNull);
+
+      Future<void> watchDelivery(int index, Future<void> Function() act) async {
+        final delivered = Completer<void>();
+        void changed() {
+          if (a.envelope?.index == index && !delivered.isCompleted) {
+            delivered.complete();
+          }
+        }
+
+        a.addListener(changed);
+        try {
+          await act();
+          await delivered.future.timeout(const Duration(seconds: 3));
+          expect(a.envelope?.key, box.letter?.key);
+        } finally {
+          a.removeListener(changed);
+        }
+      }
+
+      await watchDelivery(1, () async {
+        await addBrew(db, now);
+        await box.refresh();
+      });
+      await a.openLetter(1);
+      now = now.add(const Duration(hours: 1));
+      await addBag(db, now);
+      await box.refresh();
+      expect(box.letter?.index, 2);
+      await watchDelivery(2, () async {});
+      await a.openLetter(2);
+      now = now.add(const Duration(hours: 1));
+      await addBrew(db, now);
+      await box.refresh();
+      await a.sync(refresh: true);
+      expect(box.letter?.index, 3);
+      expect(a.envelope?.key, box.letter?.key);
+      expect(a.confirmed, isFalse);
+    },
+  );
 
   test(
     'More badge follows local activity and synced reads, even without reopening the album',

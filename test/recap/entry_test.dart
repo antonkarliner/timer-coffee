@@ -5,24 +5,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('an unopened album is invited immediately, with no start date', () {
+    for (final now in [
+      DateTime(2026, 1, 1),
+      DateTime(2026, 12, 18),
+      DateTime(2026, 12, 23, 23, 59, 59),
+      DateTime(2026, 12, 24),
+    ]) {
+      expect(CafeInvitation.forLibrary(now, {}), CafeInvitation.story);
+      expect(
+        CafeInvitation.forLibrary(now, {Album.keptKey}),
+        CafeInvitation.sealed,
+      );
+      expect(CafeInvitation.forLibrary(now, {Album.openKey}), isNull);
+    }
+  });
+
   test(
     'the album hands the home slot back after opening, except for a January booking',
     () {
-      final start = DateTime(2026, 12, 24);
       expect(
-        CafeInvitation.forLibrary(
-          start.subtract(const Duration(seconds: 1)),
-          {},
-        ),
-        isNull,
-      );
-      expect(CafeInvitation.forLibrary(start, {}), CafeInvitation.story);
-      expect(
-        CafeInvitation.forLibrary(start, {Album.keptKey}),
-        CafeInvitation.sealed,
-      );
-      expect(
-        CafeInvitation.forLibrary(start, {Album.keptKey, Album.openKey}),
+        CafeInvitation.forLibrary(DateTime(2026, 12, 18), {
+          Album.keptKey,
+          Album.openKey,
+        }),
         isNull,
       );
       expect(
@@ -31,6 +37,11 @@ void main() {
       );
       expect(CafeInvitation.forLibrary(DateTime(2027, 1, 16), {}), isNull);
       final booked = {Album.reservationKey, Album.openKey};
+      expect(CafeInvitation.forLibrary(DateTime(2026, 12, 31), booked), isNull);
+      expect(
+        CafeInvitation.forLibrary(DateTime(2027, 1, 1), booked),
+        CafeInvitation.january,
+      );
       expect(
         CafeInvitation.forLibrary(DateTime(2027, 1, 31), booked),
         CafeInvitation.january,
