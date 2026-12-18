@@ -80,8 +80,8 @@ Future<bool> unwrapArchive(
   );
 }
 
-Future<bool> unwrapLetter(BuildContext context) =>
-    _unwrap(context, (finish) => Pack.letter(onOpen: finish));
+Future<bool> unwrapLetter(BuildContext context, {required bool gold}) =>
+    _unwrap(context, (finish) => Pack.letter(onOpen: finish, gold: gold));
 
 Future<bool> _unwrap(
   BuildContext context,

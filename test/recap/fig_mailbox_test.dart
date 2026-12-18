@@ -84,6 +84,7 @@ void main() {
     await box.refresh();
     addTearDown(() async {
       box.dispose();
+      await FigReminders.inOrder(() async {});
       await api.masterSwitch.close();
       await db.close();
     });

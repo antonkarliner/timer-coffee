@@ -19,16 +19,17 @@ class Pack extends StatefulWidget {
     required this.onOpen,
     this.onKeep,
     this.keepLabel,
-  }) : letter = false;
+  }) : letter = false,
+       gold = false;
 
-  const Pack.letter({super.key, required this.onOpen})
+  const Pack.letter({super.key, required this.onOpen, this.gold = false})
     : year = 2026,
       letter = true,
       onKeep = null,
       keepLabel = null;
 
   final int year;
-  final bool letter;
+  final bool letter, gold;
   final Future<void> Function() onOpen;
   final VoidCallback? onKeep;
   final String? keepLabel;
@@ -128,7 +129,7 @@ class _PackState extends State<Pack> with SingleTickerProviderStateMixin {
               child: AnimatedBuilder(
                 animation: strip,
                 child: widget.letter
-                    ? const SealedLetter()
+                    ? SealedLetter(gold: widget.gold)
                     : archive
                     ? Image.asset('assets/recap26/pack-$year.webp')
                     : const SceneArt('sealed'),

@@ -33,7 +33,7 @@ class FigMailbox extends ChangeNotifier {
             TableUpdateQuery.onAllTables([db.userStats, db.coffeeBeans]),
           )
           .listen((_) {
-            if (_more) _changed();
+            if (_watchActivity) _changed(activity: true);
           }),
     );
     if (api.available) {
@@ -51,6 +51,7 @@ class FigMailbox extends ChangeNotifier {
     db.accountScope?.databaseName ?? 'local',
   );
   bool _disposed = false, _more = false, _read = false;
+  bool _watchActivity = false;
   bool get active =>
       !_disposed && (db.accountScope?.isLocalLibraryActive ?? true);
   bool get offerReminders =>
@@ -60,26 +61,35 @@ class FigMailbox extends ChangeNotifier {
 
   // A diary import can update many rows in quick succession. Queue at
   // most one follow-up check while the current snapshot is being read.
-  bool _queued = false;
-  void _changed() {
+  bool _queued = false, _activityChanged = false;
+  void _changed({bool activity = false}) {
+    _activityChanged |= activity;
     if (_queued || !active) return;
     _queued = true;
-    unawaited(refresh());
+    unawaited(_refresh());
   }
 
-  Future<void> refresh({bool restore = false}) {
+  Future<void> refresh({bool restore = false}) =>
+      _refresh(restore: restore, checkHistory: true);
+
+  Future<void> _refresh({bool restore = false, bool checkHistory = false}) {
     return FigReminders.inOrder(() async {
       try {
         _queued = false;
         if (!active) return;
         final now = _clock();
-        final mail = await Album.checkMail(db, now);
+        // A pin, receipt or reminder setting doesn't change eligibility.
+        // Check the rules on activity and on the first appearance of a pack.
+        final scan = checkHistory || _activityChanged || !_watchActivity;
+        _activityChanged = false;
+        final mail = await Album.checkMail(db, now, checkHistory: scan);
         if (!active) return;
         final changed =
             mail.letter?.key != _letter?.key ||
             mail.hasRead != _read ||
             mail.more != _more;
         _letter = mail.letter;
+        _watchActivity = mail.watchActivity;
         _read = mail.hasRead;
         _more = mail.more;
         if (changed) notifyListeners();

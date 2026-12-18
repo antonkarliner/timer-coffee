@@ -117,6 +117,64 @@ void main() {
     false,
   );
   test(
+    'new guest keeps a small opening even after later history arrives',
+    () async {
+      final db = phone(guest: true);
+      final now = DateTime(2026, 12, 25);
+      final a = await Album.load(db, 'en', today: now);
+      await a.collect();
+      await addBrew(db, DateTime(2026, 1, 1));
+      final reopened = await Album.load(db, 'en', today: now);
+      await reopened.collect();
+      expect(reopened.opening.map((e) => e.no), [109, 110]);
+      expect(reopened.visible.map((e) => e.no), unorderedEquals([109, 110]));
+      expect(reopened.envelope!.ids, [111]);
+      expect(remote.requests, 0);
+    },
+  );
+  test(
+    'a December postscript survives offline replay, tear and restore',
+    () async {
+      final db = phone();
+      final now = DateTime(2026, 12, 18);
+      final original = await Album.load(db, 'en', today: now);
+      await original.collect();
+      await original.pin(110);
+      final frozen = remote.rows[FigPost.hostKey]!['snapshot'];
+      final second = phone();
+      await Album.load(second, 'en', today: now);
+      remote.offline = true;
+      for (final device in [db, second]) {
+        await addBrew(device, DateTime(2026, 12, device == db ? 21 : 22));
+      }
+      final a = await Album.load(db, 'en', today: DateTime(2026, 12, 23));
+      final b = await Album.load(second, 'fr', today: DateTime(2026, 12, 23));
+      expect(a.envelope!.ids, [111]);
+      expect(b.envelope!.ids, [111]);
+      await b.openLetter(b.nextLetter!);
+      await b.sync();
+      remote.offline = false;
+      await a.sync();
+      final unopened = await Album.load(phone(), 'de', today: DateTime(2027));
+      expect(unopened.envelope!.ids, [111]);
+      expect(unopened.showFinalNote, isFalse);
+      await b.sync();
+      await a.sync();
+      final other = await Album.load(phone(), 'de', today: DateTime(2027));
+      expect(other.confirmed, isTrue);
+      expect(other.envelope, isNull);
+      expect(other.showFinalNote, isTrue);
+      expect(other.visible.map((e) => e.no), unorderedEquals([109, 110, 111]));
+      expect(other.pins, {110});
+      expect(other.cards[111]!.at, DateTime(2026, 12, 21));
+      expect(remote.rows[FigPost.hostKey]!['snapshot'], frozen);
+      expect(remote.rows.keys.where(FigPost.ordinal), isEmpty);
+      expect(remote.rows.keys.where((k) => k.startsWith('2026:seen.')), [
+        FigPost.seen(111),
+      ]);
+    },
+  );
+  test(
     'an offline letter cannot unseal a different remote letter at the same index',
     () async {
       final member = winterAlbum(phone());

@@ -55,23 +55,29 @@ class Award {
     this.value, {
     this.trail = const [],
     this.refs = const [],
+    this.postscript,
   });
   final int no;
   final DateTime at;
   final String value;
   final List<int> trail;
   final List<String> refs;
+
+  /// The first design number in a group earned together after issue.
+  /// Absent on the original prints and on yearly stamps.
+  final int? postscript;
   Design get design => edition[no]!;
   // Two brews on one day still have two endpoints. The frozen total is
   // authoritative, including for prints created before the single-cup art.
   bool get singleShift => no == 153 && value == '× 1';
-  String encode() => jsonEncode({
+  String encode({int? envelope}) => jsonEncode({
     'v': 1,
     'n': no,
     'day': [at.year, at.month, at.day],
     'value': value,
     'trail': trail,
     'refs': refs,
+    'ps': ?(envelope ?? postscript),
   });
   static Award? decode(String text) {
     try {
@@ -84,6 +90,7 @@ class Award {
         data['value'],
         trail: List<int>.from(data['trail']),
         refs: List<String>.from(data['refs']),
+        postscript: data['ps'] is int ? data['ps'] : null,
       );
     } catch (_) {
       return null;

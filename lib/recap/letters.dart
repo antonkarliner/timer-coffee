@@ -39,7 +39,62 @@ class FigPost {
   final List<int> first;
   final List<List<int>> letters;
   static const maxLetters = 20;
+  // Only for the in-memory envelope selector. Never write these indices
+  // to the scheduled read/ready keys, even when a device is offline.
+  static bool isPostscript(int index) => index >= maxLetters;
   static const hostKey = '2026:wb.109';
+  static bool canSend(int no) =>
+      edition[no]?.year == 2026 && !const {109, 110, 112}.contains(no);
+  late final originals = {...first, ...letters.expand((l) => l)};
+
+  /// New awards ride in their own immutable snapshots. A batch is named
+  /// after its first design, never by its position in a device's queue.
+  Map<String, String> additions(Iterable<Award> earned, Map<int, Award> owned) {
+    final batches = <DateTime, int>{};
+    return {
+      for (final a in earned)
+        if (canSend(a.no) &&
+            !owned.containsKey(a.no) &&
+            !originals.contains(a.no))
+          a.design.key: a.encode(
+            envelope: batches.putIfAbsent(a.at, () => a.no),
+          ),
+    };
+  }
+
+  /// A restored diary can be empty, partial or edited. Reconstruct the
+  /// envelopes solely from the accepted prints and per-card receipts.
+  List<List<int>> postscripts(Iterable<Award> cards) {
+    final groups = <int, List<Award>>{};
+    for (final a in cards) {
+      final group = a.postscript;
+      if (group == null ||
+          !canSend(group) ||
+          !canSend(a.no) ||
+          originals.contains(a.no)) {
+        continue;
+      }
+      groups.putIfAbsent(group, () => []).add(a);
+    }
+    final batches = groups.values.toList();
+    for (final batch in batches) {
+      batch.sort(
+        (a, b) => a.design.gold == b.design.gold
+            ? a.no.compareTo(b.no)
+            : a.design.gold
+            ? -1
+            : 1,
+      );
+    }
+    batches.sort((a, b) {
+      final day = a.first.at.compareTo(b.first.at);
+      return day != 0 ? day : a.first.no.compareTo(b.first.no);
+    });
+    return [
+      for (final batch in batches) [for (final a in batch) a.no],
+    ];
+  }
+
   static String seen(int no) => '2026:seen.${edition[no]!.number}';
   static bool ordinal(String key) =>
       key.startsWith('2026:read.') || key.startsWith('2026:ready.');
@@ -47,9 +102,7 @@ class FigPost {
   static bool marker(String key, String snapshot) {
     if (RegExp(r'^2026:seen\.[0-9]{3}$').hasMatch(key)) {
       final no = int.parse(key.substring(key.length - 3));
-      return snapshot == '1' &&
-          edition[no]?.year == 2026 &&
-          !const {109, 110, 112}.contains(no);
+      return snapshot == '1' && canSend(no);
     }
     if (RegExp(r'^2026:read\.(0[1-9]|1[0-9]|20)$').hasMatch(key)) {
       return snapshot == '1';
@@ -111,7 +164,7 @@ class FigPost {
       };
     }
     final target = fromHost(retained);
-    if (target == null || target.letters.isEmpty || original == null) return {};
+    if (target == null || original == null) return {};
     final source = fromHost(original);
     final opened = <int>{
       if (incoming['2026:opened'] == '1')
@@ -134,7 +187,12 @@ class FigPost {
         if (at != null && marker(key, at)) ready[identity(contents)] = at;
       }
     }
-    final result = <String, String>{};
+    // A small original pack may have no scheduled letters but still have
+    // postscripts. Receipts for those must survive a guest/member handoff.
+    final result = <String, String>{
+      for (final n in opened)
+        if (canSend(n) && !target.originals.contains(n)) seen(n): '1',
+    };
     for (int i = 0; i < target.letters.length; i++) {
       final contents = target.letters[i];
       if (contents.every(opened.contains)) {

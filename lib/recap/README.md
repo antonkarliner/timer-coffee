@@ -49,7 +49,17 @@ Omit this flag from production builds.
    opening prints and themed letters of up to four more cards each.
    The first letter is ready in the album. Each later brew or logged bag
    after issue makes another available, even while the album is closed. Mail accumulates
-   without an expiry date. No letter is needed for eight or fewer prints.
+   without an expiry date. Up to eight original prints need no scheduled letter.
+   Through December 31 in local time, new achievements get immediate
+   postscripts. Late imports use the activity date, even in January. The
+   mailbox checks through January, and loading the album catches later
+   imports. A kept pack holds its mail until the first opening.
+   Each extra print uses the existing key and an optional `ps` field
+   identifying awards earned together. Per-card `2026:seen.NNN` receipts
+   preserve tears across devices. The Host, original ordinal keys, pins
+   and snapshots are unchanged. Older clients display extra prints directly.
+   After the last postscript is read, the 2026 album includes Fig’s closing
+   note from January 1 onward. The note has no badge, alert or read receipt.
    The original print stays pinned across years. Meeting its rule again
    adds one dated stamp per year from 2027, except for keepsakes and
    back issues. Stamps store the date and threshold figure only.

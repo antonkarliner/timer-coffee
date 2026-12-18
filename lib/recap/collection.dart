@@ -72,12 +72,18 @@ class _CollectionState extends State<Collection> {
   List<int>? delivery;
   bool opening = false;
   Future<void> readLetter(int index) async {
-    if (opening) return;
+    final letter = a.envelope;
+    if (opening || letter == null || letter.index != index) return;
     setState(() => opening = true);
     context.read<RecapSound?>()?.play(RecapCue.slide);
     try {
-      final torn = await unwrapLetter(context);
-      if (!torn || !mounted || !a.active) return;
+      final torn = await unwrapLetter(
+        context,
+        gold: letter.ids.any((n) => a.cards[n]?.design.gold == true),
+      );
+      if (!torn || !mounted || !a.active || a.envelope?.key != letter.key) {
+        return;
+      }
       final cards = await a.openLetter(index);
       if (!mounted || !a.active || cards.isEmpty) return;
       if (a.cards[cards.first]?.design.gold == true) {
@@ -350,6 +356,8 @@ class _CollectionState extends State<Collection> {
                                   ),
                                 if (!pinned && year == 2026 && letter != null)
                                   const SizedBox(height: AppSpacing.sm),
+                                if (!pinned && year == 2026 && a.showFinalNote)
+                                  const FigFinalNote(),
                                 if (!pinned && year == 2026)
                                   const FigReminderTile(inAlbum: true),
                                 if (!pinned && hidden != null)

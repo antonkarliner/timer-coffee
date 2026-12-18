@@ -12,6 +12,7 @@ import 'diary.dart';
 import 'earn.dart';
 import 'edition.dart';
 import 'letters.dart';
+import 'postscript_history.dart';
 import 'preview.dart';
 
 /// Identifies a specific sealed letter, including after a library restore.
@@ -41,10 +42,19 @@ class Album extends ChangeNotifier {
   final stamps = <int, List<Award>>{};
   FigPost? _post;
   final _marks = <String, int>{};
+  final _unread = <int, List<int>>{};
+  bool _hasPostscript = false;
+  bool get showFinalNote =>
+      opened && _hasPostscript && _unread.isEmpty && diary.now.year >= 2027;
+
+  /// The original schedule never grows. Extra mail has its own queue.
   int get letterCount => _post?.letters.length ?? 0;
   bool _readLetter(int i) =>
       _marks.containsKey(FigPost.mark('read', i)) || contents(i).isEmpty;
-  int? get nextLetter {
+  int? get nextLetter =>
+      opened && _unread.isNotEmpty ? _unread.keys.first : _nextScheduled;
+
+  int? get _nextScheduled {
     if (!opened) return null;
     for (int i = 0; i < letterCount; i++) {
       if (!_readLetter(i)) return i;
@@ -52,15 +62,20 @@ class Album extends ChangeNotifier {
     return null;
   }
 
-  bool ready(int i) => i == 0 || _marks.containsKey(FigPost.mark('ready', i));
+  bool ready(int i) => FigPost.isPostscript(i)
+      ? _unread.containsKey(i)
+      : i == 0 || _marks.containsKey(FigPost.mark('ready', i));
   List<int> contents(int i) => List.unmodifiable(
-    _post!.letters[i].where((n) => !_marks.containsKey(FigPost.seen(n))),
+    FigPost.isPostscript(i)
+        ? _unread[i] ?? const <int>[]
+        : _post!.letters[i].where((n) => !_marks.containsKey(FigPost.seen(n))),
   );
   List<Award> get opening => _post == null
       ? highlights(cards.values)
       : [for (final n in _post!.first) ?cards[n]];
   Iterable<Award> get visible {
     final hidden = {
+      ..._unread.values.expand((batch) => batch),
       for (int i = 0; i < letterCount; i++)
         if (!_readLetter(i)) ...contents(i),
     };
@@ -163,7 +178,7 @@ class Album extends ChangeNotifier {
         SupporterStatusService(prefs: prefs).hasSupported,
       );
       await album._read();
-      if (album.opened && album.active) {
+      if ((album.opened || album.kept) && album.active) {
         updated = await album._deliver(cups, bags);
       }
       album.confirmed = confirmed && !updated;
@@ -184,19 +199,31 @@ class Album extends ChangeNotifier {
     );
   }
 
-  /// Local mailbox checks don't load recipes, labels or any tasting notes.
-  /// Only read activity dates while some deliveries are still locked.
-  static Future<({FigEnvelope? letter, bool more, bool hasRead})> checkMail(
-    AppDatabase db,
-    DateTime now,
-  ) async {
+  /// During the season a single new brew can earn a card even in an
+  /// album with no scheduled mail. Later, only check for unlock dates.
+  static Future<
+    ({FigEnvelope? letter, bool more, bool hasRead, bool watchActivity})
+  >
+  checkMail(AppDatabase db, DateTime now, {bool checkHistory = true}) async {
     final a = Album(db, Diary([], [], now), {}, {}, {}, false);
     final prints = printsFor(db);
+    bool inSeason() =>
+        a._post != null &&
+        (a.opened || a.kept) &&
+        now.isBefore(DateTime(2027, 2));
+    bool waiting() => a._nextScheduled != null && !a.ready(a.letterCount - 1);
     final changed = await prints.transaction(() async {
       await a._read();
-      if (!a.active || a.nextLetter == null || a.ready(a.letterCount - 1)) {
-        return false;
+      if (!a.active) return false;
+      if (inSeason() && checkHistory) {
+        final history = await postscriptHistory(db, now);
+        if (!a.active) return false;
+        return a._persist({
+          ...a._additions(history.diary),
+          if (waiting()) ...a._deliveries(history.activity),
+        });
       }
+      if (!waiting()) return false;
       final stats = db.userStats;
       final dates =
           await (db.selectOnly(stats)
@@ -224,7 +251,15 @@ class Album extends ChangeNotifier {
     return (
       letter: a.envelope,
       more: next != null,
-      hasRead: a.opened && a.letterCount > 0 && next != 0,
+      watchActivity: inSeason() || waiting(),
+      hasRead:
+          a.opened &&
+          ((a.letterCount > 0 && a._nextScheduled != 0) ||
+              a.cards.values.any(
+                (c) =>
+                    c.postscript != null &&
+                    a._marks.containsKey(FigPost.seen(c.no)),
+              )),
     );
   }
 
@@ -232,7 +267,7 @@ class Album extends ChangeNotifier {
     final now = diary.now;
     final pending = <String, String>{};
     final post = _post;
-    if (post != null && nextLetter != null) {
+    if (post != null && _nextScheduled != null) {
       // Count late arrivals against the full diary, but also credit new
       // activity since delivery even if earlier records are missing here.
       var last = letterCount - 1;
@@ -260,12 +295,17 @@ class Album extends ChangeNotifier {
     return pending;
   }
 
+  Map<String, String> _additions(Diary history) =>
+      _post?.additions(earn(history).values, cards) ?? {};
+
   /// Persist delivery progress before revealing anything. Once delivered,
   /// removing a diary entry or restoring an empty device cannot retract mail.
   Future<bool> _deliver(List<Cup> cups, List<Bag> bags) async {
     final now = diary.now;
-    final pending = _deliveries(
-      cups.map((c) => c.at).followedBy(bags.map((b) => b.at)),
+    final pending = _additions(diary);
+    if (!opened) return _persist(pending);
+    pending.addAll(
+      _deliveries(cups.map((c) => c.at).followedBy(bags.map((b) => b.at))),
     );
     final years = {
       for (final c in cups) c.at.year,
@@ -277,7 +317,7 @@ class Album extends ChangeNotifier {
       final history = Diary(cups, bags, now, year: y);
       for (final c in earn(history).values) {
         if (!repeats(c.no) ||
-            !cards.containsKey(c.no) ||
+            (!cards.containsKey(c.no) && !pending.containsKey(c.design.key)) ||
             stamps[c.no]?.any((s) => s.at.year == y) == true) {
           continue;
         }
@@ -304,16 +344,15 @@ class Album extends ChangeNotifier {
 
   Future<List<int>> openLetter(int index) async {
     if (!active || index != nextLetter || !ready(index)) return [];
-    final ids = contents(index);
-    final key = FigPost.mark('read', index);
+    final letter = envelope!;
     final inserted = await _prints.transaction(() async {
       // A restore may have replaced the Host during the tear animation.
       await _read();
-      if (index != nextLetter ||
-          !ready(index) ||
-          !listEquals(contents(index), ids)) {
-        return false;
+      if (!active || envelope?.key != letter.key) return false;
+      if (FigPost.isPostscript(index)) {
+        return _persist({for (final n in letter.ids) FigPost.seen(n): '1'});
       }
+      final key = FigPost.mark('read', index);
       final row = await _prints
           .into(_prints.recapPrints)
           .insertReturningOrNull(
@@ -327,7 +366,7 @@ class Album extends ChangeNotifier {
     confirmed = false;
     notifyListeners();
     unawaited(sync());
-    return inserted ? ids : [];
+    return inserted ? letter.ids : [];
   }
 
   Future<void> _read() async {
@@ -381,6 +420,18 @@ class Album extends ChangeNotifier {
         (!post.first.every(cards.containsKey) ||
             post.letters.any((l) => !l.every(cards.containsKey)))) {
       _post = null;
+    }
+    _unread.clear();
+    final batches = _post?.postscripts(cards.values) ?? [];
+    _hasPostscript = batches.isNotEmpty;
+    for (final batch in batches) {
+      final unread = [
+        for (final n in batch)
+          if (!_marks.containsKey(FigPost.seen(n)) && !pins.contains(n)) n,
+      ];
+      if (unread.isNotEmpty) {
+        _unread[FigPost.maxLetters + cards[batch.first]!.postscript!] = unread;
+      }
     }
   }
 
@@ -461,6 +512,9 @@ class Album extends ChangeNotifier {
     // opened markers stay absent until the collector tears each wrapper.
     if (year != 2026) earned.removeWhere((_, a) => a.design.year != year);
     await _prints.transaction(() async {
+      if (year == 2026 && kept && !opened && !keep) {
+        await _persist(_additions(diary));
+      }
       await _prints.batch((b) {
         for (final a in earned.values) {
           b.insert(

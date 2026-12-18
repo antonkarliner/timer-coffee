@@ -29,13 +29,19 @@ class FigLetter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final extra = FigPost.isPostscript(index);
+    final gold = ids.any((n) => edition[n]!.gold);
     final title = switch (themeOf(ids.first)) {
       LetterTheme.rhythm => l.wbRhythmLetter,
       LetterTheme.tools => l.wbToolsLetter,
       LetterTheme.gold => l.wbGoldLetter,
       LetterTheme.notebook => l.wbNotesLetter,
     };
-    final note = themeOf(ids.first) == LetterTheme.gold
+    final note = extra
+        ? ids.contains(121)
+              ? l.wbFiftiethWindow
+              : l.wbPostscript
+        : gold
         ? l.wbHeavy
         : switch (index % 3) {
             0 => l.wbWarm,
@@ -98,7 +104,9 @@ class FigLetter extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${l.wbFromFig}   ·   ${index + 1} / $total',
+                              extra
+                                  ? l.wbFromFig
+                                  : '${l.wbFromFig}   ·   ${index + 1} / $total',
                               style: AppTextStyles.caption.copyWith(
                                 color: _red,
                                 fontWeight: FontWeight.w700,
@@ -106,7 +114,7 @@ class FigLetter extends StatelessWidget {
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              finish ? note : title,
+                              finish || extra ? note : title,
                               style: AppTextStyles.title.copyWith(
                                 fontFamily: 'serif',
                                 fontStyle: FontStyle.italic,
@@ -123,7 +131,7 @@ class FigLetter extends StatelessWidget {
                                 ),
                                 Flexible(
                                   child: Text(
-                                    finish
+                                    finish && !extra
                                         ? ' × ${ids.length}   ·   $title'
                                         : ' × ${ids.length}   ·   2026',
                                     style: AppTextStyles.caption.copyWith(
@@ -137,22 +145,25 @@ class FigLetter extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      Transform.rotate(
-                        angle: .095,
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.xs),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: _red),
-                          ),
-                          child: Image.asset(
-                            edition[109]!.art,
-                            width: 58,
-                            height: 62,
-                            fit: BoxFit.cover,
-                            excludeFromSemantics: true,
+                      if (extra && gold)
+                        const _WaxSeal(gold: true)
+                      else
+                        Transform.rotate(
+                          angle: .095,
+                          child: Container(
+                            padding: const EdgeInsets.all(AppSpacing.xs),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: _red),
+                            ),
+                            child: Image.asset(
+                              edition[109]!.art,
+                              width: 58,
+                              height: 62,
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                   AppTextButton(
@@ -174,24 +185,84 @@ class FigLetter extends StatelessWidget {
 
 /// The flap and perforation follow the pack's slanted tear line.
 class SealedLetter extends StatelessWidget {
-  const SealedLetter({super.key});
+  const SealedLetter({super.key, this.gold = false});
+  final bool gold;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(AppRadius.card),
-    child: const ColoredBox(
+    child: ColoredBox(
       color: cream,
       child: CustomPaint(
-        painter: _Flap(),
-        foregroundPainter: _AirMail(),
-        child: Center(
-          child: CircleAvatar(
-            radius: 31,
-            backgroundColor: Color(0xff712119),
-            child: CircleAvatar(
-              radius: 27,
-              backgroundColor: _red,
-              child: Icon(Icons.pets, size: AppIconSize.large, color: brass),
+        painter: const _Flap(),
+        foregroundPainter: const _AirMail(),
+        child: Center(child: _WaxSeal(gold: gold)),
+      ),
+    ),
+  );
+}
+
+class _WaxSeal extends StatelessWidget {
+  const _WaxSeal({required this.gold});
+  final bool gold;
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: 31,
+    backgroundColor: gold ? const Color(0xffa16419) : const Color(0xff712119),
+    child: CircleAvatar(
+      radius: 27,
+      backgroundColor: gold ? brass : _red,
+      child: Icon(
+        Icons.pets,
+        size: AppIconSize.large,
+        color: gold ? const Color(0xff76400d) : brass,
+      ),
+    ),
+  );
+}
+
+/// A keepsake tucked into the album. No unread badge, expiry or alert.
+class FigFinalNote extends StatelessWidget {
+  const FigFinalNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    child: Transform.rotate(
+      angle: -.018,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: cream,
+          borderRadius: BorderRadius.circular(AppRadius.small),
+        ),
+        child: CustomPaint(
+          painter: const _AirMail(),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.base),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    AppLocalizations.of(context)!.wbFinalNote,
+                    style: AppTextStyles.itemTitle.copyWith(
+                      color: pine,
+                      fontFamily: 'serif',
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Transform.rotate(
+                  angle: .24,
+                  child: const Icon(
+                    Icons.pets,
+                    size: AppIconSize.large,
+                    color: _red,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
