@@ -54,13 +54,47 @@ class SupportReportScreen extends StatefulWidget {
   State<SupportReportScreen> createState() => _SupportReportScreenState();
 }
 
+/// Keep the support transcript verbatim and explain its outcome separately.
+/// Only the technical report distinguishes an unsupported library format.
+class RecoveryNotice extends StatelessWidget {
+  const RecoveryNotice({
+    super.key,
+    required this.result,
+    required this.restoring,
+  });
+
+  final RecoveryPreview result;
+  final bool restoring;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final message = switch (result) {
+      (applied: true, token: _, text: _) => loc.supportRecoveryRestored,
+      (token: String(), applied: _, text: _) => loc.supportRecoveryReady,
+      _
+          when result.text.startsWith(
+            'Recovery preview unavailable: unsupported ',
+          ) =>
+        loc.supportRecoveryUnsupported,
+      _ when restoring => loc.supportRecoveryRetry,
+      _ => loc.supportRecoveryUnavailable,
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Text(message, style: AppTextStyles.body),
+    );
+  }
+}
+
 class _SupportReportScreenState extends State<SupportReportScreen> {
   String _name = '';
   String _query = '';
   String _description = '';
   bool _checking = false;
   String? _details;
-  String? _restoreToken;
+  RecoveryPreview? _recovery;
+  bool _restoring = false;
   String? _reviewedGuest;
 
   Future<void> _check() async {
@@ -84,7 +118,8 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
     ];
     setState(() {
       _checking = true;
-      _restoreToken = null;
+      _recovery = null;
+      _restoring = false;
       _details = null;
     });
     try {
@@ -125,7 +160,7 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
           setState(() => _checking = false);
           return;
         }
-        _restoreToken = preview.token;
+        _recovery = preview;
         _reviewedGuest = scope.databaseName;
         lines.addAll(['', preview.text]);
       } else {
@@ -161,7 +196,11 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
         }
       }
     } catch (_) {
-      lines.add('Local libraries: unavailable');
+      const error = 'Local libraries: unavailable';
+      lines.add(error);
+      if (user?.isAnonymous == true) {
+        _recovery = (text: error, token: null, applied: false);
+      }
     }
     if (mounted) {
       setState(() {
@@ -172,7 +211,7 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
   }
 
   Future<void> _restore() async {
-    final token = _restoreToken;
+    final token = _recovery?.token;
     final db = context.read<AppDatabase>();
     final scope = db.accountScope;
     if (_checking ||
@@ -184,9 +223,10 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
     }
     setState(() {
       _checking = true;
-      _restoreToken = null;
+      _recovery = null;
+      _restoring = true;
     });
-    String message;
+    RecoveryPreview outcome;
     try {
       final result = await previewGuestRecovery(
         scope.databaseName,
@@ -205,15 +245,19 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
           db.userRecipePreferences,
         ]);
       }
-      message = result.text;
+      outcome = result;
     } catch (_) {
-      message =
-          'Could not verify the merge. Prepare a new preview to check the library.';
+      outcome = (
+        text: 'Could not verify the merge.',
+        token: null,
+        applied: false,
+      );
     }
     if (mounted) {
       setState(() {
         _checking = false;
-        _details = scope.isActive ? message : null;
+        _details = scope.isActive ? outcome.text : null;
+        _recovery = scope.isActive ? outcome : null;
       });
     }
   }
@@ -240,15 +284,13 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final report = _details == null
-        ? null
-        : [
-            if (_name.trim().isNotEmpty) '${loc.name}: ${_name.trim()}',
-            if (_description.trim().isNotEmpty) _description.trim(),
-            if (_query.trim().isNotEmpty)
-              '${loc.recipeCreationScreenRecipeNameLabel}: ${_query.trim()}',
-            _details!,
-          ].join('\n\n');
+    final notes = [
+      if (_name.trim().isNotEmpty) '${loc.name}: ${_name.trim()}',
+      if (_description.trim().isNotEmpty) _description.trim(),
+      if (_query.trim().isNotEmpty)
+        '${loc.recipeCreationScreenRecipeNameLabel}: ${_query.trim()}',
+    ];
+    final report = _details == null ? null : [...notes, _details!].join('\n\n');
     return SettingsPageScaffold(
       title: loc.supportReportTitle,
       titleIcon: Icons.bug_report_outlined,
@@ -280,6 +322,7 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
                 onChanged: (value) => setState(() {
                   _query = value;
                   _details = null;
+                  _recovery = null;
                 }),
               ),
               AppElevatedButton(
@@ -297,8 +340,16 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
               ),
               if (report != null) ...[
                 const SizedBox(height: AppSpacing.base),
-                SelectableText(report),
-                if (_restoreToken != null) ...[
+                if (_recovery case final result?) ...[
+                  RecoveryNotice(result: result, restoring: _restoring),
+                  const SizedBox(height: AppSpacing.base),
+                ],
+                if (notes.isNotEmpty) ...[
+                  SelectableText(notes.join('\n\n')),
+                  const SizedBox(height: AppSpacing.base),
+                ],
+                SelectableText(_details!, textDirection: TextDirection.ltr),
+                if (_recovery?.token != null) ...[
                   const SizedBox(height: AppSpacing.base),
                   Text(loc.supportRecoveryConsent),
                   AppElevatedButton(

@@ -105,10 +105,13 @@ RecoveryPreview runGuestRecovery(
     target.execute('PRAGMA foreign_keys=ON');
     target.execute('PRAGMA busy_timeout=2000');
     target.execute(restoreToken == null ? 'BEGIN' : 'BEGIN IMMEDIATE');
+    // 42 added recap_prints and 43 extended it. Neither changed recovery data.
+    const supportedVersions = {41, 42, 43};
     for (final (label, db) in [('Legacy', source), ('Guest', target)]) {
-      if (db.select('PRAGMA user_version').single.values.first != 41) {
+      final version = db.select('PRAGMA user_version').single.values.first;
+      if (!supportedVersions.contains(version)) {
         return status(
-          'Recovery preview unavailable: unsupported $label schema (expected 41).',
+          'Recovery preview unavailable: unsupported $label schema ($version).',
         );
       }
     }
@@ -199,7 +202,7 @@ _Library _readLibrary(Database db, String query) {
   final brewLinks = <String, _BrewLink>{};
   final children = <String, List<Object?>>{};
   for (final table in ['recipe_localizations', 'steps']) {
-    for (final row in db.select('SELECT * FROM $table ORDER BY id')) {
+    for (final row in _selectRows(db, table)) {
       children.putIfAbsent(row['recipe_id'] as String, () => []).add([
         table,
         _orderedFields(row),
@@ -209,18 +212,15 @@ _Library _readLibrary(Database db, String query) {
   final custom = <String, _Record>{};
   final catalog = <String, _Record>{};
   final categories = {'Custom recipes': custom, 'Built-in recipes': catalog};
-  for (final (table, key, label) in [
-    ('recipes', 'id', 'Recipes'),
-    ('coffee_beans', 'beans_uuid', 'Bags'),
-    ('user_stats', 'stat_uuid', 'Brews'),
-    (
-      'user_recipe_preferences',
-      'recipe_id',
-      'Recipe preferences (including favorites)',
-    ),
+  for (final (table, label) in [
+    ('recipes', 'Recipes'),
+    ('coffee_beans', 'Bags'),
+    ('user_stats', 'Brews'),
+    ('user_recipe_preferences', 'Recipe preferences (including favorites)'),
   ]) {
+    final key = _tables[table]!.key;
     final rows = <String, _Record>{};
-    for (final row in db.select('SELECT * FROM $table')) {
+    for (final row in _selectRows(db, table)) {
       final id = row[key];
       if (id is! String || id.isEmpty) throw const FormatException();
       final destination = table == 'recipes'

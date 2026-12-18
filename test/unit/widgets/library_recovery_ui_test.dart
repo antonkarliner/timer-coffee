@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
@@ -14,6 +15,8 @@ import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -24,6 +27,11 @@ class _Auth extends Fake implements GoTrueClient {
 
   @override
   User? get currentUser => currentSession?.user;
+
+  @override
+  Future<void> setInitialSession(String jsonStr) async {
+    currentSession = Session.fromJson(jsonDecode(jsonStr));
+  }
 
   @override
   Future<AuthResponse> signInAnonymously({
@@ -287,6 +295,64 @@ void main() {
     expect(find.text('Open guest library'), findsOneWidget);
     expect(find.text('Sign in again to sync'), findsNothing);
   });
+
+  testWidgets(
+    'both guest actions are explicit and a failed switch keeps the active guest',
+    (tester) async {
+      for (final (host, uid) in [
+        ('project', 'private-a'),
+        ('api', 'private-b'),
+      ]) {
+        await store.prefs.setString(
+          'sb-$host-auth-token',
+          jsonEncode({
+            'access_token': 'token-$uid',
+            'token_type': 'bearer',
+            'user': {'id': uid, 'is_anonymous': true},
+          }),
+        );
+      }
+      await ProjectSessionStorage.prepare(
+        directUrl: 'https://project.example',
+        proxyUrl: 'https://api.example',
+        prefs: store.prefs,
+      );
+      const banner = LibraryStatusBanner(onHome: true);
+      await mount(tester, banner);
+      final direct = find.text('Open guest library (direct)');
+      final proxy = find.text('Open guest library (proxy)');
+      expect(direct, findsOneWidget);
+      expect(proxy, findsOneWidget);
+      expect(find.textContaining('private-'), findsNothing);
+      expect(find.textContaining('token-'), findsNothing);
+      Future<void> tap(Finder choice, String id, {bool fail = false}) async {
+        await http.runWithClient(
+          () async {
+            await tester.tap(choice);
+            await tester.pumpAndSettle();
+          },
+          () => MockClient((request) async {
+            expect(request.headers['authorization'], 'Bearer token-$id');
+            return http.Response(
+              jsonEncode({'id': id, 'is_anonymous': true}),
+              fail ? 401 : 200,
+            );
+          }),
+        );
+      }
+
+      await tap(proxy, 'private-b');
+      expect(store.localOwnerId, 'private-b');
+      expect(proxy, findsNothing);
+      expect(direct, findsOneWidget);
+      await tap(direct, 'private-a', fail: true);
+      expect(store.localOwnerId, 'private-b');
+      expect(find.byType(SnackBar), findsOneWidget);
+      await tap(direct, 'private-a');
+      expect(store.localOwnerId, 'private-a');
+      expect(proxy, findsOneWidget);
+    },
+  );
 
   testWidgets(
     'different-account flow allows staying or requesting a verified transfer',
