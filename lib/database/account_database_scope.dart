@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// The storage namespace and remote credentials for one account partition.
@@ -50,6 +51,25 @@ class AccountDatabaseScope {
   bool get isLocalLibraryActive => _localPartitionIsActive?.call() ?? isActive;
 
   bool get isActive => _currentSession()?.user.id == userId;
+
+  String amountResetKey(String recipeId) =>
+      'pendingRecipeAmountReset:$recipeId.$partitionId';
+
+  /// Keep the edit instant even if this device has no preferences yet.
+  Future<void> recordAmountReset(String recipeId, DateTime editedAt) async {
+    if (userId == null ||
+        currentUser?.isAnonymous == true ||
+        !recipeId.startsWith('usr-$userId-')) {
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString(
+      amountResetKey(recipeId),
+      editedAt.toUtc().toIso8601String(),
+    )) {
+      throw StateError('Could not record the recipe amount reset');
+    }
+  }
 
   User? get currentUser {
     final user = _currentSession()?.user;

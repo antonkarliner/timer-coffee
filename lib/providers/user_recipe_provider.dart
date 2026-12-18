@@ -64,6 +64,8 @@ class UserRecipeProvider with ChangeNotifier {
             : const drift.Value.absent(),
         brewTime: drift.Value(recipeWithVendorId.brewTime.inSeconds),
         vendorId: drift.Value(recipeWithVendorId.vendorId),
+        importId: drift.Value(recipeWithVendorId.importId),
+        originalAuthorId: drift.Value(recipeWithVendorId.originalAuthorId),
         lastModified: drift.Value(DateTime.now().toUtc()), // Use UTC time
         isPublic: drift.Value(
           recipeWithVendorId.isPublic,
@@ -262,176 +264,161 @@ class UserRecipeProvider with ChangeNotifier {
     }
   }
 
-  Future<void> deleteUserRecipe(String recipeId) async {
-    // Remote leg FIRST for signed-in users: if the local tombstone were
-    // committed before Supabase accepted the deletion, a failed or timed-out
-    // remote call would leave local and remote disagreeing (the next sync
-    // would then treat data this device already removed as still alive).
-    // Nothing is written locally until the critical remote tombstone
-    // succeeds; if it fails the error propagates — the delete aborts and the
-    // calling screen surfaces it — instead of being swallowed into a log.
-    if (recipeId.startsWith('usr-')) {
-      final user = _currentUser;
-      // Only perform remote cleanup if user is logged in and not anonymous
-      if (user != null && !user.isAnonymous) {
-        final userId = user.id;
-        AppLogger.debug(
-          'Performing remote cleanup for recipe ${AppLogger.sanitize(recipeId)} for user ${AppLogger.sanitize(userId)}...',
-        );
-
-        // 1. Tombstone the recipe remotely and make it private. Critical:
-        //    failure aborts the whole delete so local and remote cannot
-        //    diverge.
-        await _client
-            .from('user_recipes')
-            .update({
-              'is_deleted': true,
-              'ispublic': false, // Set ispublic to false on deletion
-              'last_modified': DateTime.now().toUtc().toIso8601String(),
-            })
-            .eq('id', recipeId)
-            .timeout(NetworkTimeouts.handshake);
-        AppLogger.debug(
-          'Marked recipe ${AppLogger.sanitize(recipeId)} as deleted and private in Supabase.',
-        );
-
-        // 2. Related user_stats are deliberately NOT touched. Deleting a
-        //    recipe no longer deletes the brews logged with it — that is the
-        //    entire point of tombstoning rather than hard-deleting.
-        //
-        //    Tombstoning them remotely would actively undo the fix: the
-        //    update does not bump version_vector, so the rows end up live
-        //    locally and deleted remotely at the SAME vector. syncNewUserStats
-        //    resolves that tie by preferring deletions, so the very next sync
-        //    would overwrite the local rows as deleted and destroy exactly the
-        //    brew history this plan set out to preserve — just one sync later
-        //    instead of instantly.
-
-        // 3. Delete related user_recipe_preferences. Best-effort for the
-        //    same reason; the stale preferences are harmless.
-        try {
-          await _client
-              .from('user_recipe_preferences')
-              .delete()
-              .match({'user_id': userId, 'recipe_id': recipeId})
-              .timeout(NetworkTimeouts.handshake);
-          AppLogger.debug(
-            'Deleted related user_recipe_preferences for recipe ${AppLogger.sanitize(recipeId)}.',
-          );
-        } catch (e) {
-          AppLogger.error(
-            "Error deleting related user_recipe_preferences for recipe ${AppLogger.sanitize(recipeId)}",
-            errorObject: e,
-          );
-        }
-      } else {
-        AppLogger.debug(
-          'Skipping Supabase remote cleanup/delete for anonymous user or no user.',
-        );
-      }
-    }
-
-    // Measured before the tombstone: how many live diary entries reference
-    // this recipe. That number is the blast radius the pre-plan-056 hard
-    // delete destroyed silently, and it has never been measurable before.
-    // Entries already soft-deleted do not count. Booleans and counts only —
-    // never the recipe's name.
-    final brewCount = await _database.userStatsDao.countBrewsForRecipe(
-      recipeId,
-    );
-    final recipeRow = await (_database.select(
-      _database.recipes,
-    )..where((tbl) => tbl.id.equals(recipeId))).getSingleOrNull();
-
-    // Local commit: tombstone the recipe row instead of hard-deleting it.
-    // The localizations and steps are kept so diary entries logged with the
-    // recipe still resolve their name and derived water temperature, and the
-    // user_stats rows survive (a hard delete would cascade through
-    // user_stats.recipe_id and destroy the brew history).
-    await _database.transaction(() async {
-      await queueOfflineRecipeDeletion(_database, recipeRow, true);
-      await _database.recipesDao.softDeleteRecipe(recipeId);
-      await _database.recipesDao.updateRecipe(
-        recipeId,
-        const RecipesCompanion(isPublic: drift.Value(false)),
-      );
-    });
-
-    // Fired only after the tombstone committed: a failed delete (the remote
-    // leg above throws) must not emit.
-    AnalyticsService.maybeInstance?.track(
-      'user_recipe_deleted',
-      properties: {
-        'brew_count': brewCount,
-        'is_public': recipeRow?.isPublic ?? false,
-      },
-    );
-
-    _userRecipes.removeWhere((element) => element.id == recipeId);
-    notifyListeners();
-  }
-
-  /// Reverses [deleteUserRecipe]: clears the tombstone so the recipe is
-  /// visible again on the browse surfaces, keeping its steps, localizations
-  /// and diary history intact.
-  Future<void> restoreUserRecipe(String recipeId) async {
-    // Fetch the tombstoned row first so an unknown recipe fails before
-    // anything is written.
+  Future<Recipe> _ownedRecipeForDeletion(String recipeId) async {
     final row = await (_database.select(
       _database.recipes,
-    )..where((tbl) => tbl.id.equals(recipeId))).getSingleOrNull();
-    if (row == null) {
-      AppLogger.error(
-        'Recipe not found for restore: ${AppLogger.sanitize(recipeId)}',
-      );
-      throw Exception('Recipe not found');
+    )..where((r) => r.id.equals(recipeId))).getSingleOrNull();
+    if (row == null) throw StateError('Recipe not found');
+    final userId = _currentUser?.id;
+    if ((_database.accountScope != null || userId != null) &&
+        !ownsUserRecipe(
+          recipeId,
+          row.vendorId,
+          localRecipeOwner(_database, userId),
+        )) {
+      throw StateError('Recipe belongs to another account');
+    }
+    return row;
+  }
+
+  Future<void> deleteUserRecipe(String recipeId) async {
+    final user = _currentUser;
+    final prefs = await SharedPreferences.getInstance();
+    final owner = user?.id ?? _database.accountScope?.userId;
+    final key = owner == null || user?.isAnonymous == true
+        ? null
+        : pendingRecipeDeletionKey(owner, recipeId);
+    final prior = key == null ? null : prefs.getString(key);
+    final recipe = await _ownedRecipeForDeletion(recipeId);
+
+    bool superseded() {
+      final pending = key == null ? null : prefs.getString(key);
+      return pending != null && pending != prior;
     }
 
-    // Local commit first — same as the stat/bean restores. Remote leg is
-    // best-effort and fire-and-forget: never block the caller on the network,
-    // never let a failed call throw out of the method.
-    await _database.transaction(() async {
-      await queueOfflineRecipeDeletion(_database, row, false);
-      await _database.recipesDao.restoreRecipe(recipeId);
-    });
+    Future<void> commitDelete() async {
+      final brewCount = await _database.userStatsDao.countBrewsForRecipe(
+        recipeId,
+      );
+      final committed = await _database.transaction(() async {
+        await _ownedRecipeForDeletion(recipeId);
+        // Undo can commit locally while the remote delete is in flight.
+        // Its journal entry stays in place until this operation finishes.
+        if (superseded()) return false;
 
-    if (recipeId.startsWith('usr-')) {
-      final user = _currentUser;
-      if (user != null && !user.isAnonymous) {
-        unawaited(() async {
-          try {
-            await _client
-                .from('user_recipes')
-                .update({
-                  'is_deleted': false,
-                  'deleted_at': null,
-                  // Bumped remotely (like the delete leg does) so other
-                  // devices' download sync picks up the restored row.
-                  'last_modified': DateTime.now().toUtc().toIso8601String(),
-                })
-                .eq('id', recipeId)
-                .timeout(NetworkTimeouts.handshake);
-            AppLogger.debug(
-              'Marked recipe ${AppLogger.sanitize(recipeId)} as restored in Supabase.',
-            );
-          } on TimeoutException catch (e) {
-            AppLogger.warning('Supabase operation timed out', errorObject: e);
-          } catch (e) {
-            AppLogger.error(
-              'Error restoring recipe ${AppLogger.sanitize(recipeId)} in Supabase',
-              errorObject: e,
-            );
-          }
-        }());
-      } else {
-        AppLogger.debug(
-          'Skipping Supabase restore for anonymous user or no user.',
+        // Keep the steps, localizations and linked diary entries intact.
+        await _database.recipesDao.softDeleteRecipe(recipeId);
+        await _database.recipesDao.updateRecipe(
+          recipeId,
+          const RecipesCompanion(isPublic: drift.Value(false)),
+        );
+        if (key != null && user == null) {
+          await queueRecipeDeletion(prefs, key, true);
+        }
+        return true;
+      });
+      if (!committed) return;
+      if (user != null &&
+          key != null &&
+          prior != null &&
+          prefs.getString(key) == prior) {
+        await prefs.remove(key);
+      }
+
+      AnalyticsService.maybeInstance?.track(
+        'user_recipe_deleted',
+        properties: {'brew_count': brewCount, 'is_public': recipe.isPublic},
+      );
+      _userRecipes.removeWhere((element) => element.id == recipeId);
+      notifyListeners();
+    }
+
+    if (user == null || key == null) {
+      await commitDelete();
+      return;
+    }
+
+    // Signed-in deletes remain remote-first. A failed request must neither
+    // change the local recipe nor supersede a previously queued Undo.
+    await inRecipeDeletionOrder(key, () async {
+      if (superseded()) return;
+      if (_currentUser?.id != user.id) throw StateError('Recipe owner changed');
+      final modified = DateTime.now().toUtc().toIso8601String();
+      final deleted = await _client
+          .from('user_recipes')
+          .update({
+            'is_deleted': true,
+            'ispublic': false,
+            'deleted_at': modified,
+            'last_modified': modified,
+          })
+          .eq('id', recipeId)
+          .eq('vendor_id', 'usr-${user.id}')
+          .select('id')
+          .timeout(NetworkTimeouts.handshake);
+      if (deleted.isEmpty) {
+        // A local recipe may never have been uploaded. A live remote row,
+        // however, means the delete failed and must not cancel a pending Undo.
+        final remote = await _client
+            .from('user_recipes')
+            .select('is_deleted')
+            .eq('id', recipeId)
+            .eq('vendor_id', 'usr-${user.id}')
+            .maybeSingle()
+            .timeout(NetworkTimeouts.handshake);
+        if (remote != null && remote['is_deleted'] != true) {
+          throw StateError('Recipe deletion was not confirmed');
+        }
+      }
+
+      // Preference cleanup is best effort. Never delete related user_stats.
+      try {
+        await _client
+            .from('user_recipe_preferences')
+            .delete()
+            .match({'user_id': user.id, 'recipe_id': recipeId})
+            .timeout(NetworkTimeouts.handshake);
+      } catch (error) {
+        AppLogger.warning(
+          'Could not delete recipe preferences',
+          errorObject: error,
         );
       }
-    }
+      await commitDelete();
+    });
+  }
 
-    // Re-add the restored recipe to the provider state (loadUserRecipes
-    // filters tombstones, so the restored row now comes back).
+  /// Undo is immediate locally. Keep a durable intent until the matching
+  /// owner's remote row confirms it, even when the session is still valid.
+  Future<void> restoreUserRecipe(String recipeId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final owner = await _database.transaction(() async {
+      await _ownedRecipeForDeletion(recipeId);
+      final user = _currentUser;
+      final owner = user?.id ?? _database.accountScope?.userId;
+      await _database.recipesDao.restoreRecipe(recipeId);
+      if (owner == null || user?.isAnonymous == true) return null;
+      await queueRecipeDeletion(
+        prefs,
+        pendingRecipeDeletionKey(owner, recipeId),
+        false,
+      );
+      return owner;
+    });
+
+    if (owner != null && _currentUser?.id == owner) {
+      unawaited(
+        syncPendingRecipeDeletion(
+          _database,
+          _client,
+          owner,
+          prefs,
+          recipeId,
+        ).catchError((Object error) {
+          AppLogger.warning('Recipe restore is pending', errorObject: error);
+        }),
+      );
+    }
     await loadUserRecipes();
   }
 

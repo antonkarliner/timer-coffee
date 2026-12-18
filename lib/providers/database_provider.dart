@@ -592,8 +592,6 @@ class DatabaseProvider {
 
   Future<void> _fetchAndStoreRecipes({required bool isFirstLaunch}) async {
     try {
-      final localRecipeIds = await _db.recipesDao
-          .fetchIdsAndLastModifiedDates();
       final lastModified = await _db.recipesDao.fetchLastModified();
 
       var request = _client
@@ -643,7 +641,7 @@ class DatabaseProvider {
       // Sync user recipes and imported recipes only for non-anonymous users
       final user = _currentUser;
       if (user != null && !user.isAnonymous) {
-        await _syncUserRecipes(user.id, localRecipeIds);
+        await _syncUserRecipes(user.id);
         await _syncImportedRecipes(user.id);
       }
     } catch (error) {
@@ -681,10 +679,7 @@ class DatabaseProvider {
   }
 
   // Sync user-created recipes with Supabase (Optimized with Timestamps)
-  Future<void> _syncUserRecipes(
-    String userId,
-    Map<String, DateTime> localRecipeIds,
-  ) async {
+  Future<void> _syncUserRecipes(String userId) async {
     final DateTime syncStartTime = DateTime.now().toUtc();
     final DateTime? lastSyncTime = await getLastRecipeSyncTimestamp();
     AppLogger.debug(
@@ -796,187 +791,7 @@ class DatabaseProvider {
       }
       AppLogger.debug('Finished processing potential uploads.');
 
-      // --- HANDLE DELETIONS ---
-      AppLogger.debug('Checking for remotely deleted recipes...');
-      // Fetch IDs of all remotely deleted recipes for this user, regardless of timestamp
-      final deletedResponse = await _client
-          .from('user_recipes')
-          .select('id')
-          .eq('vendor_id', 'usr-$userId')
-          .eq('is_deleted', true)
-          .timeout(NetworkTimeouts.handshake);
-
-      final remotelyDeletedIds = (deletedResponse as List<dynamic>? ?? [])
-          .map((e) => e['id'] as String)
-          .toSet();
-
-      // Preserve the recipe and its steps so diary entries survive a delete
-      // made on another device; hard deletion cascades through user_stats.
-      if (remotelyDeletedIds.isNotEmpty) {
-        final table = _db.recipes;
-        await (_db.update(table)..where(
-              (r) =>
-                  r.vendorId.equals('usr-$userId') &
-                  r.id.isIn(remotelyDeletedIds) &
-                  r.isDeleted.equals(false),
-            ))
-            .write(
-              RecipesCompanion(
-                isDeleted: const drift.Value(true),
-                isPublic: const drift.Value(false),
-                deletedAt: drift.Value(DateTime.now().toUtc()),
-              ),
-            );
-      }
-
-      // --- DOWNLOAD UPDATES/INSERTS ---
-      AppLogger.debug('Checking for remote recipe updates/inserts...');
-      // Build query to get NON-DELETED remote recipes modified since last sync
-      var downloadQuery = _client
-          .from('user_recipes')
-          .select('*, user_recipe_localizations(*), user_steps(*)')
-          .eq('vendor_id', 'usr-$userId')
-          .eq(
-            'is_deleted',
-            false,
-          ); // Only fetch non-deleted for updates/inserts
-
-      if (lastSyncTime != null) {
-        downloadQuery = downloadQuery.gt(
-          'last_modified',
-          lastSyncTime.toIso8601String(),
-        );
-      }
-
-      final downloadResponse = await downloadQuery.timeout(
-        NetworkTimeouts.smallSync,
-      );
-
-      if (downloadResponse.isEmpty) {
-        AppLogger.debug('No new or updated remote recipes to download/insert.');
-      } else {
-        final remoteRecipesData = downloadResponse;
-        AppLogger.debug(
-          'Found ${remoteRecipesData.length} remote recipes to download/insert.',
-        );
-
-        final List<RecipesCompanion> recipesToInsertOrUpdate = [];
-        final List<RecipeLocalizationsCompanion> localizationsToInsertOrUpdate =
-            [];
-        final List<StepsCompanion> stepsToInsertOrUpdate = [];
-
-        for (final recipeJson in remoteRecipesData) {
-          final recipeId = recipeJson['id'] as String;
-          // We already filtered is_deleted=false in the query, but double-check just in case
-          final isDeletedRemotely = recipeJson['is_deleted'] as bool? ?? false;
-          if (isDeletedRemotely) {
-            AppLogger.warning(
-              'Skipping unexpectedly deleted recipe in update/insert phase',
-              errorObject: {'recipeId': AppLogger.sanitize(recipeId)},
-            );
-            continue;
-          }
-
-          final remoteLastModifiedStr = recipeJson['last_modified'] as String?;
-          final remoteLastModified = remoteLastModifiedStr != null
-              ? parseCloudTimestamp(remoteLastModifiedStr)
-              : null;
-          final remoteNeedsModerationReview =
-              recipeJson['needs_moderation_review'] as bool? ?? false;
-
-          final localLastModified = localRecipeIds[recipeId];
-
-          final localRow = await (_db.select(
-            _db.recipes,
-          )..where((tbl) => tbl.id.equals(recipeId))).getSingleOrNull();
-          if (localRow != null) {
-            await _db.recipesDao.updateRecipe(
-              recipeId,
-              RecipesCompanion(
-                isPublic: drift.Value(recipeJson['ispublic'] == true),
-              ),
-            );
-            // Keep the owner's edited draft while reconciling the audience.
-            if (localRow.needsModerationReview) continue;
-          }
-
-          // Check if remote is newer (or local doesn't exist)
-          // Note: The gt filter in the query already handles the timestamp comparison,
-          // but this check adds robustness and handles the case where localLastModified is null.
-          if (localLastModified == null ||
-              (remoteLastModified != null &&
-                  !remoteLastModified.isAtSameMomentAs(localLastModified) &&
-                  remoteLastModified.isAfter(localLastModified))) {
-            AppLogger.debug(
-              'Processing download/update for recipe',
-              errorObject: {'recipeId': AppLogger.sanitize(recipeId)},
-            );
-            final recipeCompanion =
-                RecipesCompanionExtension.fromUserRecipeJson(recipeJson);
-            // Use remote moderation status if available, default to false
-            recipesToInsertOrUpdate.add(
-              recipeCompanion.copyWith(
-                needsModerationReview: drift.Value(remoteNeedsModerationReview),
-                isDeleted: const drift.Value(false),
-                deletedAt: const drift.Value(null),
-              ),
-            );
-
-            // Extract and add localizations
-            final localizationsJson =
-                recipeJson['user_recipe_localizations'] as List<dynamic>? ?? [];
-            localizationsToInsertOrUpdate.addAll(
-              localizationsJson.map(
-                (json) =>
-                    RecipeLocalizationsCompanionExtension.fromUserRecipeLocalizationJson(
-                      json,
-                    ),
-              ),
-            );
-
-            // Extract and add steps
-            final stepsJson = recipeJson['user_steps'] as List<dynamic>? ?? [];
-            stepsToInsertOrUpdate.addAll(
-              stepsJson.map(
-                (json) => StepsCompanionExtension.fromUserStepJson(json),
-              ),
-            );
-          } else {
-            // This case should ideally not happen often due to the query filter,
-            // but log it if it does.
-            AppLogger.debug(
-              'Skipping download for recipe (local is same or newer, or timestamp issue)',
-              errorObject: {'recipeId': AppLogger.sanitize(recipeId)},
-            );
-          }
-        }
-
-        // Perform batch insert/update in a transaction
-        if (recipesToInsertOrUpdate.isNotEmpty) {
-          AppLogger.debug(
-            'Inserting/Updating ${recipesToInsertOrUpdate.length} downloaded recipes locally...',
-          );
-          await _db.transaction(() async {
-            await _db.batch((batch) {
-              batch.insertAllOnConflictUpdate(
-                _db.recipes,
-                recipesToInsertOrUpdate,
-              );
-              // See previous comment about potential issues with orphaned related data if IDs change.
-              batch.insertAllOnConflictUpdate(
-                _db.recipeLocalizations,
-                localizationsToInsertOrUpdate,
-              );
-              batch.insertAllOnConflictUpdate(_db.steps, stepsToInsertOrUpdate);
-            });
-          });
-          AppLogger.debug('Finished inserting/updating downloaded recipes.');
-        } else {
-          AppLogger.debug(
-            'No recipes needed inserting/updating from the downloaded batch.',
-          );
-        }
-      }
+      if (!await _downloadUserRecipes(userId, prefs)) return;
 
       // --- Update Last Sync Timestamp ---
       await _setLastSyncTimestamp(syncStartTime);
@@ -991,6 +806,229 @@ class DatabaseProvider {
       );
       // Consider not updating the timestamp on error to retry next time
     }
+  }
+
+  // Private saves retain the original edit time. A late upload can be older
+  // than this device's last successful sync, even when it is new to us.
+  Future<bool> _downloadUserRecipes(
+    String userId,
+    SharedPreferences prefs,
+  ) async {
+    final local = {
+      for (final row in await _db.recipesDao.getUserRecipesModifiedAfter(
+        null,
+        userId,
+      ))
+        row.id: row,
+    };
+    var complete = true;
+    const pageSize = 200;
+    const batchSize = 40;
+    // An Undo may commit and clear its journal while the deletion list is
+    // in flight. Only tombstone a recipe that was and still is unchanged.
+    for (var offset = 0; ; offset += pageSize) {
+      if (_currentUser?.id != userId) return false;
+      final deleted = await _client
+          .from('user_recipes')
+          .select('id')
+          .eq('vendor_id', 'usr-$userId')
+          .eq('is_deleted', true)
+          .order('id')
+          .range(offset, offset + pageSize - 1)
+          .timeout(NetworkTimeouts.handshake);
+      final ids = [
+        for (final item in deleted)
+          if (local[item['id']]?.isDeleted == false) item['id'] as String,
+      ];
+      if (ids.isNotEmpty) {
+        await _db.transaction(() async {
+          final table = _db.recipes;
+          final current = await (_db.select(
+            table,
+          )..where((r) => r.id.isIn(ids))).get();
+          final unchanged = [
+            for (final row in current)
+              if (row == local[row.id] &&
+                  ownsUserRecipe(row.id, row.vendorId, userId) &&
+                  !prefs.containsKey(pendingRecipeDeletionKey(userId, row.id)))
+                row.id,
+          ];
+          if (unchanged.isEmpty || _currentUser?.id != userId) return;
+          // Hard deletion cascades through user_stats.
+          await (_db.update(table)..where((r) => r.id.isIn(unchanged))).write(
+            RecipesCompanion(
+              isDeleted: const drift.Value(true),
+              isPublic: const drift.Value(false),
+              deletedAt: drift.Value(DateTime.now().toUtc()),
+            ),
+          );
+        });
+      }
+      if (deleted.length < pageSize) break;
+    }
+
+    for (var offset = 0; ; offset += pageSize) {
+      if (_currentUser?.id != userId) return false;
+      final page = await _client
+          .from('user_recipes')
+          .select('id, last_modified, ispublic')
+          .eq('vendor_id', 'usr-$userId')
+          .eq('is_deleted', false)
+          .order('id')
+          .range(offset, offset + pageSize - 1)
+          .timeout(NetworkTimeouts.smallSync);
+      final ids = <String>[];
+      for (final status in page) {
+        final id = status['id'];
+        if (id is! String || !id.startsWith('usr-$userId-')) continue;
+        final row = local[id];
+        try {
+          if (row == null ||
+              row.isPublic != status['ispublic'] ||
+              _hasNewerRecipeContent(row, status)) {
+            ids.add(id);
+          }
+        } on FormatException {
+          complete = false;
+        }
+      }
+
+      for (var i = 0; i < ids.length; i += batchSize) {
+        if (_currentUser?.id != userId) return false;
+        final requested = ids.skip(i).take(batchSize).toSet();
+        final snapshots = await _client
+            .from('user_recipes')
+            .select('*, user_recipe_localizations(*), user_steps(*)')
+            .eq('vendor_id', 'usr-$userId')
+            .eq('is_deleted', false)
+            .inFilter('id', requested.toList())
+            .timeout(NetworkTimeouts.smallSync);
+        for (final snapshot in snapshots) {
+          if (_currentUser?.id != userId) return false;
+          final id = snapshot['id'];
+          if (id is! String ||
+              snapshot['is_deleted'] == true ||
+              snapshot['vendor_id'] != 'usr-$userId' ||
+              !requested.remove(id)) {
+            continue;
+          }
+          // One malformed revision must not roll back its valid siblings.
+          try {
+            await _applyUserRecipe(snapshot, local[id], userId, prefs);
+          } catch (error) {
+            complete = false;
+            AppLogger.warning(
+              'Could not apply a recipe revision',
+              errorObject: error,
+            );
+          }
+        }
+        if (requested.isNotEmpty) complete = false;
+      }
+      if (page.length < pageSize) return complete && _currentUser?.id == userId;
+    }
+  }
+
+  bool _hasNewerRecipeContent(Recipe row, Map<String, dynamic> remote) {
+    final timestamp = remote['last_modified'];
+    if (row.needsModerationReview || timestamp is! String) return false;
+    // Drift persists whole seconds. A fractional remainder alone cannot
+    // distinguish an already applied revision from a newer one.
+    final modified = parseCloudTimestamp(timestamp);
+    return row.lastModified == null ||
+        modified.millisecondsSinceEpoch ~/ 1000 >
+            row.lastModified!.millisecondsSinceEpoch ~/ 1000;
+  }
+
+  Future<void> _applyUserRecipe(
+    Map<String, dynamic> remote,
+    Recipe? before,
+    String userId,
+    SharedPreferences prefs,
+  ) {
+    final id = remote['id'] as String;
+    return _db.transaction(() async {
+      final row = await (_db.select(
+        _db.recipes,
+      )..where((r) => r.id.equals(id))).getSingleOrNull();
+      // Protect an edit or tombstone committed while the request was in flight.
+      // Only the owner's rows were included in the pre-download snapshot.
+      if (row != before ||
+          _currentUser?.id != userId ||
+          prefs.containsKey(pendingRecipeDeletionKey(userId, id))) {
+        return;
+      }
+      if (row != null) {
+        // Reconcile the audience even when keeping a draft or legacy content.
+        final isPublic = remote['ispublic'] == true;
+        if (row.isPublic != isPublic) {
+          await _db.recipesDao.updateRecipe(
+            id,
+            RecipesCompanion(isPublic: drift.Value(isPublic)),
+          );
+        }
+        if (!_hasNewerRecipeContent(row, remote)) return;
+      }
+
+      final localizations = remote['user_recipe_localizations'];
+      final steps = remote['user_steps'];
+      if (localizations is! List ||
+          steps is! List ||
+          localizations
+              .followedBy(steps)
+              .any((child) => child is! Map || child['recipe_id'] != id)) {
+        throw const FormatException('Incomplete recipe download');
+      }
+
+      // Some legacy recipes have empty or conflicting child sets. Restore
+      // them verbatim for diary links, but keep existing content if ambiguous.
+      if (row != null && !_canReplaceRecipeChildren(localizations, steps)) {
+        AppLogger.warning(
+          'Keeping local recipe with ambiguous remote children',
+        );
+        return;
+      }
+
+      // Edits regenerate child IDs. Keep the parent for diary links and
+      // replace both child sets without upserting over another recipe.
+      await _db.recipesDao.insertOrUpdateRecipe(
+        RecipesCompanionExtension.fromUserRecipeJson(remote).copyWith(
+          isDeleted: const drift.Value(false),
+          deletedAt: const drift.Value(null),
+        ),
+      );
+      if (row != null) {
+        await _db.recipeLocalizationsDao.deleteLocalizationsForRecipe(id);
+        await _db.stepsDao.deleteStepsForRecipe(id);
+      }
+      await _db.batch((batch) {
+        batch.insertAll(_db.recipeLocalizations, [
+          for (final loc in localizations)
+            RecipeLocalizationsCompanionExtension.fromUserRecipeLocalizationJson(
+              loc,
+            ),
+        ]);
+        batch.insertAll(_db.steps, [
+          for (final step in steps)
+            StepsCompanionExtension.fromUserStepJson(step),
+        ]);
+      });
+    });
+  }
+
+  bool _canReplaceRecipeChildren(List localizations, List steps) {
+    final orders = <String, Set<int>>{};
+    for (final loc in localizations) {
+      final locale = loc['locale'] as String;
+      if (orders.containsKey(locale)) return false;
+      orders[locale] = {};
+    }
+    for (final step in steps) {
+      if (orders[step['locale']]?.add(step['step_order']) != true) {
+        return false;
+      }
+    }
+    return orders.isNotEmpty && orders.values.every((set) => set.isNotEmpty);
   }
 
   /// Captures one consistent parent and child revision for sync or publication.
@@ -1299,9 +1337,7 @@ class DatabaseProvider {
       return;
     }
     try {
-      final localRecipeIds = await _db.recipesDao
-          .fetchIdsAndLastModifiedDates();
-      await _syncUserRecipes(userId, localRecipeIds);
+      await _syncUserRecipes(userId);
     } catch (e) {
       AppLogger.error('Error in public syncUserRecipes', errorObject: e);
       // Rethrow or handle as needed
@@ -1969,6 +2005,7 @@ class DatabaseProvider {
   }
 
   Future<void> _reconcileAccountPreferences(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
     final local = {
       for (final row in await _db.userRecipePreferencesDao.getAllPreferences())
         row.recipeId: row,
@@ -1986,7 +2023,7 @@ class DatabaseProvider {
       for (final row in rows) {
         final id = row['recipe_id'] as String;
         final before = local.remove(id);
-        final remote = UserRecipePreferencesCompanionExtension.fromJson(row);
+        var remote = UserRecipePreferencesCompanionExtension.fromJson(row);
         final remoteTime = remote.lastUsed.present
             ? remote.lastUsed.value
             : null;
@@ -1999,15 +2036,47 @@ class DatabaseProvider {
             ? localTime == null
             : localTime?.millisecondsSinceEpoch ==
                   (remoteTime.millisecondsSinceEpoch ~/ 1000) * 1000;
-        if (before != null &&
+        final preferLocal =
+            before != null &&
             ((pendingEdit && sameSecond) ||
                 (localTime != null &&
-                    (remoteTime == null || localTime.isAfter(remoteTime))))) {
+                    (remoteTime == null || localTime.isAfter(remoteTime))));
+
+        // A base-amount edit clears only the two absolute overrides. Its
+        // timestamp is independent of the last brew or favorite change.
+        final resetKey = _db.accountScope?.amountResetKey(id);
+        final stamp = resetKey == null ? null : prefs.getString(resetKey);
+        final resetAt = stamp == null ? null : DateTime.tryParse(stamp);
+        if (stamp != null || preferLocal) {
+          // A reset may have committed while this page was being fetched.
+          // Never consume a new intent against the pre-edit local row.
+          if (await _db.userRecipePreferencesDao.getPreferencesForRecipe(id) !=
+                  before ||
+              _currentUser?.id != userId) {
+            continue;
+          }
+        }
+        final reset =
+            resetAt != null &&
+            before?.customCoffeeAmount == null &&
+            before?.customWaterAmount == null &&
+            (remote.customCoffeeAmount.value != null ||
+                remote.customWaterAmount.value != null) &&
+            (remoteTime == null || !remoteTime.isAfter(resetAt));
+        if (preferLocal || reset) {
           // Compare-and-set so a concurrent edit to the observed cloud row is
           // reconsidered next time. A null timestamp is possible on old rows.
           final update = _client
               .from('user_recipe_preferences')
-              .update(_preferencePayload(before, userId))
+              .update({
+                if (preferLocal) ..._preferencePayload(before, userId),
+                if (reset) ...{
+                  'custom_coffee_amount': null,
+                  'custom_water_amount': null,
+                  if (localTime == null || !localTime.isAfter(resetAt))
+                    'last_used': stamp,
+                },
+              })
               .eq('user_id', userId)
               .eq('recipe_id', id);
           final result =
@@ -2016,8 +2085,22 @@ class DatabaseProvider {
                       : update.eq('last_used', timestamp))
                   .select('recipe_id')
                   .timeout(NetworkTimeouts.smallSync);
-          if (result.isNotEmpty &&
-              pendingEdit &&
+          if (result.isEmpty) continue;
+          if (reset && !preferLocal) {
+            remote = remote.copyWith(
+              customCoffeeAmount: const drift.Value(null),
+              customWaterAmount: const drift.Value(null),
+              lastUsed: drift.Value(resetAt),
+            );
+          }
+        }
+        if (resetKey != null &&
+            stamp != null &&
+            prefs.getString(resetKey) == stamp) {
+          await prefs.remove(resetKey);
+        }
+        if (preferLocal) {
+          if (pendingEdit &&
               await _db.userRecipePreferencesDao.getPreferencesForRecipe(id) ==
                   before) {
             await _clearPendingPrefSync(id);

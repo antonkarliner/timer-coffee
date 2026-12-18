@@ -105,8 +105,10 @@ class UserRecipePreferencesDao extends DatabaseAccessor<AppDatabase>
   /// (a fixed brew size from a previous "Start brewing") no longer matches the
   /// new base and would otherwise keep rescaling the steps on the detail screen.
   /// Writes explicit nulls (unlike [updatePreferences], where null means "leave
-  /// unchanged"). No-op when no preference row exists.
+  /// unchanged"). Don't create a default preference or change the last-used
+  /// recipe. Track the reset separately for the next signed-in reconciliation.
   Future<void> clearCustomAmounts(String recipeId) async {
+    final resetAt = DateTime.now().toUtc();
     await (update(
       userRecipePreferences,
     )..where((tbl) => tbl.recipeId.equals(recipeId))).write(
@@ -115,6 +117,7 @@ class UserRecipePreferencesDao extends DatabaseAccessor<AppDatabase>
         customWaterAmount: Value(null),
       ),
     );
+    await db.accountScope?.recordAmountReset(recipeId, resetAt);
   }
 
   /// Clears the per-user grind size override for a recipe, so it follows the

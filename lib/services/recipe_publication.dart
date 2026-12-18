@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' as drift;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -42,28 +44,52 @@ String pendingRecipeWithdrawalKey(String userId, String recipeId) =>
 String pendingRecipeDeletionPrefix(String owner) =>
     'pendingRecipeDeletion:$owner:';
 
-/// Journal a delete or undo performed in a retained library. The local
-/// transaction determines the final state; only the matching owner can replay.
-Future<void> queueOfflineRecipeDeletion(
-  AppDatabase db,
-  Recipe? row,
+String pendingRecipeDeletionKey(String owner, String id) =>
+    '${pendingRecipeDeletionPrefix(owner)}$id';
+
+// The provider and background sync can both write the same recipe. Order
+// their remote operations without making the local Undo wait for the network.
+final _recipeWrites = <String, Future<void>>{};
+
+Future<void> inRecipeDeletionOrder(
+  String key,
+  Future<void> Function() write,
+) async {
+  final previous = _recipeWrites[key];
+  final done = Completer<void>();
+  _recipeWrites[key] = done.future;
+  try {
+    if (previous != null) await previous;
+    await write();
+  } finally {
+    if (_recipeWrites[key] == done.future) _recipeWrites.remove(key);
+    done.complete();
+  }
+}
+
+/// Record the last local change before committing the recipe transaction.
+Future<void> queueRecipeDeletion(
+  SharedPreferences prefs,
+  String key,
   bool deleted,
 ) async {
-  final scope = db.accountScope;
-  if (scope == null ||
-      scope.currentUser != null ||
-      !scope.isLocalLibraryActive ||
-      row == null) {
-    return;
-  }
-  final owner = scope.userId;
-  if (owner == null || !ownsUserRecipe(row.id, row.vendorId, owner)) return;
-  final prefs = await SharedPreferences.getInstance();
-  if (!await prefs.setString(
-    '${pendingRecipeDeletionPrefix(owner)}${row.id}',
-    '${deleted ? 1 : 0}:${DateTime.now().toUtc().toIso8601String()}',
-  )) {
-    throw StateError('Could not record offline recipe change');
+  final previous = prefs.getString(key);
+  final intent =
+      '${deleted ? 1 : 0}:${DateTime.now().toUtc().toIso8601String()}';
+  try {
+    if (!await prefs.setString(key, intent)) {
+      throw StateError('Could not record pending recipe change');
+    }
+  } catch (_) {
+    // SharedPreferences changes its cache before the platform write succeeds.
+    if (prefs.getString(key) == intent) {
+      if (previous == null) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setString(key, previous);
+      }
+    }
+    rethrow;
   }
 }
 
@@ -75,9 +101,39 @@ Future<void> syncPendingRecipeDeletions(
 ) async {
   final prefix = pendingRecipeDeletionPrefix(owner);
   for (final key in prefs.getKeys().where((key) => key.startsWith(prefix))) {
+    await syncPendingRecipeDeletion(
+      db,
+      client,
+      owner,
+      prefs,
+      key.substring(prefix.length),
+    );
+  }
+}
+
+Future<void> syncPendingRecipeDeletion(
+  AppDatabase db,
+  SupabaseClient client,
+  String owner,
+  SharedPreferences prefs,
+  String id,
+) {
+  final key = pendingRecipeDeletionKey(owner, id);
+  void checkOwner() {
+    final scope = db.accountScope;
+    final user = scope == null ? client.auth.currentUser : scope.currentUser;
+    if (user == null ||
+        user.isAnonymous ||
+        user.id != owner ||
+        scope?.isLocalLibraryActive == false) {
+      throw StateError('Recipe owner is no longer active');
+    }
+  }
+
+  return inRecipeDeletionOrder(key, () async {
+    checkOwner();
     final intent = prefs.getString(key);
-    if (intent == null) continue;
-    final id = key.substring(prefix.length);
+    if (intent == null) return;
     final deleted = intent.startsWith('1:');
     final modified = intent.substring(2);
     final row = await (db.select(
@@ -88,15 +144,23 @@ Future<void> syncPendingRecipeDeletions(
         row.isDeleted == deleted) {
       final remote = await client
           .from('user_recipes')
-          .select('is_deleted,last_modified,revision')
+          .select('is_deleted,deleted_at,last_modified,revision')
           .eq('id', id)
           .eq('vendor_id', 'usr-$owner')
           .maybeSingle()
           .timeout(NetworkTimeouts.handshake);
+      checkOwner();
+      // A locally created recipe can still be waiting for its first upload.
+      // Allow that upload and check again before acknowledging the Undo.
+      if (remote == null && !deleted) return;
       if (remote != null &&
           (remote['is_deleted'] == true) != deleted &&
           prefs.getString(key) == intent) {
-        final timestamp = remote['last_modified'] as String?;
+        // A delayed delete can be received after its Undo. Compare the time
+        // of the deletion itself when available, preserving legacy fallback.
+        final timestamp =
+            (!deleted ? remote['deleted_at'] as String? : null) ??
+            remote['last_modified'] as String?;
         final remoteTime = timestamp == null
             ? null
             : parseCloudTimestamp(timestamp);
@@ -119,17 +183,26 @@ Future<void> syncPendingRecipeDeletions(
                       : write.eq('revision', revision))
                   .select('id')
                   .timeout(NetworkTimeouts.handshake);
-          if (received.isEmpty) {
+          if (received.length != 1 || received.first['id'] != id) {
             throw StateError('Recipe changed while synchronizing deletion');
           }
         } else if (deleted && prefs.getString(key) == intent) {
           // A newer remote restore takes precedence over this offline deletion.
-          await db.recipesDao.restoreRecipe(id);
+          await db.transaction(() async {
+            if (prefs.getString(key) == intent) {
+              await db.recipesDao.restoreRecipe(id);
+            }
+          });
         }
       }
     }
-    if (prefs.getString(key) == intent) await prefs.remove(key);
-  }
+    checkOwner();
+    if (prefs.getString(key) != intent) {
+      // Stop this sync before it downloads the superseded tombstone.
+      throw StateError('Recipe changed while synchronizing deletion');
+    }
+    await prefs.remove(key);
+  });
 }
 
 /// Updates the local audience only after the owner's remote row confirms it.
