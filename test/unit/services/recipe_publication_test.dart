@@ -2,9 +2,12 @@ import 'dart:convert';
 
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/models/brew_step_model.dart';
 import 'package:coffee_timer/models/recipe_model.dart';
 import 'package:coffee_timer/providers/user_recipe_provider.dart';
+import 'package:coffee_timer/services/recipe_import_sharing_service.dart';
 import 'package:coffee_timer/services/recipe_publication.dart';
+import 'package:coffee_timer/utils/recipe_schedule_limits.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +18,39 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'the timer requires a positive step independently of the display time',
+    () {
+      expect(() => validateRecipeSchedule([]), throwsFormatException);
+      expect(() => validateRecipeSchedule([0, 0]), throwsFormatException);
+      validateRecipeSchedule([0, 1]);
+      validateRecipeSchedule([0, ...List.filled(128, 1)]);
+      expect(
+        () => validateRecipeSchedule(List.filled(129, 1)),
+        throwsFormatException,
+      );
+      expect(
+        () => validateImportedRecipeSchedule({'brew_time': 60}),
+        throwsFormatException,
+      );
+      final snapshot = {
+        'brew_time': 0,
+        'user_steps': [
+          {'time': 0, 'locale': 'en'},
+          {'time': '30', 'locale': 'en'},
+        ],
+      };
+      validateImportedRecipeSchedule(snapshot);
+      expect(
+        () => validateImportedRecipeSchedule({
+          ...snapshot,
+          'brew_time': maxRecipeDurationSeconds + 1,
+        }),
+        throwsFormatException,
+      );
+    },
+  );
 
   test(
     'offline withdrawal stays pending under its owner until confirmation',
@@ -135,10 +171,35 @@ void main() {
         brewTime: const Duration(minutes: 3),
         grindSize: 'Fine',
         shortDescription: '',
-        steps: const [],
+        steps: [
+          BrewStepModel(
+            id: 'pour',
+            order: 1,
+            description: 'Pour',
+            time: const Duration(minutes: 3),
+          ),
+        ],
       );
 
+      final preparationOnly = recipe.copyWith(
+        steps: [recipe.steps.single.copyWith(time: Duration.zero)],
+      );
+      await expectLater(
+        provider.createUserRecipe(preparationOnly),
+        throwsFormatException,
+      );
+      await expectLater(
+        provider.copyUserRecipe(preparationOnly),
+        throwsFormatException,
+      );
+      expect(await db.select(db.recipes).get(), isEmpty);
+
       await provider.createUserRecipe(recipe);
+      await expectLater(
+        provider.updateUserRecipe(preparationOnly),
+        throwsFormatException,
+      );
+      expect((await db.select(db.steps).getSingle()).time, '180');
       await provider.updateUserRecipe(recipe.copyWith(name: 'Edited offline'));
       expect(
         (await db.recipesDao.getRecipeModelById(recipe.id, 'en'))?.name,
@@ -226,6 +287,28 @@ void main() {
         ],
       };
 
+      for (final steps in [
+        [],
+        [
+          {'time': '0', 'locale': 'en'},
+        ],
+        [
+          {'time': 30, 'locale': 'en'},
+          {'time': 0, 'locale': 'fr'},
+        ],
+      ]) {
+        final invalid = {...recipe, 'user_steps': steps};
+        expect(
+          () => RecipeImportSharingService.recipePreviewFromSnapshot(
+            invalid,
+            'en',
+          ),
+          throwsFormatException,
+        );
+        expect(await provider.importSupabaseRecipe(invalid), isNull);
+        expect(await db.select(db.recipes).get(), isEmpty);
+      }
+      expect(requests, isEmpty);
       final first = await provider.importSupabaseRecipe(recipe);
       expect(first, isNotNull);
       expect(await provider.importSupabaseRecipe(recipe), first);

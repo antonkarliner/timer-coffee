@@ -45,9 +45,11 @@
 //    call that never completes inside a testWidgets FakeAsync zone, so it is
 //    done in the plain-zone setUp below.
 //  * The brew timer is driven by pumping fake clock time, never by awaiting.
+import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/brew_step_model.dart';
+import 'package:coffee_timer/models/coffee_beans_model.dart';
 import 'package:coffee_timer/models/notification_mode.dart';
 import 'package:coffee_timer/models/recipe_model.dart';
 import 'package:coffee_timer/providers/bean_review_provider.dart';
@@ -57,9 +59,12 @@ import 'package:coffee_timer/providers/recipe_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
 import 'package:coffee_timer/screens/brewing_process_screen.dart';
 import 'package:coffee_timer/screens/finish_screen.dart';
+import 'package:coffee_timer/screens/preparation_screen.dart';
 import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/advanced_features_service.dart';
+import 'package:coffee_timer/services/bean_selection_service.dart';
 import 'package:coffee_timer/services/brew_recording_service.dart';
+import 'package:coffee_timer/services/feature_flags/feature_flags_repository.dart';
 import 'package:coffee_timer/services/local_notification_scheduler_service.dart';
 import 'package:coffee_timer/services/moments_service.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
@@ -67,6 +72,7 @@ import 'package:coffee_timer/widgets/brewing/brew_fill_ring_painter.dart';
 import 'package:coffee_timer/widgets/brewing/brew_timer_ring.dart';
 import 'package:coffee_timer/widgets/brewing/localized_number_text.dart';
 import 'package:coffee_timer/widgets/brewing/pour_brewing_view.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +114,11 @@ class _RouteRecorder extends NavigatorObserver {
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     replaces++;
   }
+}
+
+class _NoExperiments extends Fake implements FeatureFlagsRepository {
+  @override
+  bool isEnabled(String key, {bool defaultValue = false}) => false;
 }
 
 RecipeModel _recipe({
@@ -231,8 +242,10 @@ Future<void> _pumpScreen(
   AdvancedFeaturesService? advancedFeatures,
   _RouteRecorder? routeRecorder,
   List<bool>? wakeLockCalls,
+  Widget? home,
+  AppDatabase? database,
 }) async {
-  final db = openTestDatabase();
+  final db = database ?? openTestDatabase();
   addTearDown(db.close);
 
   // The finish screen's slot resolver awaits the coffee-fact future; an
@@ -319,7 +332,7 @@ Future<void> _pumpScreen(
       beanReviews: beanReviews,
       brewRecording: BrewRecordingService(),
       routeRecorder: routeRecorder,
-      child: _screen(
+      child: home ?? _screen(
         stepCount: stepCount,
         stepDuration: stepDuration,
         reduceMotion: reduceMotion,
@@ -393,8 +406,175 @@ void main() {
     await Supabase.initialize(
       url: 'http://localhost:54321',
       anonKey: 'test-anon-key',
+      // Simulated foreground transitions must not start a token refresh timer.
+      authOptions: const FlutterAuthClientOptions(autoRefreshToken: false),
     );
   });
+
+  for (final pour in [false, true]) {
+    testWidgets('direct timer entry checks resolved steps before starting '
+        '(pour: $pour)', (tester) async {
+      final calls = <bool>[];
+      await _pumpScreen(
+        tester,
+        stepCount: 0,
+        pourLayout: pour,
+        wakeLockCalls: calls,
+        home: const Scaffold(),
+      );
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      final prep = _recipe(
+        stepCount: 1,
+        stepDuration: Duration.zero,
+      ).steps.single.copyWith(order: 1);
+      final dynamicStep = prep.copyWith(id: 'timed', order: 2);
+      Future<void> open(List<BrewStepModel> steps, {int strength = 0}) async {
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => BrewingProcessScreen(
+              recipe: _recipe(
+                stepCount: 0,
+              ).copyWith(steps: steps, coffeeChroniclerSliderPosition: 1),
+              coffeeAmount: 15,
+              waterAmount: 250,
+              notificationMode: NotificationMode.none,
+              sweetnessSliderPosition: 1,
+              strengthSliderPosition: strength,
+              brewingMethodName: 'V60',
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      final t3 = dynamicStep.copyWith(timePlaceholder: '<t3>');
+      for (final steps in <List<BrewStepModel>>[
+        [],
+        [prep],
+        [prep, t3],
+      ]) {
+        await open(steps); // Light resolves t3 to zero.
+        await tester.pump(const Duration(seconds: 2));
+        expect(
+          find.text('At least one step must last 1 second or more.'),
+          findsOneWidget,
+        );
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byType(FinishScreen), findsNothing);
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      expect(calls, isEmpty);
+      expect(
+        AnalyticsService.instance.bufferedEventsForTesting.where(
+          (event) => const {
+            'brew_started',
+            'brew_abandoned',
+            'brew_finished',
+            'brew_completed',
+            'last_step_reached',
+          }.contains(event['event_name']),
+        ),
+        isEmpty,
+      );
+      for (final (step, seconds) in [
+        (t3, 10), // Balanced
+        (dynamicStep.copyWith(timePlaceholder: '<t7>'), 45),
+      ]) {
+        await open([prep, step], strength: 1);
+        expect(_semanticsWithId('skipLastStepButton'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: _semanticsWithId('stepTimeCounter'),
+            matching: find.text('1/$seconds'),
+          ),
+          findsOneWidget,
+        );
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+      expect(calls, [true, false, true, false]);
+      await _teardownTree(tester);
+    });
+
+    testWidgets('manual Next can finish a running single step (pour: $pour)', (
+      tester,
+    ) async {
+      final advanced = AdvancedFeaturesService();
+      await advanced.setManualStepControlEnabled(true);
+      await _pumpScreen(
+        tester,
+        stepCount: 1,
+        pourLayout: pour,
+        advancedFeatures: advanced,
+      );
+      expect(_semanticsWithId('skipLastStepButton'), findsOneWidget);
+      expect(_semanticsWithId('togglePauseButton'), findsNothing);
+      await tester.tap(_semanticsWithId('nextStepButton').hitTestable().first);
+      await tester.pump();
+      expect(
+        (_brewFinishedEvents().single['properties'] as Map)['completion_path'],
+        'manual_next',
+      );
+      await _teardownTree(tester);
+    });
+
+    testWidgets(
+      'paused Next keeps Resume until the last step runs (pour: $pour)',
+      (tester) async {
+        final advanced = AdvancedFeaturesService();
+        await advanced.setManualStepControlEnabled(true);
+        await _pumpScreen(
+          tester,
+          stepCount: 2,
+          stepDuration: const Duration(seconds: 10),
+          pourLayout: pour,
+          advancedFeatures: advanced,
+        );
+        await tester.tap(_semanticsWithId('togglePauseButton'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        // Pour draws a second, clipped copy of the manual arrows.
+        final next = _semanticsWithId('nextStepButton');
+        await tester.tap(next.hitTestable().first);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 12));
+        expect(find.text('Step 2/2'), findsOneWidget);
+        expect(_semanticsWithId('togglePauseButton'), findsOneWidget);
+        expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+        expect(_semanticsWithId('skipLastStepButton'), findsNothing);
+        final buttons = tester.widgetList<IconButton>(
+          find.descendant(of: next, matching: find.byType(IconButton)),
+        );
+        expect(buttons, isNotEmpty);
+        expect(buttons.every((button) => button.onPressed == null), isTrue);
+        expect(_brewFinishedEvents(), isEmpty);
+
+        await tester.tap(_semanticsWithId('togglePauseButton'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(_semanticsWithId('skipLastStepButton'), findsOneWidget);
+        expect(find.text('Finish'), findsOneWidget);
+        expect(_semanticsWithId('togglePauseButton'), findsNothing);
+        expect(
+          find.descendant(
+            of: _semanticsWithId('stepTimeCounter'),
+            matching: find.text('2/10'),
+          ),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 9));
+        expect(
+          (_brewFinishedEvents().single['properties']
+              as Map)['completion_path'],
+          'timer',
+        );
+        await _teardownTree(tester);
+      },
+    );
+  }
 
   group('paused brew wake lock', () {
     Future<void> toggle(WidgetTester tester) async {
@@ -581,6 +761,112 @@ void main() {
         await _teardownTree(tester);
       },
     );
+  });
+
+  group('bag selection from Preparation to Finish', () {
+    late AccountDatabaseScope scope;
+
+    setUp(() {
+      // Construct the client outside the widget's fake clock, as in the
+      // recipe detail tests, so its auth timer and disposal run together.
+      scope = AccountDatabaseScope(
+        userId: null,
+        partitionId: 'guest',
+        supabaseUrl: 'http://localhost:54321',
+        supabaseKey: 'test',
+        currentSession: () => null,
+      );
+      addTearDown(scope.client.dispose);
+    });
+
+    for (final (initial, later, pour) in const [
+      ('lot-7', null, false),
+      ('lot-7', 'lot-8', true),
+      (null, 'lot-8', false),
+      ('lot-7', 'lot-7', true),
+    ]) {
+      testWidgets('brew with $initial, remembered bag becomes $later', (
+        tester,
+      ) async {
+        final db = AppDatabase(
+          NativeDatabase.memory(),
+          accountScope: scope,
+          enableForeignKeyConstraints: false,
+        );
+        final recipe = _recipe(
+          stepCount: 2,
+          stepDuration: const Duration(seconds: 30),
+        ).copyWith(id: '107', coffeeAmount: 20, waterAmount: 340);
+        await _pumpScreen(
+          tester,
+          stepCount: 2,
+          database: db,
+          pourLayout: pour,
+          home: Provider<FeatureFlagsRepository>.value(
+            value: _NoExperiments(),
+            child: PreparationScreen(
+              recipe: recipe,
+              brewingMethodName: 'V60',
+              coffeeBeansUuid: initial,
+            ),
+          ),
+        );
+        for (final uuid in ['lot-7', 'lot-8']) {
+          await db.coffeeBeansDao.insertCoffeeBeans(
+            CoffeeBeansModel(
+              beansUuid: uuid,
+              name: uuid,
+              roaster: 'Test',
+              origin: 'Colombia',
+              packageWeightGrams: 100,
+              versionVector: '{"deviceId":"test","version":1}',
+            ),
+          );
+        }
+        const selection = BeanSelectionService();
+        await selection.persistSelection(initial);
+        await tester.tap(_semanticsWithId('playButton'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(BrewingProcessScreen), findsOneWidget);
+
+        if (initial != later) {
+          await tester.tap(_semanticsWithId('togglePauseButton'));
+          await tester.pump();
+          // A second recipe opened from a widget changes the shared default.
+          await selection.persistSelection(later);
+          await tester.tap(_semanticsWithId('togglePauseButton'));
+          await tester.pump();
+          // Exercise the running timer's foreground resync after returning.
+          tester.binding
+            ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+            ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+            ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+          await tester.pump(const Duration(seconds: 2));
+          tester.binding
+            ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+            ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+            ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          await tester.pump();
+        }
+        await _pumpToFinishViaTimer(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(FinishScreen), findsOneWidget);
+        final brew = (await db.userStatsDao.fetchAllStats()).single;
+        expect(brew.recipeId, '107');
+        expect(brew.coffeeAmount, 20);
+        expect(brew.waterAmount, 340);
+        expect(brew.coffeeBeansUuid, initial);
+        final original = await db.coffeeBeansDao.fetchCoffeeBeansByUuid('lot-7');
+        final other = await db.coffeeBeansDao.fetchCoffeeBeansByUuid('lot-8');
+        expect(original!.packageWeightGrams, initial == null ? 100 : 80);
+        expect(original.versionVectorObject.version, initial == null ? 1 : 2);
+        expect(other!.packageWeightGrams, 100);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('selectedBeanUuid'), later);
+        await _teardownTree(tester);
+      });
+    }
   });
 
   group('brewing end animation — trigger paths', () {

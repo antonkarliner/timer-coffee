@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/models/brew_step_model.dart';
 import 'package:coffee_timer/models/coffee_beans_model.dart';
 import 'package:coffee_timer/models/recipe_model.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
@@ -75,7 +76,14 @@ Future<void> addRecipe(AppDatabase db) async {
       grindSize: 'Medium',
       brewTime: const Duration(minutes: 2),
       shortDescription: '',
-      steps: [],
+      steps: [
+        BrewStepModel(
+          id: 'pour',
+          order: 1,
+          description: 'Pour',
+          time: const Duration(minutes: 2),
+        ),
+      ],
     ),
   );
 }

@@ -295,7 +295,7 @@ class BrewRecordingService {
 
       final coffeeBeansUuid = request.coffeeBeansUuid;
       if (coffeeBeansUuid == null || coffeeBeansUuid.isEmpty) {
-        AppLogger.debug('No selected bean UUID found in SharedPreferences');
+        AppLogger.debug('No bean attached to this brew');
         return false;
       }
 

@@ -31,13 +31,17 @@ Future<void> _pumpTile(
   required RecipeModel recipe,
   required RecipeDetailController controller,
   TextScaler textScaler = TextScaler.noScaling,
+  double width = 400,
+  Locale locale = const Locale('en'),
+  bool isPreview = false,
 }) async {
-  tester.view.physicalSize = const Size(400, 1200);
+  tester.view.physicalSize = Size(width, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
@@ -48,7 +52,11 @@ Future<void> _pumpTile(
       // content height is unbounded and getSize reports the content size.
       home: Scaffold(
         body: SingleChildScrollView(
-          child: RecipeSummaryTile(recipe: recipe, controller: controller),
+          child: RecipeSummaryTile(
+            recipe: recipe,
+            controller: controller,
+            isPreview: isPreview,
+          ),
         ),
       ),
     ),
@@ -63,6 +71,111 @@ void main() {
     controller = RecipeDetailController()
       ..setInitialAmounts(coffeeAmount: 15, waterAmount: 250);
     addTearDown(controller.dispose);
+  });
+
+  final catalog =
+      _recipe(
+        steps: [
+          _step(0, 'Rinse the filter.'),
+          _step(1, 'Bloom', seconds: 50),
+          _step(2, 'Placeholder'),
+          _step(3, 'Wait', seconds: 120),
+        ],
+      ).copyWith(
+        id: '107',
+        vendorId: 'timercoffee',
+        brewingMethodId: 'v60',
+        brewTime: const Duration(seconds: 210),
+      );
+
+  testWidgets('shorter timer and published brew time stay visible on expand', (
+    tester,
+  ) async {
+    await _pumpTile(tester, recipe: catalog, controller: controller);
+    expect(find.text('Brew Time 03:30'), findsOneWidget);
+    expect(find.text('Timer 02:50'), findsOneWidget);
+    expect(find.text('Rinse the filter.'), findsNothing);
+
+    await tester.tap(find.text('Timer 02:50'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brew Time 03:30'), findsOneWidget);
+    expect(find.text('Timer 02:50'), findsOneWidget);
+    expect(find.text('Rinse the filter.'), findsOneWidget);
+    expect(find.text('Placeholder'), findsNothing);
+    expect(find.text('0:00'), findsOneWidget);
+    expect(find.text('0:50'), findsOneWidget);
+  });
+
+  testWidgets('longer timer wraps below localized brew time at large scale', (
+    tester,
+  ) async {
+    await _pumpTile(
+      tester,
+      controller: controller,
+      locale: const Locale('fr'),
+      width: 320,
+      textScaler: const TextScaler.linear(2),
+      recipe: catalog.copyWith(
+        id: '207',
+        brewingMethodId: 'aeropress',
+        brewTime: const Duration(seconds: 205),
+        steps: [_step(0, 'Pour', seconds: 115), _step(1, 'Wait', seconds: 240)],
+      ),
+    );
+    final brew = find.text("Temps d'infusion 03:25");
+    final timer = find.text('Minuteur 05:55');
+    expect(
+      tester.getTopLeft(timer).dy,
+      greaterThan(tester.getBottomLeft(brew).dy),
+    );
+    await tester.tap(timer);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('1:55'), findsOneWidget);
+  });
+
+  for (final entry in {
+    'matching times': catalog.copyWith(
+      steps: [...catalog.steps, _step(4, 'Drawdown', seconds: 40)],
+    ),
+    'matching positive steps with a negative step': catalog.copyWith(
+      steps: [
+        _step(0, 'Pour', seconds: 210),
+        _step(1, 'Invalid', seconds: -10),
+      ],
+    ),
+    'slider recipe 106': catalog.copyWith(id: '106'),
+    'slider recipe 1002': catalog.copyWith(id: '1002'),
+    'unresolved step': catalog.copyWith(
+      steps: [
+        ...catalog.steps,
+        _step(4, 'Wait').copyWith(timePlaceholder: '<t7>'),
+      ],
+    ),
+    'no timed steps': catalog.copyWith(steps: [_step(0, 'Prepare')]),
+    'personal recipe': catalog.copyWith(vendorId: 'usr-owner'),
+    'imported recipe': catalog.copyWith(isImported: true),
+    'import reference': catalog.copyWith(importId: 'source'),
+  }.entries) {
+    testWidgets('keeps only the published time for ${entry.key}', (
+      tester,
+    ) async {
+      await _pumpTile(tester, recipe: entry.value, controller: controller);
+      expect(find.text('03:30'), findsOneWidget);
+      expect(find.byIcon(Icons.schedule), findsOneWidget);
+      expect(find.textContaining('Timer'), findsNothing);
+    });
+  }
+
+  testWidgets('preview skips timer even with catalog metadata', (tester) async {
+    await _pumpTile(
+      tester,
+      recipe: catalog,
+      controller: controller,
+      isPreview: true,
+    );
+    expect(find.text('03:30'), findsOneWidget);
+    expect(find.textContaining('Timer'), findsNothing);
   });
 
   testWidgets('collapsed header shows label, clock, duration; expands on tap', (

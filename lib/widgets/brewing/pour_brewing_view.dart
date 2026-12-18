@@ -313,19 +313,24 @@ class PourBrewingView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        leading?.call(primary) ?? const SizedBox.shrink(),
-                        Expanded(
-                          // Kept name even though Pour has no ring: the tests
-                          // match this identifier, not the widget type.
-                          child: wrap(
-                            'circularProgressIndicator',
-                            wrap('stepTimeCounter', countdownBuilder(primary)),
+                    Flexible(
+                      child: Row(
+                        children: [
+                          leading?.call(primary) ?? const SizedBox.shrink(),
+                          Expanded(
+                            // Kept name even though Pour has no ring: the tests
+                            // match this identifier, not the widget type.
+                            child: wrap(
+                              'circularProgressIndicator',
+                              wrap(
+                                'stepTimeCounter',
+                                countdownBuilder(primary),
+                              ),
+                            ),
                           ),
-                        ),
-                        trailing?.call(primary) ?? const SizedBox.shrink(),
-                      ],
+                          trailing?.call(primary) ?? const SizedBox.shrink(),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     // Paused label: its space is reserved even while hidden,
@@ -391,21 +396,21 @@ class PourBrewingView extends StatelessWidget {
               // production screen. Bottom-anchored, so it grows upward.
               Expanded(
                 flex: _nextRegionFlex,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Always present; an empty box on the last step. Ghosted
-                    // with a second solid colour, never an alpha fade.
-                    Flexible(
-                      child: nextInstruction == null
-                          ? const SizedBox.shrink()
-                          : Column(
+                child: nextInstruction == null
+                    ? const SizedBox.shrink()
+                    : LayoutBuilder(
+                        // Lay out complete lines before fitting the preview
+                        // into its slot above the pause button. Constraining
+                        // the paragraph's height can crop the last line.
+                        builder: (context, bounds) => FittedBox(
+                          alignment: AlignmentDirectional.bottomStart,
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(
+                            width: bounds.maxWidth,
+                            child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // 16 / 20, matching the production preview's
-                                // 17 / 20 as closely as the type ramp allows.
                                 Text(
                                   nextLabel,
                                   maxLines: 1,
@@ -415,23 +420,21 @@ class PourBrewingView extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
-                                Flexible(
-                                  child: Text(
-                                    nextInstruction!,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.title.copyWith(
-                                      fontWeight: FontWeight.w400,
-                                      height: 1.3,
-                                      color: secondary,
-                                    ),
+                                Text(
+                                  nextInstruction!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.title.copyWith(
+                                    fontWeight: FontWeight.w400,
+                                    height: 1.3,
+                                    color: secondary,
                                   ),
                                 ),
                               ],
                             ),
-                    ),
-                  ],
-                ),
+                          ),
+                        ),
+                      ),
               ),
               SizedBox(height: bottomClearance),
             ],

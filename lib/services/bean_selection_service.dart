@@ -140,7 +140,7 @@ class BeanSelectionService {
     return BeanSelection.empty;
   }
 
-  /// Finish reads the selection from preferences when recording the brew.
+  /// Remembers the default for future recipes. Active brews keep their own bag.
   Future<void> persistSelection(String? uuid) async {
     final prefs = await SharedPreferences.getInstance();
     if (uuid == null) {

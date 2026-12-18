@@ -85,6 +85,18 @@ void main() {
             shortDescription: 'A personal recipe',
           ),
         );
+    await db
+        .into(db.steps)
+        .insert(
+          StepsCompanion.insert(
+            id: 'pour',
+            recipeId: 'usr-user-1-recipe',
+            stepOrder: 1,
+            description: 'Pour',
+            time: '180',
+            locale: 'en',
+          ),
+        );
     await db.userStatsDao.insertUserStat(
       UserStatsModel(
         statUuid: 'stat-1',

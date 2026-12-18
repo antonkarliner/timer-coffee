@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/models/brew_step_model.dart';
 import 'package:coffee_timer/models/recipe_model.dart';
 import 'package:coffee_timer/providers/recipe_provider.dart';
 import 'package:coffee_timer/providers/user_recipe_provider.dart';
@@ -208,7 +209,17 @@ void main() {
   testWidgets('imported recipe confirmation continues into copy operation', (
     tester,
   ) async {
-    final importedRecipe = recipe.copyWith(isImported: true);
+    final importedRecipe = recipe.copyWith(
+      isImported: true,
+      steps: [
+        BrewStepModel(
+          id: 'pour',
+          order: 1,
+          description: 'Pour',
+          time: const Duration(minutes: 3),
+        ),
+      ],
+    );
     when(
       userRecipeProvider.copyUserRecipe(importedRecipe),
     ).thenAnswer((_) async => null);

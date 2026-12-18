@@ -181,6 +181,39 @@ void main() {
       },
     );
 
+    testWidgets('large next-step text has complete lines above the controls', (
+      tester,
+    ) async {
+      _setSurface(tester, const Size(320, 568));
+      const next = 'Schwenke den V60 recht kräftig.';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.5)),
+              child: _view(
+                nextInstruction: next,
+                countdownFontSize: 24,
+                isPaused: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(_dryText(next));
+      expect(
+        paragraph.size.height,
+        paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+      );
+      expect(
+        paragraph.localToGlobal(paragraph.size.bottomRight(Offset.zero)).dy,
+        lessThanOrEqualTo(568 - 96 + 0.01),
+      );
+      expect(_dryText('Paused'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a short instruction keeps the display font size', (
       tester,
     ) async {

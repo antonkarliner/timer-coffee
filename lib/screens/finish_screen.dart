@@ -142,6 +142,7 @@ Future<void> writeFinishScreenStarRating({
 class FinishScreen extends StatefulWidget {
   final String brewingMethodName;
   final RecipeModel recipe;
+  final String? coffeeBeansUuid;
   final String? discoverySource;
   final double waterAmount;
   final double coffeeAmount;
@@ -152,6 +153,7 @@ class FinishScreen extends StatefulWidget {
     super.key,
     required this.brewingMethodName,
     required this.recipe,
+    this.coffeeBeansUuid,
     this.discoverySource,
     required this.waterAmount,
     required this.coffeeAmount,
@@ -168,6 +170,7 @@ class _FinishScreenState extends State<FinishScreen> {
   final ReviewPromptService _reviewPromptService = ReviewPromptService();
   final Uuid _uuid = Uuid();
   late final String _statUuid;
+  late final Future<String?> _brewBeanUuid;
   ({NotificationAskService permissions, int brewCount})? _firstBrewReminder;
   bool _showPromoCard = false;
 
@@ -288,6 +291,8 @@ class _FinishScreenState extends State<FinishScreen> {
     ).firstBrewDone;
     requestReview();
     _statUuid = _uuid.v7();
+    // The diary row, deduction and review prompt share one library lookup.
+    _brewBeanUuid = _beanUuidForBrew(context.read<AppDatabase>());
     // The Completer-backed future exists as soon as `_completionWrites` is
     // constructed, regardless of when `.start()` actually runs (from
     // `didChangeDependencies`) — safe to attach here. Errors are swallowed:
@@ -663,8 +668,7 @@ class _FinishScreenState extends State<FinishScreen> {
   }
 
   Future<String?> _beanUuidForBrew(AppDatabase database) async {
-    final prefs = await SharedPreferences.getInstance();
-    final uuid = prefs.getString('selectedBeanUuid');
+    final uuid = widget.coffeeBeansUuid;
     if (uuid == null || database.accountScope == null) return uuid;
     try {
       final bean = await database.coffeeBeansDao.fetchCoffeeBeansByUuid(uuid);
@@ -728,7 +732,7 @@ class _FinishScreenState extends State<FinishScreen> {
     final userId = _brewUserId(database);
     final locale = Localizations.localeOf(context);
 
-    final coffeeBeansUuid = await _beanUuidForBrew(database);
+    final coffeeBeansUuid = await _brewBeanUuid;
 
     final request = _buildBrewRecordingRequest(
       userId: userId,
@@ -869,7 +873,7 @@ class _FinishScreenState extends State<FinishScreen> {
     final locale = Localizations.localeOf(context);
 
     final userId = _brewUserId(database);
-    final coffeeBeansUuid = await _beanUuidForBrew(database);
+    final coffeeBeansUuid = await _brewBeanUuid;
 
     final request = _buildBrewRecordingRequest(
       userId: userId,
@@ -987,6 +991,7 @@ class _FinishScreenState extends State<FinishScreen> {
           ).fetchLatestLaunchPopup(locale);
 
     final resolution = await resolver.resolve(
+      coffeeBeansUuid: await _brewBeanUuid,
       updateBeanWeightFuture: _updateBeanWeightFuture,
       insertBrewingDataFuture: _insertBrewingDataFuture,
       anniversaryFuture: _anniversaryCompleter.future,

@@ -33,6 +33,7 @@ import '../services/recipe_expression_service.dart';
 import '../theme/design_tokens.dart';
 import '../utils/icon_utils.dart';
 import '../widgets/app_bar_title.dart';
+import '../widgets/recipe_detail/loading_error_states.dart';
 import '../visual/color_schemes.dart';
 import '../widgets/brewing/brew_timer_ring.dart';
 import '../widgets/brewing/localized_number_text.dart';
@@ -42,6 +43,7 @@ import '../widgets/brewing/pour_surface.dart';
 
 class BrewingProcessScreen extends StatefulWidget {
   final RecipeModel recipe;
+  final String? coffeeBeansUuid;
   final String? discoverySource;
   final double coffeeAmount;
   final double waterAmount;
@@ -54,6 +56,7 @@ class BrewingProcessScreen extends StatefulWidget {
   const BrewingProcessScreen({
     super.key,
     required this.recipe,
+    this.coffeeBeansUuid,
     this.discoverySource,
     required this.coffeeAmount,
     required this.waterAmount,
@@ -70,13 +73,13 @@ class BrewingProcessScreen extends StatefulWidget {
 
 class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     with TickerProviderStateMixin {
-  late List<BrewStepModel> brewingSteps;
+  late final List<BrewStepModel> brewingSteps;
   int currentStepIndex = 0;
   int currentStepTime = 0;
   late Timer timer;
   bool _isPaused = false;
   Timer? _pausedWakeLockTimer;
-  final _player = AudioPlayer();
+  late final _player = AudioPlayer();
 
   /// Whether this brew renders the Pour body (plan 066 phase 2). Captured
   /// ONCE in initState with `context.read`, never `watch`, and never re-read
@@ -257,7 +260,40 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
   @override
   void initState() {
     super.initState();
-    // First statement: the layout is fixed for this brew, and the
+    // Resolve before any brew side effects, even when bypassing Preparation.
+    final chroniclerPosition = widget.coffeeChroniclerSliderPosition ??
+        widget.recipe.coffeeChroniclerSliderPosition;
+    brewingSteps = widget.recipe.steps
+        .map((step) {
+          Duration stepDuration = replaceTimePlaceholder(
+            step.time,
+            step.timePlaceholder,
+            widget.sweetnessSliderPosition,
+            widget.strengthSliderPosition,
+            chroniclerPosition,
+          );
+
+          String description = replacePlaceholders(
+            step.description,
+            widget.coffeeAmount,
+            widget.waterAmount,
+            widget.sweetnessSliderPosition,
+            widget.strengthSliderPosition,
+            chroniclerPosition,
+          );
+
+          return BrewStepModel(
+            id: step.id,
+            order: step.order,
+            description: description,
+            time: stepDuration,
+          );
+        })
+        .where((step) => step.time.inSeconds > 0)
+        .toList();
+    if (brewingSteps.isEmpty) return;
+
+    // The layout is fixed for this brew, and the
     // brew_started event below is the first reader of it (see the
     // _pourLayout field comment for why this must stay a `read`).
     final advancedFeatures = context.read<AdvancedFeaturesService>();
@@ -354,35 +390,6 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
       )..addListener(_updatePourSurfaceFrame);
     }
 
-    brewingSteps = widget.recipe.steps
-        .map((step) {
-          Duration stepDuration = replaceTimePlaceholder(
-            step.time,
-            step.timePlaceholder,
-            widget.sweetnessSliderPosition,
-            widget.strengthSliderPosition,
-            widget.coffeeChroniclerSliderPosition, // Pass the slider position
-          );
-
-          String description = replacePlaceholders(
-            step.description,
-            widget.coffeeAmount,
-            widget.waterAmount,
-            widget.sweetnessSliderPosition,
-            widget.strengthSliderPosition,
-            widget.coffeeChroniclerSliderPosition, // Pass the slider position
-          );
-
-          return BrewStepModel(
-            id: step.id,
-            order: step.order,
-            description: description,
-            time: stepDuration,
-          );
-        })
-        .where((step) => step.time.inSeconds > 0)
-        .toList();
-
     _preloadAudio();
 
     _lifecycleListener = AppLifecycleListener(onResume: _onAppResumed);
@@ -432,6 +439,10 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
 
   @override
   void dispose() {
+    if (brewingSteps.isEmpty) {
+      super.dispose();
+      return;
+    }
     if (!_navigatedToFinish) {
       AnalyticsService.instance.track(
         'brew_abandoned',
@@ -603,6 +614,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
           discoverySource: widget.discoverySource,
           brewingMethodName: widget.brewingMethodName,
           recipe: widget.recipe,
+          coffeeBeansUuid: widget.coffeeBeansUuid,
           waterAmount: widget.waterAmount,
           coffeeAmount: widget.coffeeAmount,
           sweetnessSliderPosition: widget.sweetnessSliderPosition,
@@ -1439,10 +1451,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
   }
 
   Future<void> _skipLastStep() async {
-    // Only allow skipping on the last step
-    if (currentStepIndex != brewingSteps.length - 1 || _isEndBrewAnimating) {
-      return;
-    }
+    if (!_shouldShowSkipButton()) return;
     AppHaptics.confirm();
 
     // Capture timing values before any state mutation.
@@ -1481,9 +1490,10 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
   }
 
   bool _shouldShowSkipButton() {
-    // Show the finish button for the entire last step, from the moment it
-    // starts (prototype: immediate swap, no five-second delay).
+    // A manual jump can land on the last step paused. Keep Resume until
+    // that step starts, then show Finish immediately as usual.
     return currentStepIndex == brewingSteps.length - 1 &&
+        !_isPaused &&
         !_isEndBrewAnimating;
   }
 
@@ -1576,8 +1586,11 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     _brewAnchorUtc = nowUtc.subtract(Duration(seconds: elapsedBeforeStep));
   }
 
+  bool get _pausedOnLastStep =>
+      _isPaused && currentStepIndex == brewingSteps.length - 1;
+
   void _goToNextStepManually() {
-    if (_isEndBrewAnimating) return;
+    if (_isEndBrewAnimating || _pausedOnLastStep) return;
     _engageManualOverride();
 
     if (currentStepIndex < brewingSteps.length - 1) {
@@ -1588,8 +1601,11 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
         currentStepTime = 0;
       });
       _maybeEmitLastStepReached();
-      _recomputeAnchorsForStep(currentStepIndex, DateTime.now().toUtc());
-      if (!_isPaused) {
+      final nowUtc = DateTime.now().toUtc();
+      _recomputeAnchorsForStep(currentStepIndex, nowUtc);
+      if (_isPaused) {
+        _pausedAtUtc = nowUtc;
+      } else {
         startTimer();
       }
     } else {
@@ -1641,7 +1657,7 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     // In RTL the chevrons are visually mirrored.
     final pointsLeft = isBack ? !isRtl : isRtl;
-    final isDisabled = isBack && currentStepIndex == 0;
+    final isDisabled = isBack ? currentStepIndex == 0 : _pausedOnLastStep;
     return Semantics(
       identifier: isBack ? 'previousStepButton' : 'nextStepButton',
       child: IconButton(
@@ -1988,6 +2004,11 @@ class _BrewingProcessScreenState extends State<BrewingProcessScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (brewingSteps.isEmpty) {
+      return RecipeErrorState(
+        errorMessage: AppLocalizations.of(context)!.recipeTimedStepRequired,
+      );
+    }
     // Re-read every frame so the end sequence (and its route) always sees the
     // current OS reduced-motion setting (plan 061 R4).
     _reduceMotion = MediaQuery.disableAnimationsOf(context);

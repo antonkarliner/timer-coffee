@@ -381,6 +381,7 @@ class FinishSlotResolver {
   /// across calls; every piece of information a caller needs comes back on
   /// the returned value.
   Future<FinishSlotResolution> resolve({
+    required String? coffeeBeansUuid,
     required Future<bool> updateBeanWeightFuture,
     required Future<void> insertBrewingDataFuture,
     required Future<void> anniversaryFuture,
@@ -452,7 +453,6 @@ class FinishSlotResolver {
       );
     }
 
-    final beansUuid = _prefs.getString('selectedBeanUuid');
     final promptService = BeanReviewPromptService(
       prefs: _prefs,
       now: _now,
@@ -462,7 +462,7 @@ class FinishSlotResolver {
     final decision = await promptService.evaluate(
       database: _database,
       reviewProvider: _reviewProvider,
-      beansUuid: beansUuid,
+      beansUuid: coffeeBeansUuid,
       depletedThisBrew: depletedThisBrew,
     );
 

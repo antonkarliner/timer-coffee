@@ -4,13 +4,14 @@ import 'package:coffee_timer/models/recipe_model.dart';
 import 'package:coffee_timer/models/recipe_summary.dart';
 import 'package:coffee_timer/controllers/recipe_detail_controller.dart';
 import 'package:coffee_timer/services/recipe_expression_service.dart';
+import 'package:coffee_timer/services/system_discovery.dart';
 import 'package:coffee_timer/theme/design_tokens.dart';
 
 /// Collapsible recipe summary section.
 ///
-/// The always-visible header row shows the localized summary label, a compact
-/// clock with the recipe's total brew time, and the disclosure chevron; the
-/// duration stays visible in both states. The whole header is tappable.
+/// The tappable header always shows the published brew time. When a fixed
+/// catalog recipe's timed steps add up to a different duration, the header
+/// labels both times so the difference is visible even when collapsed.
 ///
 /// Expanded, the summary is rendered straight from [RecipeModel.steps] with
 /// the controller's current amounts — the untimed preparation as its own
@@ -22,11 +23,13 @@ import 'package:coffee_timer/theme/design_tokens.dart';
 class RecipeSummaryTile extends StatelessWidget {
   final RecipeModel recipe;
   final RecipeDetailController controller;
+  final bool isPreview;
 
   const RecipeSummaryTile({
     super.key,
     required this.recipe,
     required this.controller,
+    this.isPreview = false,
   });
 
   /// Same MM:SS formatting the standalone Brew Time row used, so the header's
@@ -35,10 +38,30 @@ class RecipeSummaryTile extends StatelessWidget {
       '${brewTime.inMinutes.remainder(60).toString().padLeft(2, '0')}:'
       '${brewTime.inSeconds.remainder(60).toString().padLeft(2, '0')}';
 
+  String? get _timerDurationIfDifferent {
+    if (isPreview ||
+        !SystemDiscovery.isCatalogRecipe(recipe) ||
+        recipe.id == '106' ||
+        recipe.id == '1002') {
+      return null;
+    }
+
+    var seconds = 0;
+    for (final step in recipe.steps) {
+      // Slider-dependent times aren't known from the fixed steps alone.
+      if (step.timePlaceholder != null) return null;
+      if (step.time.inSeconds > 0) seconds += step.time.inSeconds;
+    }
+    if (seconds == 0 || seconds == recipe.brewTime.inSeconds) return null;
+    return formatTime(seconds).padLeft(5, '0');
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
+    final brewTime = _formatBrewTime(recipe.brewTime);
+    final timerDuration = _timerDurationIfDifferent;
     final durationStyle = AppTextStyles.caption.copyWith(
       color: colorScheme.onSurfaceVariant,
     );
@@ -68,16 +91,31 @@ class RecipeSummaryTile extends StatelessWidget {
               title: Row(
                 children: [
                   Expanded(child: Text(loc.recipesummary)),
-                  const SizedBox(width: AppSpacing.sm),
-                  Icon(
-                    Icons.schedule,
-                    size: AppIconSize.small,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(_formatBrewTime(recipe.brewTime), style: durationStyle),
+                  if (timerDuration == null) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Icon(
+                      Icons.schedule,
+                      size: AppIconSize.small,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(brewTime, style: durationStyle),
+                  ],
                 ],
               ),
+              subtitle: timerDuration == null
+                  ? null
+                  : Wrap(
+                      spacing: AppSpacing.base,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        Text('${loc.brewtime} $brewTime', style: durationStyle),
+                        Text(
+                          '${loc.recipeSummaryTimer} $timerDuration',
+                          style: durationStyle,
+                        ),
+                      ],
+                    ),
               children: _buildExpandedSummary(context, loc),
             );
           },

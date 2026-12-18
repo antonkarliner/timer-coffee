@@ -245,7 +245,11 @@ class _RecipeContentBuilderState extends State<RecipeContentBuilder> {
           const SizedBox(height: 16),
         ],
         if (widget.isPreview) ...[
-          RecipeSummaryTile(recipe: recipe, controller: controller),
+          RecipeSummaryTile(
+            recipe: recipe,
+            controller: controller,
+            isPreview: true,
+          ),
           for (final step in recipe.steps)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),

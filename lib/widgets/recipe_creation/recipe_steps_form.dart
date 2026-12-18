@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import '../../models/brew_step_model.dart';
+import '../../theme/design_tokens.dart';
 import '../../utils/recipe_schedule_limits.dart';
 import '../fields/labeled_field.dart';
 import '../fields/numeric_text_field.dart';
@@ -111,6 +112,7 @@ class _RecipeStepsFormState extends State<RecipeStepsForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final hasTimedStep = hasTimedRecipeStep(_steps);
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).padding.bottom + 16,
@@ -143,6 +145,18 @@ class _RecipeStepsFormState extends State<RecipeStepsForm> {
             ),
           ),
           Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
+            child: hasTimedStep
+                ? const SizedBox.shrink()
+                : Text(
+                    l10n.recipeTimedStepRequired,
+                    style: AppTextStyles.caption.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+          ),
+          Padding(
             padding: const EdgeInsets.all(16.0),
             child: Row(
               children: [
@@ -168,7 +182,7 @@ class _RecipeStepsFormState extends State<RecipeStepsForm> {
                 Expanded(
                   child: AppElevatedButton(
                     label: l10n.recipeCreationScreenSaveRecipeButton,
-                    onPressed: widget.onSave,
+                    onPressed: hasTimedStep ? widget.onSave : null,
                     isLoading: widget.isSaving,
                     height: 50,
                     padding: const EdgeInsets.symmetric(

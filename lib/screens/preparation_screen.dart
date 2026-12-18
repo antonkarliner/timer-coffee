@@ -24,6 +24,7 @@ import '../services/onboarding_service.dart';
 import '../theme/design_tokens.dart';
 import '../utils/icon_utils.dart';
 import '../widgets/app_bar_title.dart';
+import '../widgets/base_buttons.dart';
 import '../utils/recipe_step_resolution.dart';
 import '../widgets/brew_later_link.dart';
 import '../widgets/brewing/bottom_action_row.dart';
@@ -34,6 +35,7 @@ import '../widgets/settings/settings_list.dart';
 
 class PreparationScreen extends StatefulWidget {
   final RecipeModel recipe;
+  final String? coffeeBeansUuid;
   final String? discoverySource;
   final String brewingMethodName;
   final int? coffeeChroniclerSliderPosition;
@@ -41,6 +43,7 @@ class PreparationScreen extends StatefulWidget {
   const PreparationScreen({
     super.key,
     required this.recipe,
+    this.coffeeBeansUuid,
     this.discoverySource,
     required this.brewingMethodName,
     this.coffeeChroniclerSliderPosition,
@@ -87,6 +90,39 @@ class _PreparationScreenState extends State<PreparationScreen> {
     if (_startingBrew) return;
     _startingBrew = true;
     try {
+      // Check the resolved times before assigning an experiment arm, showing
+      // the layout picker or playing the start alert.
+      final preview = layoutPreviewStepsFor(
+        widget.recipe.copyWith(
+          coffeeChroniclerSliderPosition: widget.coffeeChroniclerSliderPosition,
+        ),
+      );
+      if (preview.stepSeconds == 0) {
+        final l10n = AppLocalizations.of(context)!;
+        final canEdit = widget.recipe.id.startsWith('usr-');
+        final edit = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            content: Text(l10n.recipeTimedStepRequired),
+            actions: [
+              AppTextButton(
+                label: canEdit ? l10n.dialogCancel : l10n.ok,
+                onPressed: () => Navigator.pop(context, false),
+                isFullWidth: false,
+              ),
+              if (canEdit)
+                AppElevatedButton(
+                  label: l10n.edit,
+                  onPressed: () => Navigator.pop(context, true),
+                  isFullWidth: false,
+                ),
+            ],
+          ),
+        );
+        if (mounted && edit == true) Navigator.pop(context, true);
+        return;
+      }
+
       // Read every provider up front, before the first await.
       final advancedFeatures = context.read<AdvancedFeaturesService>();
       final onboardingService = context.read<OnboardingService>();
@@ -154,7 +190,6 @@ class _PreparationScreenState extends State<PreparationScreen> {
 
       if (!mounted) return;
 
-      final preview = layoutPreviewStepsFor(widget.recipe);
       final choice = await showLayoutChoiceSheet(
         context,
         trigger: trigger,
@@ -229,6 +264,7 @@ class _PreparationScreenState extends State<PreparationScreen> {
         builder: (context) => BrewingProcessScreen(
           discoverySource: widget.discoverySource,
           recipe: widget.recipe,
+          coffeeBeansUuid: widget.coffeeBeansUuid,
           coffeeAmount: widget.recipe.coffeeAmount,
           waterAmount: widget.recipe.waterAmount,
           sweetnessSliderPosition: widget.recipe.sweetnessSliderPosition,

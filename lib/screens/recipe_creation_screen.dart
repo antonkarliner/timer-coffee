@@ -17,6 +17,7 @@ import '../services/recipe_save_service.dart';
 import '../services/recipe_navigation_service.dart';
 import '../widgets/unsaved_changes_dialog.dart';
 import '../utils/app_logger.dart'; // Import AppLogger
+import '../utils/recipe_schedule_limits.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import '../services/analytics_service.dart';
@@ -62,7 +63,9 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
   List<BrewStepModel> _steps = [];
 
   bool _isFirstPageValid = false;
-  bool _isSecondPageValid = false;
+  bool get _isSecondPageValid =>
+      hasTimedRecipeStep(_steps) &&
+      _steps.every((step) => step.description.isNotEmpty);
   int _currentPage = 0;
   List<BrewingMethodModel> _brewingMethods = [];
   bool _isLoading = true;
@@ -186,7 +189,6 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
     // Validate pages if editing
     if (widget.recipe != null) {
       _validateFirstPage();
-      _validateSecondPage();
     }
 
     // Add post-frame callback to initialize localization-dependent data
@@ -270,14 +272,6 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
     });
   }
 
-  void _validateSecondPage() {
-    // Check if all steps have descriptions
-    bool allStepsValid = _steps.every((step) => step.description.isNotEmpty);
-    setState(() {
-      _isSecondPageValid = allStepsValid;
-    });
-  }
-
   // Form change detection methods
   bool get hasUnsavedChanges => _hasUnsavedChanges;
 
@@ -337,6 +331,7 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
   bool _isUserOwnedRecipe() {
     final recipe = widget.recipe;
     return recipe != null &&
+        !recipe.isImported &&
         ownsUserRecipe(recipe.id, recipe.vendorId, _libraryOwner);
   }
 
@@ -513,7 +508,9 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
     try {
       final owner = _libraryOwner;
       if (owner == null) throw StateError(l10n.errorUserNotLoggedIn);
-      final bool isUpdate = widget.recipe != null;
+      // Imported drafts are repaired as new private copies. Preserve their
+      // attribution and leave the original imported row untouched.
+      final bool isUpdate = widget.recipe != null && !widget.recipe!.isImported;
       final String recipeId = isUpdate
           ? widget.recipe!.id
           : 'usr-$owner-${DateTime.now().millisecondsSinceEpoch}';
@@ -530,10 +527,9 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
         shortDescription: _shortDescriptionController.text,
         steps: _steps,
         vendorId: isUpdate ? widget.recipe!.vendorId : 'usr-$owner',
-        importId: isUpdate ? widget.recipe!.importId : null,
-        isImported: isUpdate ? widget.recipe!.isImported : false,
+        importId: widget.recipe?.importId,
         isPublic: isUpdate ? widget.recipe!.isPublic : false,
-        originalAuthorId: isUpdate ? widget.recipe!.originalAuthorId : null,
+        originalAuthorId: widget.recipe?.originalAuthorId,
       );
 
       final RecipeExpressionProcessingResult processing =
@@ -761,7 +757,6 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
                           setState(() {
                             _steps = steps;
                           });
-                          _validateSecondPage();
                           _trackChanges();
                         },
                         isSaving: _isSaving,

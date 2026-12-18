@@ -701,6 +701,9 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
         ) ??
         recipe.waterAmount;
 
+    // Another recipe can change the remembered bag while this brew is open.
+    // Keep this recipe's selection, including an explicit no-bag choice.
+    final coffeeBeansUuid = _controller.selectedBeanUuid;
     final String controllerGrind = _controller.grindSizeController.text.trim();
     // Value used for the actual brew — the attached bean's grind size takes
     // effect here when present.
@@ -735,9 +738,7 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
 
     if (!context.mounted || scope?.isLocalLibraryActive == false) return;
     if (_brewAgainApplied) {
-      await const BeanSelectionService().persistSelection(
-        _controller.selectedBeanUuid,
-      );
+      await const BeanSelectionService().persistSelection(coffeeBeansUuid);
       if (!context.mounted || scope?.isLocalLibraryActive == false) return;
     }
 
@@ -776,11 +777,12 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
           : null,
     );
 
-    Navigator.push(
+    final editRecipe = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<bool>(
         builder: (context) => PreparationScreen(
           recipe: updatedRecipeForNav,
+          coffeeBeansUuid: coffeeBeansUuid,
           discoverySource: widget.discoverySource,
           brewingMethodName: _brewingMethodName,
           coffeeChroniclerSliderPosition:
@@ -788,6 +790,12 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
         ),
       ),
     );
+    if (editRecipe == true &&
+        context.mounted &&
+        scope?.isLocalLibraryActive != false &&
+        _updatedRecipe?.id == recipe.id) {
+      _navigateToEditRecipe(context, recipe);
+    }
   }
 
   @override

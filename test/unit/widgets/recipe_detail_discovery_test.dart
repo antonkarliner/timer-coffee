@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
+import 'package:coffee_timer/models/brew_step_model.dart';
 import 'package:coffee_timer/models/coffee_beans_model.dart';
 import 'package:coffee_timer/models/recipe_model.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
 import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/recipe_provider.dart';
 import 'package:coffee_timer/providers/roaster_profile_provider.dart';
+import 'package:coffee_timer/providers/user_recipe_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
+import 'package:coffee_timer/screens/brewing_process_screen.dart';
 import 'package:coffee_timer/screens/preparation_screen.dart';
+import 'package:coffee_timer/screens/recipe_creation_screen.dart';
 import 'package:coffee_timer/screens/recipe_detail_screen.dart';
 import 'package:coffee_timer/widgets/recipe_detail/recipe_content_builder.dart';
 import 'package:drift/drift.dart' show Value;
@@ -112,6 +116,7 @@ void main() {
         providers: [
           Provider<AppDatabase>.value(value: db),
           ChangeNotifierProvider<RecipeProvider>.value(value: recipes),
+          ChangeNotifierProvider(create: (_) => UserRecipeProvider(db)),
           ChangeNotifierProvider<CoffeeBeansProvider>.value(value: beans),
           ChangeNotifierProvider<UserStatProvider>.value(
             value: MockUserStatProvider(),
@@ -245,6 +250,55 @@ void main() {
     },
   );
 
+  for (final imported in [false, true]) {
+    testWidgets(
+      'a preparation-only recipe offers repair before layout choice (imported: $imported)',
+      (tester) async {
+        final oldRecipe = recipe.copyWith(
+          id: 'usr-anonymous-123',
+          vendorId: 'usr-anonymous',
+          isImported: imported,
+          steps: [
+            BrewStepModel(
+              id: 'prep',
+              order: 1,
+              description: 'Rinse the filter',
+              time: Duration.zero,
+            ),
+          ],
+        );
+        when(
+          recipes.getRecipeById(oldRecipe.id),
+        ).thenAnswer((_) async => oldRecipe);
+        await openRecipe(tester, id: oldRecipe.id);
+        await tester.tap(find.byIcon(Icons.arrow_forward));
+        await tester.pumpAndSettle();
+        // No layout experiment providers in this harness. Start must stop before
+        // even looking them up, and Edit must open the original, unscaled recipe.
+        await tester.tap(find.byIcon(Icons.play_arrow));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('At least one step must last 1 second or more.'),
+          findsOneWidget,
+        );
+        expect(find.byType(BrewingProcessScreen), findsNothing);
+        await tester.tap(find.text('Edit'));
+        await tester.pumpAndSettle();
+        if (imported) {
+          await tester.tap(find.text('Create Copy & Edit'));
+          await tester.pumpAndSettle();
+          expect(await db.select(db.steps).get(), isEmpty);
+        }
+        final editor = tester.widget<RecipeCreationScreen>(
+          find.byType(RecipeCreationScreen),
+        );
+        expect(editor.recipe, same(oldRecipe));
+        expect(find.byType(PreparationScreen), findsNothing);
+        await closeRecipe(tester);
+      },
+    );
+  }
+
   group('Brew Again review', () {
     late SharedPreferences prefs;
 
@@ -265,6 +319,23 @@ void main() {
       when(
         database.fetchCachedRoasterLogoUrls(bag.roaster),
       ).thenAnswer((_) async => {});
+    });
+
+    testWidgets('Next uses the displayed bag after another recipe clears it', (
+      tester,
+    ) async {
+      await prefs.setString('selectedBeanUuid', 'source');
+      await openRecipe(tester);
+      expect(find.text('Source bag'), findsOneWidget);
+      await prefs.remove('selectedBeanUuid');
+      await tester.tap(find.byIcon(Icons.arrow_forward));
+      await tester.pumpAndSettle();
+      final preparation = tester.widget<PreparationScreen>(
+        find.byType(PreparationScreen),
+      );
+      expect(preparation.coffeeBeansUuid, 'source');
+      expect(prefs.containsKey('selectedBeanUuid'), isFalse);
+      await closeRecipe(tester);
     });
 
     testWidgets(
@@ -353,6 +424,7 @@ void main() {
           find.byType(PreparationScreen),
         );
         expect(preparation.discoverySource, 'app_intent');
+        expect(preparation.coffeeBeansUuid, 'source');
         final brew = preparation.recipe;
         expect(brew.coffeeAmount, 18.5);
         expect(brew.waterAmount, 290);
@@ -391,6 +463,12 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       expect(prefs.containsKey('selectedBeanUuid'), isFalse);
       expect(find.text('Source bag'), findsNothing);
+      await tester.tap(find.byIcon(Icons.arrow_forward));
+      await tester.pumpAndSettle();
+      final preparation = tester.widget<PreparationScreen>(
+        find.byType(PreparationScreen),
+      );
+      expect(preparation.coffeeBeansUuid, isNull);
       await closeRecipe(tester);
     });
   });

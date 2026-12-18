@@ -105,6 +105,7 @@ void main() {
   // resolved, no bean selected.
   Future<FinishSlotResolution> resolveWith(
     FinishSlotResolver resolver, {
+    String? coffeeBeansUuid,
     Future<bool>? updateBeanWeightFuture,
     Future<void>? insertBrewingDataFuture,
     Future<void>? anniversaryFuture,
@@ -121,6 +122,7 @@ void main() {
     String? completedStatUuid,
   }) {
     return resolver.resolve(
+      coffeeBeansUuid: coffeeBeansUuid,
       updateBeanWeightFuture: updateBeanWeightFuture ?? Future.value(false),
       insertBrewingDataFuture: insertBrewingDataFuture ?? Future.value(),
       anniversaryFuture: anniversaryFuture ?? Future.value(),
@@ -224,8 +226,11 @@ void main() {
           showAnniversary: () => true,
         );
         await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'a'));
-        await prefs.setString('selectedBeanUuid', 'a');
-        final review = await resolveWith(resolver, completedStatUuid: uuid);
+        final review = await resolveWith(
+          resolver,
+          coffeeBeansUuid: 'a',
+          completedStatUuid: uuid,
+        );
         expect(popup.content.kind, FinishSlotKind.whatsNew);
         expect(layout.content.kind, FinishSlotKind.layoutTry);
         expect(anniversary.content.kind, FinishSlotKind.fact);
@@ -334,13 +339,13 @@ void main() {
   group('yield-to-delight guard', () {
     test('anniversary won → falls back to fact, never evaluates review',
         () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
       final resolver = buildResolver();
       final resolution = await resolveWith(
         resolver,
+        coffeeBeansUuid: 'bean-1',
         showAnniversary: () => true,
       );
 
@@ -350,19 +355,21 @@ void main() {
 
     test('in-sync won → falls back to fact, never evaluates review',
         () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
       final resolver = buildResolver();
-      final resolution = await resolveWith(resolver, inSyncWon: () => true);
+      final resolution = await resolveWith(
+        resolver,
+        coffeeBeansUuid: 'bean-1',
+        inSyncWon: () => true,
+      );
 
       expect(resolution.content.kind, FinishSlotKind.fact);
     });
 
     test('web promo won → falls back to fact, never evaluates review',
         () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
@@ -370,7 +377,11 @@ void main() {
       // The screen passes `() => kIsWeb && _showPromoCard` — the resolver
       // itself is platform-agnostic, so the caller-combined bool is what
       // matters here.
-      final resolution = await resolveWith(resolver, showPromoCard: () => true);
+      final resolution = await resolveWith(
+        resolver,
+        coffeeBeansUuid: 'bean-1',
+        showPromoCard: () => true,
+      );
 
       expect(resolution.content.kind, FinishSlotKind.fact);
     });
@@ -408,12 +419,11 @@ void main() {
 
   group('review-nudge eligible', () {
     test('brew_count trigger at 5 brews → reviewNudge', () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
       final resolver = buildResolver();
-      final resolution = await resolveWith(resolver);
+      final resolution = await resolveWith(resolver, coffeeBeansUuid: 'bean-1');
 
       expect(resolution.content.kind, FinishSlotKind.reviewNudge);
       expect(resolution.content.trigger, 'brew_count');
@@ -423,13 +433,13 @@ void main() {
 
     test('depletion trigger at 2 brews when this brew emptied the bag',
         () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 2);
 
       final resolver = buildResolver();
       final resolution = await resolveWith(
         resolver,
+        coffeeBeansUuid: 'bean-1',
         updateBeanWeightFuture: Future.value(true), // depletedThisBrew
       );
 
@@ -443,8 +453,10 @@ void main() {
   // ─────────────────────────────────────────────────────────────────────────
 
   group('not eligible → fact', () {
-    test('no bean attached → fact', () async {
-      // No 'selectedBeanUuid' written to prefs.
+    test('an unlinked brew ignores a newly selected eligible bag', () async {
+      await prefs.setString('selectedBeanUuid', 'other');
+      await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'other'));
+      await seedBrews(beansUuid: 'other', count: 5);
       final resolver = buildResolver();
       final resolution = await resolveWith(resolver);
 
@@ -452,23 +464,21 @@ void main() {
     });
 
     test('bean attached but below brew-count threshold → fact', () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 4);
 
       final resolver = buildResolver();
-      final resolution = await resolveWith(resolver);
+      final resolution = await resolveWith(resolver, coffeeBeansUuid: 'bean-1');
 
       expect(resolution.content.kind, FinishSlotKind.fact);
     });
 
     test('signed out → fact even with an otherwise-eligible bean', () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
       final resolver = buildResolver(signedIn: false);
-      final resolution = await resolveWith(resolver);
+      final resolution = await resolveWith(resolver, coffeeBeansUuid: 'bean-1');
 
       expect(resolution.content.kind, FinishSlotKind.fact);
     });
@@ -481,12 +491,15 @@ void main() {
   group('isMounted guard', () {
     test('unmounted after completion futures settle → fact, review never '
         'evaluated', () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
       final resolver = buildResolver();
-      final resolution = await resolveWith(resolver, isMounted: () => false);
+      final resolution = await resolveWith(
+        resolver,
+        coffeeBeansUuid: 'bean-1',
+        isMounted: () => false,
+      );
 
       expect(resolution.content.kind, FinishSlotKind.fact);
     });
@@ -558,7 +571,6 @@ void main() {
   group('budget dependency', () {
     test('budget is threaded through unchanged and never denies the slot in '
         'A0.5', () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
@@ -584,7 +596,7 @@ void main() {
         isNot(BudgetVerdict.allowed),
       );
 
-      final resolution = await resolveWith(resolver);
+      final resolution = await resolveWith(resolver, coffeeBeansUuid: 'bean-1');
       expect(resolution.content.kind, FinishSlotKind.reviewNudge,
           reason: 'A0.5 must not consult the budget at all — wiring it in '
               'is Phase A1');
@@ -639,7 +651,7 @@ void main() {
     });
 
     test('eligible popup, no bean attached → whatsNew', () async {
-      // No 'selectedBeanUuid' → review nudge never eligible, so the
+      // No bag attached → review nudge never eligible, so the
       // whats-new candidate is free to claim the slot.
       await prefs.setBool('launch_popup_first_session_done', true);
       final resolver = buildResolver();
@@ -657,7 +669,6 @@ void main() {
     test('review nudge eligible AND popup present → review nudge wins '
         '(decision D3: whats-new ranks below review nudge)', () async {
       await prefs.setBool('launch_popup_first_session_done', true);
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
@@ -666,6 +677,7 @@ void main() {
 
       final resolution = await resolveWith(
         resolver,
+        coffeeBeansUuid: 'bean-1',
         whatsNewPopupFuture: Future.value(popup),
       );
 
@@ -824,12 +836,15 @@ void main() {
 
     test('an eligible review nudge beats it (perishable ask outranks the '
         'card that can wait)', () async {
-      await prefs.setString('selectedBeanUuid', 'bean-1');
       await db.coffeeBeansDao.insertCoffeeBeans(_makeBean(uuid: 'bean-1'));
       await seedBrews(beansUuid: 'bean-1', count: 5);
 
       final resolver = buildResolver();
-      final resolution = await resolveWith(resolver, layoutTryEligible: true);
+      final resolution = await resolveWith(
+        resolver,
+        coffeeBeansUuid: 'bean-1',
+        layoutTryEligible: true,
+      );
 
       expect(resolution.content.kind, FinishSlotKind.reviewNudge);
     });

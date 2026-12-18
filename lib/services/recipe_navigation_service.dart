@@ -4,6 +4,7 @@ import '../models/recipe_model.dart';
 import '../providers/recipe_provider.dart';
 import '../providers/user_recipe_provider.dart';
 import '../screens/recipe_creation_screen.dart';
+import '../utils/recipe_schedule_limits.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 
 /// Result class for navigation operations
@@ -88,29 +89,33 @@ class RecipeNavigationService {
           return NavigationResult.success(); // User cancelled
         }
 
-        // User confirmed - copy the recipe and edit the copy
-        final copyResult = await _copyRecipeForEditing(
-          recipe,
-          l10n,
-          userRecipeProvider,
-          recipeProvider,
-        );
-        if (!copyResult.success) {
-          return NavigationResult.failure(copyResult.errorMessage!);
+        // A legacy import with no timed step cannot be persisted as a copy.
+        // Open it as a draft and let the editor create the copy on valid Save.
+        RecipeModel? editable = recipe;
+        if (hasTimedRecipeStep(recipe.steps)) {
+          final copyResult = await _copyRecipeForEditing(
+            recipe,
+            l10n,
+            userRecipeProvider,
+            recipeProvider,
+          );
+          if (!copyResult.success) {
+            return NavigationResult.failure(copyResult.errorMessage!);
+          }
+          editable = copyResult.copiedRecipe;
         }
 
-        // Navigate to edit the copied recipe
-        if (context.mounted && copyResult.copiedRecipe != null) {
+        if (context.mounted && editable != null) {
           await Navigator.of(context).push(
             MaterialPageRoute(
               builder: (context) => RecipeCreationScreen(
-                recipe: copyResult.copiedRecipe!,
+                recipe: editable,
                 redirectToNewDetailOnSave: true,
               ),
             ),
           );
           onRecipeUpdated();
-          return NavigationResult.success(recipe: copyResult.copiedRecipe);
+          return NavigationResult.success(recipe: editable);
         }
       } else {
         // Recipe is not imported - edit directly
