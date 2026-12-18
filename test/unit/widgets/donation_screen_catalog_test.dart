@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/screens/donation_screen.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
@@ -17,6 +19,8 @@ class _CatalogStore extends InAppPurchasePlatform {
   };
   final prices = {...allPrices};
   bool offline = false;
+  IAPError? error;
+  Future<ProductDetailsResponse>? delayedResponse;
 
   @override
   Stream<List<PurchaseDetails>> get purchaseStream => const Stream.empty();
@@ -24,7 +28,9 @@ class _CatalogStore extends InAppPurchasePlatform {
   @override
   Future<ProductDetailsResponse> queryProductDetails(Set<String> ids) async {
     if (offline) throw StateError('Offline');
+    if (delayedResponse case final response?) return response;
     return ProductDetailsResponse(
+      error: error,
       productDetails: [
         for (final id in ids.where(prices.containsKey))
           ProductDetails(
@@ -136,6 +142,73 @@ void main() {
         r'Chemex Supporter · $9.99/month',
       ],
     );
+  }, variant: ios);
+
+  testWidgets('a returned error cannot erase previously loaded tiers', (
+    tester,
+  ) async {
+    final store = installStore();
+    store.prices.remove('support_carafe_monthly');
+    final l10n = await open(tester);
+
+    store.prices.clear();
+    store.error = IAPError(source: 'storekit', code: 'offline', message: '');
+    await tap(tester, l10n.retry);
+    expect(find.text(l10n.supportStoreUnavailable), findsNothing);
+    expect(find.text(l10n.supportStorePartial), findsOneWidget);
+    expect(find.text(l10n.monthlySupportAeropress), findsOneWidget);
+    expect(find.text(l10n.monthlySupportPourOver), findsOneWidget);
+    for (final button in tester.widgetList<AppElevatedButton>(
+      find.byType(AppElevatedButton),
+    )) {
+      expect(button.onPressed, isNotNull);
+    }
+
+    // A partial error response may still supply a refreshed price.
+    store.prices['support_aeropress_monthly'] = r'$3.49';
+    await tap(tester, l10n.retry);
+    expect(find.text(l10n.monthlySupportPrice(r'$3.49')), findsOneWidget);
+    expect(find.text(l10n.monthlySupportPourOver), findsOneWidget);
+
+    store.error = null;
+    await tap(tester, l10n.retry);
+    expect(find.text(l10n.monthlySupportPourOver), findsNothing);
+    expect(find.byType(AppElevatedButton), findsOneWidget);
+  }, variant: ios);
+
+  testWidgets('a timed-out retry keeps tiers and ignores a late response', (
+    tester,
+  ) async {
+    final store = installStore();
+    store.prices.remove('support_carafe_monthly');
+    final l10n = await open(tester);
+    final stalled = Completer<ProductDetailsResponse>();
+    store.delayedResponse = stalled.future;
+    await tester.ensureVisible(find.text(l10n.retry));
+    await tester.tap(find.text(l10n.retry));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppElevatedButton), findsNWidgets(2));
+    expect(find.text(l10n.retry), findsNothing);
+
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(AppElevatedButton), findsNWidgets(2));
+    expect(find.text(l10n.supportStorePartial), findsOneWidget);
+    store.delayedResponse = null;
+    store.prices.addAll(_CatalogStore.allPrices);
+    await tap(tester, l10n.retry);
+    expect(find.byType(AppElevatedButton), findsNWidgets(3));
+
+    stalled.complete(
+      ProductDetailsResponse(
+        productDetails: [],
+        notFoundIDs: _CatalogStore.allPrices.keys.toList(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AppElevatedButton), findsNWidgets(3));
+    expect(find.text(l10n.retry), findsNothing);
   }, variant: ios);
 
   testWidgets('empty and partial states follow the selected tab', (

@@ -34,7 +34,7 @@ class _DonationScreenState extends State<DonationScreen> {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   Map<String, ProductDetails> _products = {};
   bool _monthly = true;
-  bool _loading = true;
+  bool _loading = false;
   bool get _busy => _purchaseManager.busy;
   final PurchaseManager _purchaseManager = PurchaseManager();
   late final String _entryPoint;
@@ -62,15 +62,24 @@ class _DonationScreenState extends State<DonationScreen> {
   void _purchaseChanged() => setState(() {});
 
   Future<void> _loadProducts() async {
+    if (_loading) return;
     setState(() => _loading = true);
     try {
-      final response = await InAppPurchase.instance.queryProductDetails({
-        ...PurchaseManager.monthlyProducts,
-        ...PurchaseManager.oneTimeProducts,
-      });
+      final response = await InAppPurchase.instance
+          .queryProductDetails({
+            ...PurchaseManager.monthlyProducts,
+            ...PurchaseManager.oneTimeProducts,
+          })
+          .timeout(const Duration(seconds: 10));
       if (!mounted) return;
+      // StoreKit can return an error instead of throwing. Only a successful
+      // lookup can tell us that a previously available tier is gone.
+      if (response.error != null && response.productDetails.isEmpty) return;
       setState(() {
-        _products = {for (final p in response.productDetails) p.id: p};
+        _products = {
+          if (response.error != null) ..._products,
+          for (final p in response.productDetails) p.id: p,
+        };
         if (!PurchaseManager.monthlyProducts.any(_products.containsKey) &&
             PurchaseManager.oneTimeProducts.any(_products.containsKey)) {
           _monthly = false;
@@ -269,7 +278,7 @@ class _DonationScreenState extends State<DonationScreen> {
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: Text(l10n.waitingForStore, style: AppTextStyles.caption),
           ),
-        if (_loading)
+        if (_loading && products.isEmpty)
           const CircularProgressIndicator()
         else ...[
           for (final product in products)
@@ -289,7 +298,11 @@ class _DonationScreenState extends State<DonationScreen> {
                 style: AppTextStyles.caption,
                 textAlign: TextAlign.center,
               ),
-            AppTextButton(label: l10n.retry, onPressed: _loadProducts),
+            AppTextButton(
+              label: l10n.retry,
+              isLoading: _loading,
+              onPressed: _loadProducts,
+            ),
           ],
         ],
         if (_monthly)
