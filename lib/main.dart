@@ -365,31 +365,14 @@ Future<void> _startWithSessionStorage(
     runApp(
       WidgetLinkObserver(
         // Nothing attaches while this screen is up: there is no account
-        // app to handle a link. The observer still consumes the Brew tab
-        // link and links marked source=widget, so a widget tap on this
-        // screen can not push a second copy of the retry screen underneath
-        // the router's link handling; the link is held for the account app
-        // that a successful retry prepares.
+        // app to handle a link. Hold widget taps for a successful retry.
         inbox: widgetLinks,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Center(
-              child: Builder(
-                builder: (context) => AppElevatedButton(
-                  label: AppLocalizations.of(context)!.retry,
-                  onPressed: () {
-                    if (retrying) return;
-                    retrying = true;
-                    unawaited(
-                      _startWithSessionStorage(supabaseUrl, widgetLinks),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
+        child: StartupApp(
+          onRetry: () {
+            if (retrying) return;
+            retrying = true;
+            unawaited(_startWithSessionStorage(supabaseUrl, widgetLinks));
+          },
         ),
       ),
     );
@@ -499,6 +482,30 @@ Future<void> _startWithSessionStorage(
         store: accountDataStore,
         featureFlags: featureFlagsRepository,
         widgetLinks: widgetLinks,
+      ),
+    ),
+  );
+}
+
+/// Leave the initial URL for the account router. A temporary Navigator
+/// would report "/" to the browser while the library is still loading.
+class StartupApp extends StatelessWidget {
+  const StartupApp({super.key, this.onRetry});
+
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    builder: (context, _) => Scaffold(
+      body: Center(
+        child: onRetry == null
+            ? const CircularProgressIndicator()
+            : AppElevatedButton(
+                label: AppLocalizations.of(context)!.retry,
+                onPressed: onRetry,
+              ),
       ),
     ),
   );
@@ -626,21 +633,8 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
             snapshot.data != null) {
           return snapshot.data!;
         }
-        return MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Center(
-              child: snapshot.hasError
-                  ? Builder(
-                      builder: (context) => AppElevatedButton(
-                        label: AppLocalizations.of(context)!.retry,
-                        onPressed: () => setState(_prepare),
-                      ),
-                    )
-                  : const CircularProgressIndicator(),
-            ),
-          ),
+        return StartupApp(
+          onRetry: snapshot.hasError ? () => setState(_prepare) : null,
         );
       },
     ),
