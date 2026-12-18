@@ -302,6 +302,10 @@
   "grindSuggestionBitter": "Last cup ran bitter — try a coarser grind",
   "brewtime": "Brew Time",
   "recipesummary": "Recipe summary",
+  "recipeSummaryTimer": "Timer",
+  "@recipeSummaryTimer": {
+    "description": "Label before the total duration of the guided timer steps, shown alongside the published brew time when they differ."
+  },
   "recipesummarynote": "Note: this is a basic recipe with default water and coffee amounts.",
   "preparation": "Preparation",
   "brewingprocess": "Brewing Process",
@@ -790,6 +794,10 @@
   "signInWithGoogle": "Sign in with Google",
   "signOutSuccessful": "Successfully signed out",
   "signInSuccessfulGoogle": "Successfully signed in with Google",
+  "webGuestTransferIncomplete": "You’re signed in, but your guest library transfer is incomplete. Reload the page to try again.",
+  "@webGuestTransferIncomplete": {
+    "description": "Web OAuth completed, but the signed-in account still needs to finish transferring the guest library."
+  },
   "signInWithEmail": "Sign in with Email",
   "enterEmail": "Enter your email",
   "emailHint": "example@email.com",
@@ -1260,6 +1268,10 @@
   },
   "recipeCreationScreenStepDescriptionLabel": "Step Description",
   "recipeCreationScreenStepTimeLabel": "Step Time: ",
+  "recipeTimedStepRequired": "At least one step must last 1 second or more.",
+  "@recipeTimedStepRequired": {
+    "description": "Shown when a recipe has no timed brewing step, in the editor and before brewing."
+  },
   "recipeCreationScreenRecipeNameValidator": "Please enter a recipe name",
   "recipeCreationScreenShortDescriptionValidator": "Please enter a short description",
   "recipeCreationScreenBrewingMethodValidator": "Please select a brewing method",
@@ -4273,6 +4285,10 @@
   "@brewLaterCancel": {
     "description": "Button in the brew-later sheet that cancels the pending reminder."
   },
+  "brewLaterScheduleFailed": "Couldn’t set the reminder.",
+  "@brewLaterScheduleFailed": {
+    "description": "Brew later sheet when scheduling fails after notification permission has already been granted. The user can retry."
+  },
   "brewLaterDenied": "Notifications are off, so we can’t remind you.",
   "@brewLaterDenied": {
     "description": "Message shown in the brew-later sheet when notifications could not be enabled."
@@ -4641,6 +4657,8 @@
   },
   "libraryContinueHere": "Keep using this account",
   "libraryOpenGuest": "Open guest library",
+  "libraryOpenDirectGuest": "Open guest library (direct)",
+  "libraryOpenProxyGuest": "Open guest library (proxy)",
   "libraryChooseAccount": "Choose the account you want to use on this device.",
   "librarySignInAgain": "Sign in again to sync",
   "librarySavedHere": "Changes are saved on this device.",
@@ -4753,5 +4771,36 @@
   },
   "@settingsPersonalRecipeDiscoveryFailed": {
     "description": "Saving the discovery setting or updating the system index failed."
-  }
+  },
+  "wbPlayAnimation": "Play animation",
+  "@wbPlayAnimation": {
+    "description": "Action on either side of a Wild Brews card when its animation has an English-only title."
+  },
+  "supportRecoveryUnsupported": "This version of the app doesn’t support the library format. Nothing has changed.",
+  "@supportRecoveryUnsupported": {
+    "description": "The installed app cannot preview a guest recovery because a library schema is unsupported."
+  },
+  "supportRecoveryUnavailable": "Couldn’t preview recovery. Your library hasn’t changed. You can send the report to support.",
+  "@supportRecoveryUnavailable": {
+    "description": "Guest recovery preview failed before any changes were made."
+  },
+  "supportRecoveryReady": "This preview hasn’t changed your library. Records that need review will be skipped.",
+  "@supportRecoveryReady": {
+    "description": "Read-only preview before separate confirmation to add records to a guest library."
+  },
+  "supportRecoveryRestored": "Recovery complete. Your existing records were kept.",
+  "@supportRecoveryRestored": {
+    "description": "The guest recovery completed and preserved existing records."
+  },
+  "supportRecoveryRetry": "Couldn’t confirm the recovery. Run the preview again to check your library.",
+  "@supportRecoveryRetry": {
+    "description": "The result of a guest recovery could not be verified. Do not promise that nothing changed."
+  },
+  "diaryConflictReview": "Review conflicting edits",
+  "diaryConflictPrompt": "Choose one version of this brew. It will replace the other on all devices.",
+  "diaryConflictLocal": "This device",
+  "diaryConflictCloud": "Cloud",
+  "diaryConflictKeep": "Keep this version",
+  "diaryConflictInventory": "The bag or dose differs. Both versions are kept. Check the remaining coffee before changing either entry.",
+  "diaryConflictRetry": "Couldn’t confirm the change. Review the versions again."
 }
