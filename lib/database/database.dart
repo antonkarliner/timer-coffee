@@ -941,8 +941,16 @@ class AppDatabase extends _$AppDatabase {
         },
         from41To42: (m, schema) => m.createTable(schema.recapPrints),
         from42To43: (m, schema) async {
-          await m.addColumn(schema.recapPrints, schema.recapPrints.cloudRevision);
-          await m.addColumn(schema.recapPrints, schema.recapPrints.pinEdit);
+          // Either ALTER can commit before Drift records user_version 43.
+          final table = schema.recapPrints;
+          final columns = await customSelect(
+            "PRAGMA table_info('recap_prints')",
+          ).get();
+          for (final column in [table.cloudRevision, table.pinEdit]) {
+            if (!columns.any((row) => row.data['name'] == column.name)) {
+              await m.addColumn(table, column);
+            }
+          }
         },
       )(m, oldVersion, newVersion);
     },
