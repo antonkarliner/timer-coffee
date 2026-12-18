@@ -74,7 +74,7 @@ class RecommendationProvider extends ChangeNotifier {
   /// stayed `stale` (within the server's 1-hour floor).
   static const staleFloorThrottle = Duration(hours: 1);
 
-  /// Short backoff after a transient `generate` error or `unknown` status
+  /// Short backoff after a transient fetch or generate error or `unknown` status
   /// (e.g. HTTP 429) so reopenings do not hammer without a 6-hour lockout.
   static const failureBackoff = Duration(minutes: 15);
 
@@ -103,8 +103,6 @@ class RecommendationProvider extends ChangeNotifier {
     if (_ownerId == owner) return owner;
     _ownerId = owner;
     _preferenceKnown = _preferencesClient == null;
-    _preferenceLoad = null;
-    _preferenceRevision++;
     // An older installation opt-out remains a local fallback only. Pending
     // deletions without an initiating account can never be safely replayed.
     _optedOut =
@@ -112,9 +110,17 @@ class RecommendationProvider extends ChangeNotifier {
         (_prefs.getBool(optOutKeyFor(owner)) ??
             _prefs.getBool(optOutPrefKey) ??
             false);
+    _resetRecommendationSession();
+    return owner;
+  }
+
+  void _resetRecommendationSession() {
+    _preferenceLoad = null;
+    _preferenceRevision++;
+    _clearTasteProfile();
     _items = const [];
     _sessionDismissals.clear();
-    _state = RecommendationState.idle;
+    _state = _optedOut ? RecommendationState.hidden : RecommendationState.idle;
     _isFirstLoad = false;
     _unavailableStatus = null;
     _lastCountryCode = null;
@@ -122,12 +128,11 @@ class RecommendationProvider extends ChangeNotifier {
     _lastGenerateStatus = null;
     _lastGenerateFailed = false;
     _decided = false;
-    _staleRetryAt = null;
+    _retryAt = null;
     _loadedUserId = null;
     _loadedLocale = null;
     _inFlight = null;
     _backgroundInFlight = null;
-    return owner;
   }
 
   bool _hasPendingDelete(String owner) =>
@@ -160,6 +165,7 @@ class RecommendationProvider extends ChangeNotifier {
         _optedOut =
             remoteOptedOut || _hasPendingDelete(owner) || legacyOptedOut;
         _preferenceKnown = true;
+        if (_optedOut) _resetRecommendationSession();
         _notify();
         if (_hasPendingDelete(owner)) unawaited(completePendingOptOut());
       } catch (error) {
@@ -191,7 +197,9 @@ class RecommendationProvider extends ChangeNotifier {
   /// Set once the server has decided the state for
   /// [_loadedUserId]/[_loadedLocale]. A missing user or opt-out is not a decision.
   bool _decided = false;
-  DateTime? _staleRetryAt;
+  // A hidden or stale decision can be temporary. Recheck on the first
+  // Explore visit at or after this deadline, even for the same locale.
+  DateTime? _retryAt;
   String? _loadedUserId;
   String? _loadedLocale;
 
@@ -205,14 +213,12 @@ class RecommendationProvider extends ChangeNotifier {
   /// What the server last confirmed; [_tasteProfile] is this plus any
   /// optimistic writes still in flight.
   TasteProfile? _tasteConfirmed;
-  String? _tasteProfileUserId;
   TasteProfileLoadState _tasteProfileState = TasteProfileLoadState.idle;
   Future<void>? _tasteProfileInFlight;
 
-  /// Latest write token per `dimension:value`; a value with a token still has
-  /// a write in flight, so its display is not settled yet.
-  final Map<String, int> _tasteWriteTokens = {};
-  int _nextTasteWriteToken = 0;
+  /// Last queued save per normalized value, including the brew-style selector.
+  final Map<String, Future<TastePreferenceWriteResult>> _tasteWrites = {};
+  int _tasteEditVersion = 0;
 
   /// Monotonic counter bumped on every confirmed taste/brew-style edit so an
   /// older in-flight load cannot re-stamp `_decided` or re-apply a throttle
@@ -302,65 +308,138 @@ class RecommendationProvider extends ChangeNotifier {
   /// Whether the last generate call threw (as opposed to a non-ok answer).
   bool get lastGenerateFailed => _lastGenerateFailed;
 
-  /// The signed-in user's taste profile, or null before it loaded (or after
-  /// the user changed).
+  /// Only available while suggestions are known to be enabled. A change of
+  /// account or an opt-out (even followed by Undo) invalidates old callbacks.
+  int? get tasteProfileSession =>
+      !_disposed && preferenceKnown && !optedOut ? _preferenceRevision : null;
+
   TasteProfile? get tasteProfile =>
-      _tasteProfileUserId != null && _tasteProfileUserId == _currentUserId()
-      ? _tasteProfile
-      : null;
+      tasteProfileSession == null ? null : _tasteProfile;
 
   TasteProfileLoadState get tasteProfileState =>
-      _tasteProfileUserId == null || _tasteProfileUserId == _currentUserId()
-      ? _tasteProfileState
-      : TasteProfileLoadState.idle;
+      _isActive ? _tasteProfileState : TasteProfileLoadState.idle;
 
-  /// Loads the taste profile (plan 086). Concurrent calls share one request.
-  /// Keeps a previously loaded profile visible while reloading; on failure
-  /// the state becomes [TasteProfileLoadState.error]. Never throws.
-  Future<void> loadTasteProfile() {
-    return _tasteProfileInFlight ??= _loadTasteProfile().whenComplete(
-      () => _tasteProfileInFlight = null,
-    );
+  void _clearTasteProfile() {
+    _tasteProfile = null;
+    _tasteConfirmed = null;
+    _tasteProfileState = TasteProfileLoadState.idle;
+    _tasteProfileInFlight = null;
+    _tasteWrites.clear();
   }
 
-  Future<void> _loadTasteProfile() async {
+  /// Loads the taste profile (plan 086). Concurrent calls share one request.
+  /// A cached profile is available again only after checking the setting.
+  /// On failure the state becomes [TasteProfileLoadState.error].
+  Future<void> loadTasteProfile() {
+    if (_disposed) return Future.value();
+    final owner = _refreshOwner();
+    if (preferenceKnown && optedOut) return Future.value();
+    final inFlight = _tasteProfileInFlight;
+    if (inFlight != null) return inFlight;
+    final load = _loadTasteProfile(owner);
+    _tasteProfileInFlight = load;
+    return load.whenComplete(() {
+      if (identical(_tasteProfileInFlight, load)) _tasteProfileInFlight = null;
+    });
+  }
+
+  Future<void> _loadTasteProfile(String? owner) async {
     final tasteClient = _tasteClient;
-    final userId = _currentUserId();
-    if (tasteClient == null || userId == null) {
-      _tasteProfile = null;
-      _tasteProfileUserId = null;
+    final revision = _preferenceRevision;
+    // Cold links bypass Explore. Even on a warm link, another device may
+    // have disabled suggestions since the last visit.
+    if (owner != null && _preferencesClient != null) {
+      _tasteProfileState = TasteProfileLoadState.loading;
+      while (_tasteWrites.isNotEmpty) {
+        await Future.wait(_tasteWrites.values);
+        if (!_isOwner(owner) || revision != _preferenceRevision) return;
+      }
+      _preferenceKnown = false;
+      _notify();
+      await ensurePreferenceLoaded();
+      if (!_isOwner(owner) || revision != _preferenceRevision) return;
+    }
+    if (_tasteWrites.isNotEmpty) return;
+    if (tasteClient == null || tasteProfileSession == null) {
       _tasteProfileState = TasteProfileLoadState.error;
       _notify();
       return;
     }
-    if (_tasteProfileUserId != userId) {
-      _tasteProfile = null;
-      _tasteConfirmed = null;
-      _tasteWriteTokens.clear();
-    }
-    _tasteProfileUserId = userId;
+    final editVersion = _tasteEditVersion;
     _tasteProfileState = TasteProfileLoadState.loading;
     _notify();
+    if (tasteProfileSession != revision) return;
+    TasteProfile? profile;
     try {
-      final profile = await tasteClient.fetchTasteProfile();
-      if (_disposed || _currentUserId() != userId) return;
-      if (profile == null) {
-        _tasteProfileState = TasteProfileLoadState.error;
-      } else {
-        _tasteProfile = profile;
-        _tasteConfirmed = profile;
-        _tasteProfileState = TasteProfileLoadState.ready;
-      }
+      profile = await tasteClient.fetchTasteProfile();
     } catch (e, st) {
       AppLogger.error(
         'Failed to load taste profile',
         errorObject: e,
         stackTrace: st,
       );
-      if (_disposed || _currentUserId() != userId) return;
+    }
+    if (tasteProfileSession != revision || editVersion != _tasteEditVersion) {
+      return;
+    }
+    if (profile == null) {
       _tasteProfileState = TasteProfileLoadState.error;
+    } else {
+      _tasteProfile = profile;
+      _tasteConfirmed = profile;
+      _tasteProfileState = TasteProfileLoadState.ready;
     }
     _notify();
+  }
+
+  /// The server applies writes unconditionally. Send changes to the same
+  /// value in tap order, keeping the latest selection visible immediately.
+  Future<TastePreferenceWriteResult> _queueTasteWrite(
+    String userId,
+    String key,
+    TasteProfile Function(TasteProfile) edit,
+    Future<void> Function() save,
+  ) async {
+    final revision = _preferenceRevision;
+    final previous = _tasteWrites[key];
+    // A read started before this edit can no longer replace the profile.
+    _tasteEditVersion++;
+    _tasteProfileInFlight = null;
+    _tasteProfileState = TasteProfileLoadState.ready;
+    _tasteProfile = edit(_tasteProfile!);
+
+    Future<TastePreferenceWriteResult> send() async {
+      if (previous != null) await previous;
+      if (tasteProfileSession != revision) {
+        return TastePreferenceWriteResult.failed;
+      }
+      try {
+        await save();
+      } on TastePreferenceLimitException {
+        return TastePreferenceWriteResult.limitReached;
+      } catch (e, st) {
+        AppLogger.warning(
+          'Failed to save taste preference',
+          errorObject: e,
+          stackTrace: st,
+        );
+        return TastePreferenceWriteResult.failed;
+      }
+      if (tasteProfileSession == revision) {
+        _tasteConfirmed = edit(_tasteConfirmed!);
+        await _invalidateRecommendationsAfterTasteEdit(userId);
+      }
+      return TastePreferenceWriteResult.ok;
+    }
+
+    final write = send();
+    _tasteWrites[key] = write;
+    _notify();
+    try {
+      return await write;
+    } finally {
+      if (identical(_tasteWrites[key], write)) _tasteWrites.remove(key);
+    }
   }
 
   /// Sets (or clears, with null) one taste adjustment. The change shows at
@@ -388,50 +467,25 @@ class RecommendationProvider extends ChangeNotifier {
     if (previous == preference) return TastePreferenceWriteResult.ok;
 
     final tokenKey = '${dimension.wire}:$key';
-    final token = ++_nextTasteWriteToken;
-    _tasteWriteTokens[tokenKey] = token;
-    _tasteProfile = profile.withPreference(dimension, key, preference);
-    _notify();
-
-    TastePreferenceWriteResult result;
-    try {
-      await tasteClient.setTastePreference(dimension, key, preference);
-      result = TastePreferenceWriteResult.ok;
-    } on TastePreferenceLimitException {
-      result = TastePreferenceWriteResult.limitReached;
-    } catch (e, st) {
-      AppLogger.warning(
-        'Failed to save taste preference',
-        errorObject: e,
-        stackTrace: st,
-      );
-      result = TastePreferenceWriteResult.failed;
-    }
-    if (_disposed || _currentUserId() != userId) return result;
-
-    if (_tasteWriteTokens[tokenKey] == token) {
-      _tasteWriteTokens.remove(tokenKey);
-    }
-    final confirmed = _tasteConfirmed;
-    if (result == TastePreferenceWriteResult.ok && confirmed != null) {
-      _tasteConfirmed = confirmed.withPreference(dimension, key, preference);
-    }
-    if (result == TastePreferenceWriteResult.ok) {
-      await _invalidateRecommendationsAfterTasteEdit(userId);
-      if (_disposed || _currentUserId() != userId) return result;
-    }
+    final revision = _preferenceRevision;
+    final result = await _queueTasteWrite(
+      userId,
+      tokenKey,
+      (p) => p.withPreference(dimension, key, preference),
+      () => tasteClient.setTastePreference(dimension, key, preference),
+    );
     // Once no newer write to this value is pending, show what the server
     // holds: a failure rolls back to the last confirmed value, never to an
     // earlier optimistic one.
-    if (!_tasteWriteTokens.containsKey(tokenKey)) {
+    if (tasteProfileSession == revision &&
+        !_tasteWrites.containsKey(tokenKey)) {
       final current = _tasteProfile;
       final settled = _tasteConfirmed?.preferenceFor(dimension, key);
       if (current != null && current.preferenceFor(dimension, key) != settled) {
         _tasteProfile = current.withPreference(dimension, key, settled);
         _notify();
       }
-      if (result == TastePreferenceWriteResult.ok &&
-          settled == TastePreference.never) {
+      if (settled == TastePreference.never) {
         _dropNeverMatches();
       }
     }
@@ -455,39 +509,15 @@ class RecommendationProvider extends ChangeNotifier {
     }
 
     const tokenKey = 'brew_style';
-    final token = ++_nextTasteWriteToken;
-    _tasteWriteTokens[tokenKey] = token;
-    _tasteProfile = profile.withBrewStylePreference(preference);
-    _notify();
-
-    TastePreferenceWriteResult result;
-    try {
-      await tasteClient.setBrewStylePreference(preference);
-      result = TastePreferenceWriteResult.ok;
-    } on TastePreferenceLimitException {
-      result = TastePreferenceWriteResult.limitReached;
-    } catch (e, st) {
-      AppLogger.warning(
-        'Failed to save brew style preference',
-        errorObject: e,
-        stackTrace: st,
-      );
-      result = TastePreferenceWriteResult.failed;
-    }
-    if (_disposed || _currentUserId() != userId) return result;
-
-    if (_tasteWriteTokens[tokenKey] == token) {
-      _tasteWriteTokens.remove(tokenKey);
-    }
-    final confirmed = _tasteConfirmed;
-    if (result == TastePreferenceWriteResult.ok && confirmed != null) {
-      _tasteConfirmed = confirmed.withBrewStylePreference(preference);
-    }
-    if (result == TastePreferenceWriteResult.ok) {
-      await _invalidateRecommendationsAfterTasteEdit(userId);
-      if (_disposed || _currentUserId() != userId) return result;
-    }
-    if (!_tasteWriteTokens.containsKey(tokenKey)) {
+    final revision = _preferenceRevision;
+    final result = await _queueTasteWrite(
+      userId,
+      tokenKey,
+      (p) => p.withBrewStylePreference(preference),
+      () => tasteClient.setBrewStylePreference(preference),
+    );
+    if (tasteProfileSession == revision &&
+        !_tasteWrites.containsKey(tokenKey)) {
       final current = _tasteProfile;
       final settled = _tasteConfirmed?.brewStylePreference;
       if (current != null && current.brewStylePreference != settled) {
@@ -505,7 +535,7 @@ class RecommendationProvider extends ChangeNotifier {
     // eligible (or past the server's 1-hour floor).
     _tasteInvalidationVersion++;
     _decided = false;
-    _staleRetryAt = null;
+    _retryAt = null;
     _unavailableStatus = null;
     await _clearThrottle(userId);
   }
@@ -537,7 +567,7 @@ class RecommendationProvider extends ChangeNotifier {
 
   /// Removes picks the current Never adjustments exclude.
   void _dropNeverMatches() {
-    final profile = _tasteProfile;
+    final profile = _tasteConfirmed;
     if (profile == null || _items.isEmpty) return;
     final remaining = _items
         .where((i) => !_isExcludedByTasteProfile(i, profile))
@@ -548,7 +578,7 @@ class RecommendationProvider extends ChangeNotifier {
       _state = RecommendationState.hidden;
       _unavailableStatus = null;
       _decided = false;
-      _staleRetryAt = null;
+      _retryAt = null;
     }
     _notify();
   }
@@ -579,8 +609,10 @@ class RecommendationProvider extends ChangeNotifier {
         if (_state != RecommendationState.hidden) _applyHidden();
         return;
       }
+      final revision = _preferenceRevision;
       await ensurePreferenceLoaded();
-      if (_abortedFor(userId) || !_preferenceKnown) {
+      if (revision != _preferenceRevision) return;
+      if (_abortedFor(userId, revision)) {
         if (_isOwner(userId) && _state != RecommendationState.hidden) {
           _applyHidden();
         }
@@ -589,7 +621,7 @@ class RecommendationProvider extends ChangeNotifier {
       final inFlight = _inFlight ?? _backgroundInFlight;
       if (inFlight != null) {
         await inFlight;
-        if (!_isOwner(userId) || _optedOut) {
+        if (_abortedFor(userId, revision)) {
           return;
         }
         // Only continue if a mutation (e.g. taste edit or dismissing the last
@@ -600,7 +632,7 @@ class RecommendationProvider extends ChangeNotifier {
           _decided &&
           _loadedUserId == userId &&
           _loadedLocale == localeCode &&
-          (_staleRetryAt == null || _clock().isBefore(_staleRetryAt!)) &&
+          (_retryAt == null || _clock().isBefore(_retryAt!)) &&
           (_state == RecommendationState.ready ||
               _state == RecommendationState.hidden)) {
         // Already loaded (or definitively hidden by a server answer) for
@@ -638,7 +670,7 @@ class RecommendationProvider extends ChangeNotifier {
       _state = RecommendationState.hidden;
       _unavailableStatus = null;
       _decided = false;
-      _staleRetryAt = null;
+      _retryAt = null;
     }
     _notify();
     if (emptied && owner != null) {
@@ -696,9 +728,9 @@ class RecommendationProvider extends ChangeNotifier {
         }
       }
       if (!_isOwner(owner)) return;
-      _preferenceRevision++;
       _optedOut = value;
       _preferenceKnown = true;
+      _resetRecommendationSession();
       await _prefs.setBool(optOutKeyFor(owner), value);
       if (value) {
         await _prefs.setBool(pendingDeleteKeyFor(owner), true);
@@ -708,22 +740,6 @@ class RecommendationProvider extends ChangeNotifier {
       }
       if (!_isOwner(owner)) return;
 
-      _items = const [];
-      _sessionDismissals.clear();
-      _state = value ? RecommendationState.hidden : RecommendationState.idle;
-      _isFirstLoad = false;
-      _unavailableStatus = null;
-      _decided = false;
-      _staleRetryAt = null;
-      _loadedUserId = null;
-      _loadedLocale = null;
-      if (value) {
-        _tasteProfile = null;
-        _tasteConfirmed = null;
-        _tasteProfileUserId = null;
-        _tasteProfileState = TasteProfileLoadState.idle;
-        _tasteWriteTokens.clear();
-      }
       _notify();
       if (!value) return;
       if (!deferServerDelete) {
@@ -785,9 +801,10 @@ class RecommendationProvider extends ChangeNotifier {
     String userId, {
     bool forceRefresh = false,
   }) async {
+    final revision = _preferenceRevision;
     final startInvalidationVersion = _tasteInvalidationVersion;
     try {
-      _staleRetryAt = null;
+      _retryAt = null;
       final keepReady =
           !forceRefresh &&
           _state == RecommendationState.ready &&
@@ -808,7 +825,7 @@ class RecommendationProvider extends ChangeNotifier {
           forceRefresh: true,
           startInvalidationVersion: startInvalidationVersion,
         );
-        if (_abortedFor(userId)) return;
+        if (_abortedFor(userId, revision)) return;
         if (_tasteInvalidationVersion == startInvalidationVersion) {
           _decide(userId, localeCode);
         }
@@ -817,11 +834,12 @@ class RecommendationProvider extends ChangeNotifier {
       }
 
       final result = await _client.fetch(locale: localeCode);
-      if (_abortedFor(userId)) return;
+      if (_abortedFor(userId, revision)) return;
 
       if (result == null) {
         if (_tasteInvalidationVersion == startInvalidationVersion) {
           _decide(userId, localeCode);
+          _retryAt = _clock().add(failureBackoff);
         }
         _applyHidden(unavailableStatus: 'error');
         return;
@@ -872,7 +890,7 @@ class RecommendationProvider extends ChangeNotifier {
         userId,
         startInvalidationVersion: startInvalidationVersion,
       );
-      if (_abortedFor(userId)) return;
+      if (_abortedFor(userId, revision)) return;
       if (_tasteInvalidationVersion == startInvalidationVersion) {
         _decide(userId, localeCode);
       }
@@ -883,8 +901,10 @@ class RecommendationProvider extends ChangeNotifier {
         errorObject: e,
         stackTrace: st,
       );
+      if (_abortedFor(userId, revision)) return;
       if (_tasteInvalidationVersion == startInvalidationVersion) {
         _decide(userId, localeCode);
+        _retryAt = _clock().add(failureBackoff);
       }
       _applyHidden(unavailableStatus: 'error');
     }
@@ -927,14 +947,14 @@ class RecommendationProvider extends ChangeNotifier {
   /// fetch again, replacing the items only when fresh ones exist. Never
   /// surfaces errors — on any failure the current state stands.
   Future<void> _backgroundRefresh(String localeCode, String userId) async {
+    final revision = _preferenceRevision;
     final startInvalidationVersion = _tasteInvalidationVersion;
     final (_, fresh) = await _generateAndRefetch(
       localeCode,
       userId,
-      fromStaleRefresh: true,
       startInvalidationVersion: startInvalidationVersion,
     );
-    if (_abortedFor(userId)) return;
+    if (_abortedFor(userId, revision)) return;
     if (fresh != null) {
       final visible = _filterVisibleItems(fresh.items);
       if (visible.isNotEmpty) {
@@ -955,19 +975,20 @@ class RecommendationProvider extends ChangeNotifier {
     String localeCode,
     String userId, {
     bool forceRefresh = false,
-    bool fromStaleRefresh = false,
     required int startInvalidationVersion,
   }) async {
-    if (!forceRefresh && _isThrottled(userId)) {
-      if (fromStaleRefresh) {
-        _staleRetryAt = _activeThrottleDeadline(userId);
-      }
+    final revision = _preferenceRevision;
+    final deadline = forceRefresh ? null : _activeThrottleDeadline(userId);
+    if (deadline != null) {
+      _retryAt = deadline;
       return (BeanRecommendationStatus.unknown, null);
     }
     String? countryCode;
     try {
       countryCode = await _countryCodeLookup(localeCode);
-      if (_abortedFor(userId)) return (BeanRecommendationStatus.unknown, null);
+      if (_abortedFor(userId, revision)) {
+        return (BeanRecommendationStatus.unknown, null);
+      }
       final normalized = countryCode?.toUpperCase();
       _lastCountryCode =
           normalized != null && RegExp(r'^[A-Z]{2}$').hasMatch(normalized)
@@ -980,7 +1001,9 @@ class RecommendationProvider extends ChangeNotifier {
         stackTrace: st,
       );
     }
-    if (_abortedFor(userId)) return (BeanRecommendationStatus.unknown, null);
+    if (_abortedFor(userId, revision)) {
+      return (BeanRecommendationStatus.unknown, null);
+    }
     BeanRecommendationStatus status;
     _lastGenerateAt = _clock();
     _lastGenerateStatus = null;
@@ -991,16 +1014,18 @@ class RecommendationProvider extends ChangeNotifier {
         countryCode: countryCode,
         forceRefresh: forceRefresh,
       );
-      if (_abortedFor(userId)) return (status, null);
+      if (_abortedFor(userId, revision)) return (status, null);
       _lastGenerateStatus = status;
-      if (!_abortedFor(userId)) _notify();
+      if (!_abortedFor(userId, revision)) _notify();
     } catch (e, st) {
-      if (_abortedFor(userId)) return (BeanRecommendationStatus.unknown, null);
+      if (_abortedFor(userId, revision)) {
+        return (BeanRecommendationStatus.unknown, null);
+      }
       _lastGenerateFailed = true;
       if (_tasteInvalidationVersion == startInvalidationVersion) {
         await _recordFailureBackoff(userId);
       }
-      if (!_abortedFor(userId)) _notify();
+      if (!_abortedFor(userId, revision)) _notify();
       AppLogger.warning(
         'recommend-beans invocation failed',
         errorObject: e,
@@ -1008,7 +1033,7 @@ class RecommendationProvider extends ChangeNotifier {
       );
       return (BeanRecommendationStatus.unknown, null);
     }
-    if (_abortedFor(userId)) return (status, null);
+    if (_abortedFor(userId, revision)) return (status, null);
     if (status == BeanRecommendationStatus.unknown) {
       if (_tasteInvalidationVersion == startInvalidationVersion) {
         await _recordFailureBackoff(userId);
@@ -1017,24 +1042,34 @@ class RecommendationProvider extends ChangeNotifier {
     }
     if (status != BeanRecommendationStatus.ok) {
       if (_tasteInvalidationVersion == startInvalidationVersion) {
-        await _recordFullThrottle(userId);
+        await _recordFullThrottle(
+          userId,
+          retryAfter: status == BeanRecommendationStatus.insufficientHistory
+              ? generateThrottle
+              : null,
+        );
       }
       return (status, null);
     }
     try {
       final fresh = await _client.fetch(locale: localeCode);
-      if (_abortedFor(userId)) return (status, null);
+      if (_abortedFor(userId, revision)) return (status, null);
       if (_tasteInvalidationVersion == startInvalidationVersion) {
         if (fresh != null && fresh.stale) {
           await _recordStaleFloorBackoff(userId);
         } else {
-          await _recordFullThrottle(userId);
+          // Generation succeeded. Retry a failed read without regenerating.
+          await _recordFullThrottle(
+            userId,
+            retryAfter: fresh == null ? failureBackoff : null,
+          );
         }
       }
       return (status, fresh);
     } catch (e, st) {
-      if (_tasteInvalidationVersion == startInvalidationVersion) {
-        await _recordFullThrottle(userId);
+      if (!_abortedFor(userId, revision) &&
+          _tasteInvalidationVersion == startInvalidationVersion) {
+        await _recordFullThrottle(userId, retryAfter: failureBackoff);
       }
       AppLogger.warning(
         'Refetch after generate failed',
@@ -1081,22 +1116,24 @@ class RecommendationProvider extends ChangeNotifier {
     return deadline;
   }
 
-  bool _isThrottled(String userId) => _activeThrottleDeadline(userId) != null;
-
   Future<void> _clearThrottle(String userId) async {
     await _prefs.remove(_throttleKey(userId));
     await _prefs.remove(_cooldownUntilKey(userId));
   }
 
-  Future<void> _recordFullThrottle(String userId) async {
-    _staleRetryAt = null;
-    await _prefs.setInt(_throttleKey(userId), _clock().millisecondsSinceEpoch);
+  Future<void> _recordFullThrottle(
+    String userId, {
+    Duration? retryAfter,
+  }) async {
+    final now = _clock();
+    _retryAt = retryAfter == null ? null : now.add(retryAfter);
+    await _prefs.setInt(_throttleKey(userId), now.millisecondsSinceEpoch);
     await _prefs.remove(_cooldownUntilKey(userId));
   }
 
   Future<void> _recordStaleFloorBackoff(String userId) async {
     final until = _clock().add(staleFloorThrottle);
-    _staleRetryAt = until;
+    _retryAt = until;
     await _prefs.remove(_throttleKey(userId));
     await _prefs.setInt(
       _cooldownUntilKey(userId),
@@ -1106,6 +1143,7 @@ class RecommendationProvider extends ChangeNotifier {
 
   Future<void> _recordFailureBackoff(String userId) async {
     final until = _clock().add(failureBackoff);
+    _retryAt = until;
     await _prefs.setInt(
       _cooldownUntilKey(userId),
       until.millisecondsSinceEpoch,
@@ -1113,7 +1151,7 @@ class RecommendationProvider extends ChangeNotifier {
   }
 
   List<BeanRecommendation> _filterVisibleItems(List<BeanRecommendation> items) {
-    final profile = tasteProfile;
+    final profile = tasteProfileSession == null ? null : _tasteConfirmed;
     if (_sessionDismissals.isEmpty && profile == null) return items;
     return items
         .where(
@@ -1127,7 +1165,11 @@ class RecommendationProvider extends ChangeNotifier {
   /// Whether the provider should stop applying results (disposed, or the
   /// user opted out mid-flight — in which case setOptedOut already put the
   /// state where it belongs).
-  bool _abortedFor(String owner) => !_isOwner(owner) || _optedOut;
+  bool _abortedFor(String owner, int revision) =>
+      !_isOwner(owner) ||
+      revision != _preferenceRevision ||
+      _optedOut ||
+      !_preferenceKnown;
 
   void _decide(String userId, String localeCode) {
     _decided = true;

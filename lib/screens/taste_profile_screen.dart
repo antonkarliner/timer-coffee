@@ -101,9 +101,7 @@ const List<String> _flavorVocabulary = [
 /// history says they like — origins, processes, roasts and flavours — and
 /// the More / Less / Never adjustments that steer their bean suggestions.
 ///
-/// Reached from the Account page; the row that opens it is shown only when
-/// the bean-recommendations feature is available and the user has not opted
-/// out.
+/// A direct link can arrive before Explore has checked the account setting.
 @RoutePage()
 class TasteProfileScreen extends StatefulWidget {
   const TasteProfileScreen({super.key});
@@ -113,23 +111,22 @@ class TasteProfileScreen extends StatefulWidget {
 }
 
 class _TasteProfileScreenState extends State<TasteProfileScreen> {
-  /// Guards so the one-shot load is scheduled exactly once, and
-  /// `taste_profile_viewed` exactly once per visit.
   bool _loadScheduled = false;
+  bool _entered = false;
   bool _viewedTracked = false;
-  bool _preferenceSaved = false;
+  int? _savedSession;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loadScheduled) return;
+  void _scheduleLoad(RecommendationProvider provider) {
+    // Reload once on entry, or after a change of account or re-enabling.
+    if (_loadScheduled &&
+        provider.tasteProfileState != TasteProfileLoadState.idle) {
+      return;
+    }
     _loadScheduled = true;
-    // After the first frame: the inherited lookup must not run in initState,
-    // and a gated load notifies synchronously, which must not happen during
-    // build.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(context.read<RecommendationProvider>().loadTasteProfile());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || (provider.preferenceKnown && provider.optedOut)) return;
+      await provider.loadTasteProfile();
+      if (mounted && !_entered) setState(() => _entered = true);
     });
   }
 
@@ -143,8 +140,9 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
       return;
     }
     _viewedTracked = true;
+    final session = provider.tasteProfileSession;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || session != provider.tasteProfileSession) return;
       AnalyticsService.maybeInstance?.track(
         'taste_profile_viewed',
         properties: {
@@ -160,101 +158,131 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context);
     final provider = context.watch<RecommendationProvider>();
-    final profile = provider.tasteProfile;
-    final state = provider.tasteProfileState;
-    _scheduleViewedAnalytics(provider);
+    if (provider.preferenceKnown && provider.optedOut) {
+      return SettingsPageScaffold(
+        title: l10n.forYouSettingTitle,
+        children: [
+          SettingsSection(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.base),
+                child: Text(
+                  l10n.forYouHiddenMessage,
+                  style: AppTextStyles.body,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    _scheduleLoad(provider);
+    // Keep a cached profile off screen until this visit checks access.
+    final session = _entered ? provider.tasteProfileSession : null;
+    final profile = session == null ? null : provider.tasteProfile;
+    final state = _entered
+        ? provider.tasteProfileState
+        : TasteProfileLoadState.loading;
+    if (profile != null) _scheduleViewedAnalytics(provider);
 
     return PopScope(
+      key: ValueKey(session),
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop && _preferenceSaved) {
+        if (didPop &&
+            _savedSession != null &&
+            _savedSession == provider.tasteProfileSession) {
           unawaited(provider.ensureLoaded(locale.toLanguageTag()));
         }
       },
       child: SettingsPageScaffold(
-        title: l10n.tasteProfileTitle,
+        title: session == null
+            ? l10n.forYouSettingTitle
+            : l10n.tasteProfileTitle,
         titleIcon: Icons.tune,
         children: [
-        // First slot: spinner while loading, load-failure with retry, or
-        // nothing once a profile exists — a reload keeps the profile visible.
-        if (profile == null &&
-            (state == TasteProfileLoadState.idle ||
-                state == TasteProfileLoadState.loading))
-          const SettingsSection(
-            children: [
-              Center(
-                child: Padding(
-                  padding: EdgeInsetsDirectional.symmetric(
-                    vertical: AppSpacing.lg,
-                  ),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
-            ],
-          )
-        else if (profile == null && state == TasteProfileLoadState.error)
-          SettingsSection(
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.base,
-                  AppSpacing.sm,
-                  AppSpacing.base,
-                  AppSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.tasteLoadFailed, style: AppTextStyles.body),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppTextButton(
-                      label: l10n.retry,
-                      onPressed: () => unawaited(
-                        context
-                            .read<RecommendationProvider>()
-                            .loadTasteProfile(),
-                      ),
-                      isFullWidth: false,
-                      height: AppButton.heightSmall,
-                      padding: AppButton.paddingSmall,
+          // First slot: spinner while loading, load-failure with retry, or
+          // nothing once a profile exists — a reload keeps the profile visible.
+          if (profile == null &&
+              (state == TasteProfileLoadState.idle ||
+                  state == TasteProfileLoadState.loading))
+            const SettingsSection(
+              children: [
+                Center(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.symmetric(
+                      vertical: AppSpacing.lg,
                     ),
-                  ],
+                    child: CircularProgressIndicator(),
+                  ),
                 ),
-              ),
-            ],
-          )
-        else
-          const SizedBox.shrink(),
-        _summarySection(l10n, locale, profile),
-        _brewStyleSection(context, provider, profile),
-        _dimensionSection(
-          context,
-          provider,
-          TasteDimension.origin,
-          header: l10n.tasteSectionOrigin,
-          addLabel: l10n.tasteAddOrigin,
-        ),
-        _dimensionSection(
-          context,
-          provider,
-          TasteDimension.process,
-          header: l10n.tasteSectionProcess,
-          addLabel: l10n.tasteAddProcess,
-        ),
-        _dimensionSection(
-          context,
-          provider,
-          TasteDimension.roast,
-          header: l10n.tasteSectionRoast,
-          addLabel: l10n.tasteAddRoast,
-        ),
-        _dimensionSection(
-          context,
-          provider,
-          TasteDimension.flavor,
-          header: l10n.tasteSectionFlavor,
-          addLabel: l10n.tasteAddFlavor,
-          footer: l10n.tasteTimingNote,
-        ),
+              ],
+            )
+          else if (profile == null && state == TasteProfileLoadState.error)
+            SettingsSection(
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.base,
+                    AppSpacing.sm,
+                    AppSpacing.base,
+                    AppSpacing.sm,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.tasteLoadFailed, style: AppTextStyles.body),
+                      const SizedBox(height: AppSpacing.sm),
+                      AppTextButton(
+                        label: l10n.retry,
+                        onPressed: () => unawaited(
+                          context
+                              .read<RecommendationProvider>()
+                              .loadTasteProfile(),
+                        ),
+                        isFullWidth: false,
+                        height: AppButton.heightSmall,
+                        padding: AppButton.paddingSmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else
+            const SizedBox.shrink(),
+          if (session != null) _summarySection(l10n, locale, profile),
+          if (profile != null) ...[
+            _brewStyleSection(context, provider, profile),
+            _dimensionSection(
+              context,
+              provider,
+              TasteDimension.origin,
+              header: l10n.tasteSectionOrigin,
+              addLabel: l10n.tasteAddOrigin,
+            ),
+            _dimensionSection(
+              context,
+              provider,
+              TasteDimension.process,
+              header: l10n.tasteSectionProcess,
+              addLabel: l10n.tasteAddProcess,
+            ),
+            _dimensionSection(
+              context,
+              provider,
+              TasteDimension.roast,
+              header: l10n.tasteSectionRoast,
+              addLabel: l10n.tasteAddRoast,
+            ),
+            _dimensionSection(
+              context,
+              provider,
+              TasteDimension.flavor,
+              header: l10n.tasteSectionFlavor,
+              addLabel: l10n.tasteAddFlavor,
+              footer: l10n.tasteTimingNote,
+            ),
+          ],
         ],
       ),
     );
@@ -435,6 +463,8 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
     TasteDimension dim,
     String addLabel,
   ) async {
+    final session = provider.tasteProfileSession;
+    if (session == null) return;
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context);
     final profile = provider.tasteProfile;
@@ -469,7 +499,11 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
       options: options,
       current: '',
     );
-    if (value == null || !context.mounted) return;
+    if (value == null ||
+        !context.mounted ||
+        session != provider.tasteProfileSession) {
+      return;
+    }
     var itemLabel = value;
     for (final option in options) {
       if (option.value == value) itemLabel = option.label;
@@ -484,7 +518,11 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
       current: _Choice.none,
     );
     final preference = choice?.preference;
-    if (preference == null || !context.mounted) return;
+    if (preference == null ||
+        !context.mounted ||
+        session != provider.tasteProfileSession) {
+      return;
+    }
     await _savePreference(
       context,
       provider,
@@ -507,11 +545,14 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
     TastePreference? preference, {
     required String source,
   }) async {
+    final session = provider.tasteProfileSession;
+    if (session == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context)!;
     final result = await provider.setTastePreference(dim, value, preference);
+    if (session != provider.tasteProfileSession) return;
     if (result == TastePreferenceWriteResult.ok) {
-      _preferenceSaved = true;
+      _savedSession = session;
     }
     AnalyticsService.maybeInstance?.track(
       'taste_preference_changed',
@@ -536,11 +577,14 @@ class _TasteProfileScreenState extends State<TasteProfileScreen> {
     RecommendationProvider provider,
     BrewStylePreference? preference,
   ) async {
+    final session = provider.tasteProfileSession;
+    if (session == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context)!;
     final result = await provider.setBrewStylePreference(preference);
+    if (session != provider.tasteProfileSession) return;
     if (result == TastePreferenceWriteResult.ok) {
-      _preferenceSaved = true;
+      _savedSession = session;
     }
     AnalyticsService.maybeInstance?.track(
       'taste_preference_changed',

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
   RecommendationResult? fetchResult;
   TasteProfile? profile;
+  Completer<TasteProfile?>? profileGate;
   Object? profileError;
   Object? setError;
   Completer<void>? setGate;
@@ -55,6 +56,8 @@ class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
   @override
   Future<TasteProfile?> fetchTasteProfile() async {
     profileFetchCount++;
+    final gate = profileGate;
+    if (gate != null) return gate.future;
     if (profileError != null) throw profileError!;
     return profile;
   }
@@ -66,17 +69,21 @@ class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
     TastePreference? preference,
   ) async {
     setCalls.add((dimension, value, preference));
+    final error = setError;
     final gate = setGate;
     if (gate != null) await gate.future;
-    if (setError != null) throw setError!;
+    if (error != null) throw error;
+    profile = profile?.withPreference(dimension, value, preference);
   }
 
   @override
   Future<void> setBrewStylePreference(BrewStylePreference? preference) async {
     brewStyleCalls.add(preference);
+    final error = setError;
     final gate = setGate;
     if (gate != null) await gate.future;
-    if (setError != null) throw setError!;
+    if (error != null) throw error;
+    profile = profile?.withBrewStylePreference(preference);
   }
 }
 
@@ -326,6 +333,247 @@ void main() {
       expect(provider.tasteProfileState, TasteProfileLoadState.idle);
     });
 
+    for (final switchAccount in [false, true]) {
+      final change = switchAccount ? 'account switch' : 'opt-out and Undo';
+
+      Future<void> changeSession() async {
+        if (switchAccount) {
+          userId = 'user-2';
+        } else {
+          await provider.setOptedOut(true, deferServerDelete: true);
+          await provider.setOptedOut(false);
+        }
+      }
+
+      test(
+        'an old read cannot replace or detach a new read after $change',
+        () async {
+          final old = client.profileGate = Completer<TasteProfile?>();
+          final first = provider.loadTasteProfile();
+          await changeSession();
+          final fresh = client.profileGate = Completer<TasteProfile?>();
+          final second = provider.loadTasteProfile();
+          expect(client.profileFetchCount, 2);
+
+          old.complete(client.profile);
+          await first;
+          expect(provider.tasteProfile, isNull);
+          expect(provider.tasteProfileState, TasteProfileLoadState.loading);
+          final joined = provider.loadTasteProfile();
+          expect(client.profileFetchCount, 2);
+          fresh.complete(const TasteProfile(beanCount: 2));
+          await Future.wait([second, joined]);
+          expect(provider.tasteProfile!.beanCount, 2);
+        },
+      );
+
+      test('old edits cannot affect a new profile after $change', () async {
+        await provider.loadTasteProfile();
+        final gate = client.setGate = Completer<void>();
+        final style = provider.setBrewStylePreference(
+          BrewStylePreference.filter,
+        );
+        final origin = provider.setTastePreference(
+          TasteDimension.origin,
+          'KE',
+          TastePreference.never,
+        );
+        final queuedStyle = provider.setBrewStylePreference(
+          BrewStylePreference.both,
+        );
+        final queuedOrigin = provider.setTastePreference(
+          TasteDimension.origin,
+          'KE',
+          TastePreference.more,
+        );
+        await changeSession();
+        await provider.loadTasteProfile();
+        await loadPicks([
+          _item('fresh', origins: ['KE']),
+        ]);
+        gate.complete();
+        await Future.wait([style, origin]);
+        expect(await queuedStyle, TastePreferenceWriteResult.failed);
+        expect(await queuedOrigin, TastePreferenceWriteResult.failed);
+        expect(client.brewStyleCalls, [BrewStylePreference.filter]);
+        expect(client.setCalls, hasLength(1));
+
+        expect(provider.tasteProfile!.brewStylePreference, isNull);
+        expect(provider.tasteProfile!.preferences, isEmpty);
+        expect(provider.items.single.stockId, 'fresh');
+        await provider.ensureLoaded('en');
+        expect(client.fetchCount, 1);
+      });
+    }
+
+    for (final secondReadyFirst in [false, true]) {
+      final order = secondReadyFirst ? 'first' : 'last';
+      test(
+        'brew style commits in tap order with Filter ready $order',
+        () async {
+          await provider.loadTasteProfile();
+          final first = client.setGate = Completer<void>();
+          final espresso = provider.setBrewStylePreference(
+            BrewStylePreference.espresso,
+          );
+          final second = client.setGate = Completer<void>();
+          final filter = provider.setBrewStylePreference(
+            BrewStylePreference.filter,
+          );
+
+          if (secondReadyFirst) second.complete();
+          await settle();
+          expect(client.brewStyleCalls, [BrewStylePreference.espresso]);
+          expect(
+            provider.tasteProfile!.brewStylePreference,
+            BrewStylePreference.filter,
+          );
+          first.complete();
+          await espresso;
+          expect(
+            provider.tasteProfile!.brewStylePreference,
+            BrewStylePreference.filter,
+          );
+          if (!secondReadyFirst) second.complete();
+          await filter;
+          expect(client.brewStyleCalls, [
+            BrewStylePreference.espresso,
+            BrewStylePreference.filter,
+          ]);
+          expect(
+            client.profile!.brewStylePreference,
+            BrewStylePreference.filter,
+          );
+
+          // A later failure must roll back to Filter too.
+          client.setError = Exception('offline');
+          await provider.setBrewStylePreference(null);
+          expect(
+            provider.tasteProfile!.brewStylePreference,
+            BrewStylePreference.filter,
+          );
+          await provider.loadTasteProfile();
+          expect(
+            provider.tasteProfile!.brewStylePreference,
+            BrewStylePreference.filter,
+          );
+        },
+      );
+    }
+
+    for (final failMore in [false, true]) {
+      final outcome = failMore ? 'fails' : 'succeeds';
+      test(
+        'Never then More honors the confirmed choice when More $outcome',
+        () async {
+          await provider.loadTasteProfile();
+          await loadPicks([
+            _item('ke', origins: ['KE']),
+          ]);
+          final gate = client.setGate = Completer<void>();
+          final first = provider.setTastePreference(
+            TasteDimension.origin,
+            'ke',
+            TastePreference.never,
+          );
+          client.setGate = null;
+          if (failMore) client.setError = Exception('offline');
+          final second = provider.setTastePreference(
+            TasteDimension.origin,
+            'KE',
+            TastePreference.more,
+          );
+          expect(client.setCalls, hasLength(1));
+          gate.complete();
+          expect(await first, TastePreferenceWriteResult.ok);
+          expect(
+            await second,
+            failMore
+                ? TastePreferenceWriteResult.failed
+                : TastePreferenceWriteResult.ok,
+          );
+          final expected = failMore
+              ? TastePreference.never
+              : TastePreference.more;
+          expect(
+            provider.tasteProfile!.preferenceFor(TasteDimension.origin, 'KE'),
+            expected,
+          );
+          expect(provider.items, hasLength(failMore ? 0 : 1));
+          await provider.loadTasteProfile();
+          expect(
+            provider.tasteProfile!.preferenceFor(TasteDimension.origin, 'KE'),
+            expected,
+          );
+        },
+      );
+    }
+
+    test('independent edits only exclude confirmed Never matches', () async {
+      await provider.loadTasteProfile();
+      await loadPicks([
+        _item('ke', origins: ['KE']),
+        _item('et', origins: ['ET']),
+      ]);
+      final gate = client.setGate = Completer<void>();
+      client.setError = Exception('offline');
+      final first = provider.setTastePreference(
+        TasteDimension.origin,
+        'KE',
+        TastePreference.never,
+      );
+      client
+        ..setGate = null
+        ..setError = null;
+      final second = provider.setTastePreference(
+        TasteDimension.origin,
+        'ET',
+        TastePreference.never,
+      );
+      expect(client.setCalls, hasLength(2));
+      expect(await second, TastePreferenceWriteResult.ok);
+      gate.complete();
+      expect(await first, TastePreferenceWriteResult.failed);
+      expect(provider.items.single.stockId, 'ke');
+    });
+
+    for (final readFirst in [false, true]) {
+      final stage = readFirst ? 'pending' : 'saved';
+      test('a stale reload cannot undo a $stage edit', () async {
+        await provider.loadTasteProfile();
+        final snapshot = client.profile;
+        final read = client.profileGate = Completer<TasteProfile?>();
+        final reload = provider.loadTasteProfile();
+        final gate = client.setGate = Completer<void>();
+        final edit = provider.setBrewStylePreference(
+          BrewStylePreference.filter,
+        );
+        if (!readFirst) {
+          gate.complete();
+          await edit;
+        }
+        read.complete(snapshot);
+        await reload;
+        expect(provider.tasteProfileState, TasteProfileLoadState.ready);
+        expect(
+          provider.tasteProfile!.brewStylePreference,
+          BrewStylePreference.filter,
+        );
+        if (readFirst) {
+          await provider.loadTasteProfile();
+          expect(client.profileFetchCount, 2);
+          gate.complete();
+          await edit;
+        }
+        client.setError = Exception('offline');
+        await provider.setBrewStylePreference(null);
+        expect(
+          provider.tasteProfile!.brewStylePreference,
+          BrewStylePreference.filter,
+        );
+      });
+    }
+
     test('write shows at once and normalises the value', () async {
       await provider.loadTasteProfile();
       client.setGate = Completer<void>();
@@ -443,7 +691,7 @@ void main() {
     });
 
     test(
-      'an older write failing after a newer success keeps the newer one',
+      'a failed write does not cancel a newer queued choice',
       () async {
         await provider.loadTasteProfile();
         final gate1 = Completer<void>();
@@ -457,17 +705,15 @@ void main() {
         client
           ..setGate = null
           ..setError = null;
-        expect(
-          await provider.setTastePreference(
-            TasteDimension.origin,
-            'KE',
-            TastePreference.never,
-          ),
-          TastePreferenceWriteResult.ok,
+        final second = provider.setTastePreference(
+          TasteDimension.origin,
+          'KE',
+          TastePreference.never,
         );
-        client.setError = Exception('first fails');
+        expect(client.setCalls, hasLength(1));
         gate1.complete();
         expect(await first, TastePreferenceWriteResult.failed);
+        expect(await second, TastePreferenceWriteResult.ok);
         expect(
           provider.tasteProfile!.preferenceFor(TasteDimension.origin, 'KE'),
           TastePreference.never,
@@ -570,9 +816,29 @@ void main() {
       expect(provider.tasteProfile, isNotNull);
 
       await provider.setOptedOut(true);
-      expect(provider.tasteProfile, isNull,
-          reason: 'the server deleted the adjustments with the picks');
+      expect(
+        provider.tasteProfile,
+        isNull,
+        reason: 'the server deleted the adjustments with the picks',
+      );
       expect(provider.tasteProfileState, TasteProfileLoadState.idle);
+
+      await provider.loadTasteProfile();
+      expect(client.profileFetchCount, 1);
+      expect(
+        await provider.setBrewStylePreference(BrewStylePreference.filter),
+        TastePreferenceWriteResult.failed,
+      );
+      expect(
+        await provider.setTastePreference(
+          TasteDimension.origin,
+          'KE',
+          TastePreference.never,
+        ),
+        TastePreferenceWriteResult.failed,
+      );
+      expect(client.brewStyleCalls, isEmpty);
+      expect(client.setCalls, isEmpty);
 
       // Re-enabling and reopening the screen loads fresh, with nothing stale.
       client.profile = TasteProfile.fromJson(_profileJson());

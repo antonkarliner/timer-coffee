@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/bean_recommendation_model.dart';
 import 'package:coffee_timer/providers/recommendation_provider.dart';
@@ -35,6 +37,8 @@ const _more = 'More';
 const _never = 'Never';
 const _noChange = 'No change';
 const _adjust = 'Adjust';
+const _suggestionsOff =
+    'Bean suggestions are off. You can turn them back on in Settings.';
 
 /// Hand-written fake — no Supabase anywhere in these tests (same shape as
 /// the one in test/unit/providers/recommendation_taste_profile_test.dart).
@@ -90,6 +94,23 @@ class _FakeClient implements BeanRecommendationClient, TasteProfileClient {
   Future<void> setBrewStylePreference(BrewStylePreference? preference) async {
     brewStyleCalls.add(preference);
     if (setError != null) throw setError!;
+  }
+}
+
+class _AccountClient extends _FakeClient
+    implements RecommendationPreferenceClient {
+  int preferenceReads = 0;
+  Completer<bool> setting = Completer<bool>();
+
+  @override
+  Future<bool> fetchOptOut() {
+    preferenceReads++;
+    return setting.future;
+  }
+
+  @override
+  Future<void> setOptOut(bool optedOut) async {
+    setting = Completer<bool>()..complete(optedOut);
   }
 }
 
@@ -189,6 +210,101 @@ void main() {
     await tester.pumpAndSettle();
     return provider;
   }
+
+  for (final warm in [false, true]) {
+    final entry = warm ? 'warm' : 'cold';
+    testWidgets('$entry direct entry checks the account before showing Taste', (
+      tester,
+    ) async {
+      final client = _AccountClient()
+        ..profile = TasteProfile.fromJson(_profileJson());
+      final provider = await _makeProvider(client);
+      addTearDown(provider.dispose);
+      if (warm) {
+        client.setting.complete(false);
+        await provider.loadTasteProfile();
+        expect(provider.tasteProfile, isNotNull);
+        client.setting = Completer<bool>();
+      }
+      final before = client.profileFetchCount;
+      await tester.pumpWidget(_harness(provider));
+      expect(find.text(_intro), findsNothing);
+      await tester.pump();
+      expect(client.preferenceReads, warm ? 2 : 1);
+      expect(provider.preferenceKnown, isFalse);
+      expect(find.text('Your taste profile'), findsNothing);
+      expect(find.text(_twoOrigins), findsNothing);
+      expect(addRow('origin'), findsNothing);
+      expect(client.profileFetchCount, before);
+      await provider.setBrewStylePreference(BrewStylePreference.filter);
+      await provider.setTastePreference(
+        TasteDimension.origin,
+        'ET',
+        TastePreference.more,
+      );
+      expect(client.brewStyleCalls, isEmpty);
+      expect(client.setCalls, isEmpty);
+
+      client.setting.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.text(_suggestionsOff), findsOneWidget);
+      expect(find.text(_intro), findsNothing);
+      expect(find.text(_retry), findsNothing);
+      expect(provider.tasteProfile, isNull);
+      expect(client.profileFetchCount, before);
+      await provider.loadTasteProfile();
+      expect(client.profileFetchCount, before);
+      expect(client.preferenceReads, warm ? 2 : 1);
+    });
+  }
+
+  testWidgets(
+    'preference lookup failure stays closed until a successful retry',
+    (tester) async {
+      final client = _AccountClient()
+        ..profile = TasteProfile.fromJson(_profileJson());
+      final provider = await _makeProvider(client);
+      addTearDown(provider.dispose);
+      await tester.pumpWidget(_harness(provider));
+      await tester.pump();
+      client.setting.completeError(Exception('offline'));
+      await tester.pumpAndSettle();
+      expect(find.text(_loadFailed), findsOneWidget);
+      expect(find.text(_intro), findsNothing);
+      expect(addRow('origin'), findsNothing);
+      expect(client.profileFetchCount, 0);
+
+      client.setting = Completer<bool>()..complete(false);
+      await tester.tap(find.text(_retry));
+      await tester.pumpAndSettle();
+      expect(client.profileFetchCount, 1);
+      expect(find.text(_twoOrigins), findsOneWidget);
+    },
+  );
+
+  testWidgets('opt-out while open removes edits and blocks a pending choice', (
+    tester,
+  ) async {
+    final client = _FakeClient()
+      ..profile = TasteProfile.fromJson(_profileJson());
+    final provider = await pumpWith(tester, client);
+    await tester.ensureVisible(find.text('Ethiopia'));
+    await tester.tap(find.text('Ethiopia'));
+    await tester.pumpAndSettle();
+    await provider.setOptedOut(true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_more));
+    await tester.pumpAndSettle();
+    expect(find.text(_suggestionsOff), findsOneWidget);
+    expect(find.text(_intro), findsNothing);
+    expect(addRow('origin'), findsNothing);
+    expect(client.setCalls, isEmpty);
+    expect(client.profileFetchCount, 1);
+    await provider.setOptedOut(false);
+    await tester.pumpAndSettle();
+    expect(client.profileFetchCount, 2);
+    expect(find.text(_twoOrigins), findsOneWidget);
+  });
 
   testWidgets('error state shows retry, and retrying loads', (tester) async {
     final client = _FakeClient()..profileError = Exception('offline');

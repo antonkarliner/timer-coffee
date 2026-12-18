@@ -782,6 +782,98 @@ void main() {
       });
     });
 
+    group('reopening Explore with the same account and locale', () {
+      const tick = Duration(milliseconds: 1);
+      for (final failure in [
+        'null fetch',
+        'fetch error',
+        'generate error',
+        'unknown status',
+        'null refetch',
+        'refetch error',
+      ]) {
+        test('$failure retries at the 15-minute boundary', () async {
+          final p = make();
+          final generating =
+              failure == 'generate error' || failure == 'unknown status';
+          final refetching = failure.contains('refetch');
+          if (generating || refetching) {
+            client.fetchResult = result(hasRecommendations: false);
+          }
+          if (failure == 'fetch error') {
+            client.fetchError = StateError('offline');
+          }
+          if (failure == 'generate error') {
+            client.generateError = StateError('offline');
+          }
+          if (failure == 'unknown status') {
+            client.generateStatus = BeanRecommendationStatus.unknown;
+          }
+          if (refetching) {
+            client.fetchImpl = (_) async {
+              if (client.fetchCount == 1) return client.fetchResult;
+              if (failure == 'refetch error') throw StateError('offline');
+              return null;
+            };
+          }
+          await p.ensureLoaded('en');
+          expect(p.state, RecommendationState.hidden);
+          final before = client.fetchCount;
+          client
+            ..fetchError = null
+            ..generateError = null
+            ..generateStatus = BeanRecommendationStatus.ok
+            ..fetchImpl = (_) async => generating && client.generateCount == 1
+                ? result(hasRecommendations: false)
+                : result(items: [item('recovered')]);
+
+          now = now.add(RecommendationProvider.failureBackoff - tick);
+          await p.ensureLoaded('en');
+          expect(client.fetchCount, before);
+          now = now.add(tick);
+          await Future.wait([p.ensureLoaded('en'), p.ensureLoaded('en')]);
+          expect(p.items.single.stockId, 'recovered');
+          expect(client.fetchCount, before + (generating ? 2 : 1));
+          expect(client.generateCount, generating ? 2 : (refetching ? 1 : 0));
+          await p.ensureLoaded('en');
+          expect(client.fetchCount, before + (generating ? 2 : 1));
+        });
+      }
+
+      test(
+        'a provider opened during a saved cooldown retries when it expires',
+        () async {
+          final first = make();
+          client.fetchResult = result(hasRecommendations: false);
+          client.generateError = StateError('offline');
+          await first.ensureLoaded('en');
+          now = now.add(const Duration(minutes: 10));
+          final next = makeWith(existingClient: client);
+          client.generateError = null;
+          await next.ensureLoaded('en');
+          expect(client.generateCount, 1);
+          now = now.add(const Duration(minutes: 5));
+          await next.ensureLoaded('en');
+          expect(client.generateCount, 2);
+        },
+      );
+
+      test('insufficient history keeps the full six-hour throttle', () async {
+        final p = make();
+        client.fetchResult = result(hasRecommendations: false);
+        client.generateStatus = BeanRecommendationStatus.insufficientHistory;
+        await p.ensureLoaded('en');
+        now = now.add(RecommendationProvider.generateThrottle - tick);
+        await p.ensureLoaded('en');
+        expect(p.unavailableStatus, 'insufficient_history');
+        expect(client.fetchCount, 1);
+        expect(client.generateCount, 1);
+        now = now.add(tick);
+        await p.ensureLoaded('en');
+        expect(client.generateCount, 2);
+      });
+    });
+
     group('generate throttle', () {
       test('second generation within 6h is skipped', () async {
         final first = make();
@@ -1044,6 +1136,49 @@ void main() {
     });
 
     group('opt-out', () {
+      test(
+        're-enabling cannot revive a fetch started before deletion',
+        () async {
+          final p = make();
+          final pending = Completer<RecommendationResult?>();
+          client.fetchImpl = (_) => pending.future;
+          final old = p.ensureLoaded('en');
+          await settle();
+          expect(client.fetchCount, 1);
+          await p.setOptedOut(true);
+          expect(client.deleteMineCount, 1);
+          await p.setOptedOut(false);
+          client.fetchImpl = null;
+          client.fetchResult = result(items: [item('current')]);
+          final fresh = p.ensureLoaded('en');
+          await settle();
+          expect(client.fetchCount, 2);
+          pending.complete(result(items: [item('deleted')]));
+          await Future.wait([old, fresh]);
+          expect(p.items.single.stockId, 'current');
+        },
+      );
+
+      test(
+        'old background generation cannot refetch or throttle after Undo',
+        () async {
+          final p = make();
+          final pending = Completer<BeanRecommendationStatus>();
+          client.fetchResult = result(stale: true, items: [item('old')]);
+          client.generateImpl = (_, _) => pending.future;
+          await p.ensureLoaded('en');
+          await settle();
+          expect(client.generateCount, 1);
+          await p.setOptedOut(true, deferServerDelete: true);
+          await p.setOptedOut(false);
+          pending.complete(BeanRecommendationStatus.ok);
+          await settle();
+          expect(client.fetchCount, 1);
+          expect(p.items, isEmpty);
+          expect(prefs.getInt('bean_recs_last_generate_user-1'), isNull);
+        },
+      );
+
       test(
         'a fresh installation loads the saved account choice before generation',
         () async {
