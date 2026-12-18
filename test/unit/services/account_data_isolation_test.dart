@@ -7,6 +7,7 @@ import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
+import 'package:coffee_timer/database/device_library_removal.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/brewing_method_model.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
@@ -14,6 +15,7 @@ import 'package:coffee_timer/providers/database_provider.dart';
 import 'package:coffee_timer/providers/recipe_provider.dart';
 import 'package:coffee_timer/providers/roaster_profile_provider.dart';
 import 'package:coffee_timer/providers/user_stat_provider.dart';
+import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:coffee_timer/services/authentication_service.dart';
 import 'package:coffee_timer/services/data_export_service.dart';
 import 'package:coffee_timer/services/moments_service.dart';
@@ -579,6 +581,212 @@ void main() {
       expect(await legacy.select(legacy.userStats).get(), hasLength(2));
     },
   );
+
+  for (final partial in [false, true]) {
+    test(
+      'guest libraries exclude offline brews and unowned legacy rows (partial cleanup: $partial)',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final dir = await Directory.systemTemp.createTemp('guest-selection');
+        addTearDown(() => dir.delete(recursive: true));
+        const url = 'https://project.example';
+        AppDatabase legacy() =>
+            AppDatabase(NativeDatabase(File('${dir.path}/db.sqlite')));
+        final seed = legacy();
+        await _populate(seed, 'direct');
+        await _populate(seed, 'proxy');
+        await seed.close();
+        GoTrueClient client() {
+          final auth = GoTrueClient(
+            url: '$url/auth/v1',
+            autoRefreshToken: false,
+            httpClient: MockClient(
+              (_) async => throw StateError('Unexpected request'),
+            ),
+          );
+          addTearDown(auth.dispose);
+          return auth;
+        }
+
+        final old = client();
+        for (final (host, id) in [('project', 'direct'), ('api', 'proxy')]) {
+          await _restoreSession(old, id);
+          await prefs.setString(
+            'sb-$host-auth-token',
+            jsonEncode(old.currentSession),
+          );
+        }
+        if (partial) {
+          await prefs.setBool(
+            'accountSessionStorageMigrated.project.example',
+            true,
+          );
+          await prefs.setBool(ProjectSessionStorage.selectionKey, true);
+          await prefs.remove('sb-project-auth-token');
+        }
+        final databases = <AppDatabase>[];
+        Future<void> closeDatabases() async {
+          for (final db in databases) {
+            await db.close();
+          }
+          databases.clear();
+        }
+
+        addTearDown(closeDatabases);
+        late LocalStorage storage;
+        Future<AccountDataStore> launch() async {
+          await closeDatabases();
+          await prefs.reload();
+          storage = await ProjectSessionStorage.prepare(
+            directUrl: url,
+            proxyUrl: 'https://api.example',
+            prefs: prefs,
+          );
+          final auth = client();
+          final raw = await storage.accessToken();
+          if (raw != null) await auth.recoverSession(raw);
+          return AccountDataStore(
+            auth: auth,
+            prefs: prefs,
+            supabaseUrl: url,
+            supabaseKey: 'fixture',
+            legacyDatabaseFactory: legacy,
+            databaseFactory: (scope) {
+              addTearDown(scope.client.dispose);
+              final db = AppDatabase(
+                NativeDatabase(File('${dir.path}/${scope.databaseName}')),
+                accountScope: scope,
+              );
+              databases.add(db);
+              return db;
+            },
+          );
+        }
+
+        var store = await launch();
+        Future<bool> choose(GuestLibrary choice) => http.runWithClient(
+          () => store.restorePreviousGuest(choice: choice),
+          () => MockClient((request) async {
+            expect(request.url.path, '/auth/v1/user');
+            final claims = request.headers['authorization']!.split('.')[1];
+            final payload = jsonDecode(
+              utf8.decode(base64Url.decode(base64Url.normalize(claims))),
+            );
+            return http.Response(
+              jsonEncode({'id': payload['sub'], 'is_anonymous': true}),
+              200,
+            );
+          }),
+        );
+        expect(store.needsAccountSelection, isTrue);
+        await store.startAnonymousSession();
+        final offline = await store.openCurrent();
+        final offlineId = offline.accountScope!.partitionId;
+        await _populate(offline, 'offline');
+        expect(
+          await choose(partial ? GuestLibrary.single : GuestLibrary.proxy),
+          isTrue,
+        );
+        final proxy = await store.openCurrent();
+        expect(proxy.accountScope!.userId, 'proxy');
+        expect(offline.accountScope!.isLocalLibraryActive, isFalse);
+        await store.adoptLegacyData('proxy');
+        await store.recoverLegacyRecipes('proxy');
+        expect(
+          (await proxy.select(proxy.recipes).getSingle()).id,
+          'usr-proxy-brew',
+        );
+        expect(await proxy.select(proxy.userStats).get(), isEmpty);
+        expect(await proxy.select(proxy.coffeeBeans).get(), isEmpty);
+        // The recipe was recovered above. Only the new private rows belong
+        // to this guest's partition.
+        await proxy.batch((batch) {
+          batch.insert(
+            proxy.coffeeBeans,
+            CoffeeBeansCompanion.insert(
+              beansUuid: 'proxy-bag',
+              roaster: 'Roaster',
+              name: 'proxy beans',
+              origin: 'Origin',
+              versionVector: '',
+            ),
+          );
+          batch.insert(
+            proxy.userStats,
+            UserStatsCompanion.insert(
+              statUuid: 'proxy-brew',
+              recipeId: 'usr-proxy-brew',
+              coffeeAmount: 15,
+              waterAmount: 225,
+              sweetnessSliderPosition: 0,
+              strengthSliderPosition: 0,
+              brewingMethodId: 'method',
+              notes: const Value('proxy notes'),
+              versionVector: '',
+            ),
+          );
+          batch.insert(
+            proxy.userRecipePreferences,
+            UserRecipePreferencesCompanion.insert(
+              recipeId: 'usr-proxy-brew',
+              isFavorite: true,
+            ),
+          );
+        });
+        // Flutter's auth listener normally persists this to the stable key.
+        await storage.persistSession(jsonEncode(store.auth.currentSession));
+
+        store = await launch();
+        final resumed = await store.openCurrent();
+        expect(
+          (await resumed.select(resumed.userStats).getSingle()).notes,
+          'proxy notes',
+        );
+        if (partial) {
+          await storage.removePersistedSession();
+          store = await launch();
+          final returned = await store.openCurrent();
+          expect(returned.accountScope!.partitionId, offlineId);
+          expect(
+            (await returned.select(returned.userStats).getSingle()).notes,
+            'offline notes',
+          );
+          expect(store.guestLibraries, [GuestLibrary.single]);
+          return;
+        }
+        expect(store.guestLibraries, [GuestLibrary.direct]);
+        expect(await choose(GuestLibrary.direct), isTrue);
+        final direct = await store.openCurrent();
+        expect(resumed.accountScope!.isLocalLibraryActive, isFalse);
+        expect(resumed.accountScope!.currentUser, null);
+        await store.adoptLegacyData('direct');
+        await store.recoverLegacyRecipes('direct');
+        expect(
+          (await direct.select(direct.recipes).getSingle()).id,
+          'usr-direct-brew',
+        );
+        expect(await direct.select(direct.userStats).get(), isEmpty);
+        expect(await direct.select(direct.coffeeBeans).get(), isEmpty);
+        await storage.persistSession(jsonEncode(store.auth.currentSession));
+        await store.beginExplicitSignOut();
+
+        store = await launch();
+        expect(store.localOwnerId, null);
+        expect(store.guestLibraries, [GuestLibrary.single]);
+        final reopened = await store.openCurrent();
+        expect(reopened.accountScope!.partitionId, offlineId);
+        expect(
+          (await reopened.select(reopened.userStats).getSingle()).notes,
+          'offline notes',
+        );
+        expect(await choose(GuestLibrary.single), isTrue);
+        expect(store.currentUserId, 'proxy');
+        expect((await store.openCurrent()).accountScope!.userId, 'proxy');
+        expect(prefs.containsKey('sb-project-auth-token'), isFalse);
+      },
+    );
+  }
 
   test(
     'the first launch after the upgrade gives every legacy entry to the current user, once',

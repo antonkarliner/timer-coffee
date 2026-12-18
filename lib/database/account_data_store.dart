@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -44,6 +46,7 @@ class AccountDataStore extends ChangeNotifier {
   static const _interruptedKey = 'accountInterruptedLibrary';
   static const _dismissedKey = 'accountDismissedSyncBanner';
   Future<void>? _anonymousStartup;
+  bool _restoringGuest = false;
   bool _observedDeparture = false;
   final _handoffs = <Completer<void>, String?>{};
   final _libraryNotices = <String, List<String>>{};
@@ -60,18 +63,63 @@ class AccountDataStore extends ChangeNotifier {
   bool get needsAccountSelection =>
       prefs.getBool(ProjectSessionStorage.selectionKey) == true &&
       currentUserId == null;
-  bool get canRestorePreviousGuest =>
-      needsAccountSelection &&
-      prefs.containsKey(ProjectSessionStorage.previousGuestKey);
+  List<GuestLibrary> get guestLibraries =>
+      _departure == null || _observedDeparture
+      ? ProjectSessionStorage.choices(prefs, auth.currentSession?.user)
+      : const [];
+  bool get canRestorePreviousGuest => guestLibraries.isNotEmpty;
+  bool get restoringGuest => _restoringGuest;
 
-  Future<bool> restorePreviousGuest() async {
-    if (!canRestorePreviousGuest) return false;
-    final raw = await ProjectSessionStorage.readPreviousGuest(prefs);
-    if (!canRestorePreviousGuest || raw == null) return false;
+  Future<bool> restorePreviousGuest({
+    GuestLibrary choice = GuestLibrary.single,
+  }) async {
+    if (_restoringGuest ||
+        _handoffs.isNotEmpty ||
+        !guestLibraries.contains(choice)) {
+      return false;
+    }
+    _restoringGuest = true;
+    notifyListeners();
     try {
-      return (await auth.recoverSession(raw)).session?.user.isAnonymous == true;
+      final current = auth.currentSession;
+      bool stillChoosing() =>
+          current == auth.currentSession &&
+          _handoffs.isEmpty &&
+          guestLibraries.contains(choice);
+      final raw = await ProjectSessionStorage.readPreviousGuest(
+        prefs,
+        choice: choice,
+      );
+      if (raw == null || !stillChoosing()) return false;
+      final candidate = await ProjectSessionStorage.verifyGuest(
+        raw,
+        supabaseUrl: supabaseUrl,
+        supabaseKey: supabaseKey,
+      );
+      if (candidate == null || !stillChoosing()) return false;
+      await ProjectSessionStorage.saveCurrentGuest(prefs, candidate);
+      if (current != null) {
+        await ProjectSessionStorage.saveCurrentGuest(prefs, current);
+      }
+      if (candidate.isExpired || !stillChoosing()) return false;
+      // The session has already been checked and, if needed, refreshed.
+      // Install it without letting recoverSession start another refresh.
+      await auth.setInitialSession(jsonEncode(candidate));
+      return currentUserId == candidate.user.id;
     } on AuthException {
       return false;
+    } on http.ClientException {
+      return false;
+    } on TimeoutException {
+      return false;
+    } on FormatException {
+      return false;
+    } on TypeError {
+      // Malformed auth responses must not replace the current session.
+      return false;
+    } finally {
+      _restoringGuest = false;
+      notifyListeners();
     }
   }
 
@@ -99,7 +147,11 @@ class AccountDataStore extends ChangeNotifier {
     final user = auth.currentSession?.user;
     final writes = <Future<bool>>[];
     if (user == null) {
-      if (_departure != null) _observedDeparture = true;
+      final departing = _departure;
+      if (departing != null) {
+        await ProjectSessionStorage.forgetDepartedGuest(prefs, departing);
+        _observedDeparture = true;
+      }
       if (needsSignIn && prefs.getString(_interruptedKey) != localOwnerId) {
         writes.add(prefs.setString(_interruptedKey, localOwnerId!));
       }
@@ -116,8 +168,12 @@ class AccountDataStore extends ChangeNotifier {
       if (prefs.containsKey(_dismissedKey)) {
         writes.add(prefs.remove(_dismissedKey));
       }
-      if (prefs.containsKey(ProjectSessionStorage.selectionKey)) {
-        writes.add(prefs.remove(ProjectSessionStorage.selectionKey));
+      if (prefs.containsKey(ProjectSessionStorage.selectionKey) &&
+          (!user.isAnonymous ||
+              !ProjectSessionStorage.hasGuestLibraries(prefs))) {
+        if (!await prefs.remove(ProjectSessionStorage.selectionKey)) {
+          throw StateError('Could not persist library selection');
+        }
         await ProjectSessionStorage.clearPreviousGuest(prefs);
         if (user.id != currentUserId) return;
       }
@@ -198,7 +254,12 @@ class AccountDataStore extends ChangeNotifier {
         }
       }
       if (currentUserId == user.id) {
-        await prefs.remove(_offlineKey);
+        // A guest chosen from the old routes owns neither the offline
+        // interval nor the other guest's rows. Keep it for the next time
+        // the selector opens, including after a restart.
+        if (!ProjectSessionStorage.hasGuestLibraries(prefs)) {
+          await prefs.remove(_offlineKey);
+        }
         await prefs.remove(_offlineSignInKey);
       }
       return openAccount(user.id);
@@ -406,7 +467,12 @@ class AccountDataStore extends ChangeNotifier {
   /// person, so all of them go to the account signed in at that moment. Later
   /// accounts on this device start empty. The old file stays intact.
   Future<void> adoptLegacyData(String userId) async {
-    if (prefs.getBool(_legacyAdoptedKey) == true) return;
+    // Two distinct guest sessions give no proof of ownership for unscoped
+    // records. The separate per-owner recipe recovery remains available.
+    if (prefs.getBool(_legacyAdoptedKey) == true ||
+        prefs.getBool(ProjectSessionStorage.ambiguousLegacyDataKey) == true) {
+      return;
+    }
     final legacy = _legacyDatabaseFactory();
     try {
       await copyAccountData(

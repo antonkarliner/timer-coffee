@@ -46,6 +46,89 @@ class PostSignInSteps {
   final void Function(Object error)? onDataSyncError;
 }
 
+/// A redirect is consumed once, but its guest proof may be needed again.
+/// Keep it separate so a later OAuth attempt cannot replace a failed transfer.
+class WebGuestTransfer {
+  WebGuestTransfer._(this._prefs, this.pending, this.ownerId, this.isRetry);
+
+  static const _prefix = 'auth_web_guest_transfer_v1.';
+  final SharedPreferences _prefs;
+  final PendingWebSignIn pending;
+  final String ownerId;
+  final bool isRetry;
+  bool _completed = false;
+  bool get completed => _completed;
+  bool get showSignInSuccess => completed && !isRetry;
+  String get _key => '$_prefix$ownerId.${pending.oldUserId}';
+
+  static Future<void> _retireRedirect(
+    SharedPreferences prefs,
+    String proof,
+  ) async {
+    final redirect = prefs.getString(PendingWebSignIn.storageKey);
+    if (PendingWebSignIn.fromJson(redirect)?.toJson() == proof &&
+        !await prefs.remove(PendingWebSignIn.storageKey)) {
+      throw StateError('Could not retire the web sign-in redirect');
+    }
+  }
+
+  /// Bind before clearing the redirect or doing any work that can be interrupted.
+  static Future<WebGuestTransfer> claim(
+    SharedPreferences prefs,
+    PendingWebSignIn pending,
+    String ownerId,
+  ) async {
+    final transfer = WebGuestTransfer._(prefs, pending, ownerId, false);
+    final redirect = prefs.getString(PendingWebSignIn.storageKey);
+    final proof = pending.toJson();
+    if (pending.oldUserId == null ||
+        pending.oldUserId == ownerId ||
+        (pending.previousSessionUserId ?? pending.oldUserId) !=
+            pending.oldUserId ||
+        PendingWebSignIn.fromJson(redirect)?.toJson() != proof) {
+      throw StateError('The web sign-in changed');
+    }
+    if (!await prefs.setString(transfer._key, proof)) {
+      throw StateError('Could not save the web guest transfer');
+    }
+    await _retireRedirect(prefs, proof);
+    return transfer;
+  }
+
+  static Future<WebGuestTransfer?> retryFor(
+    SharedPreferences prefs,
+    String? ownerId,
+    DateTime now,
+  ) async {
+    WebGuestTransfer? retry;
+    for (final key in prefs.getKeys().where((k) => k.startsWith(_prefix))) {
+      final raw = prefs.getString(key);
+      final pending = PendingWebSignIn.fromJson(raw);
+      if (pending == null ||
+          pending.oldUserId == null ||
+          now.millisecondsSinceEpoch - pending.createdAtMs >
+              PendingWebSignIn.ttl.inMilliseconds) {
+        await prefs.remove(key);
+        continue;
+      }
+      // A reload between the two writes in claim() must never make this
+      // redirect available to a second account.
+      await _retireRedirect(prefs, pending.toJson());
+      if (ownerId == null) continue;
+      final transfer = WebGuestTransfer._(prefs, pending, ownerId, true);
+      if (key == transfer._key) retry = transfer;
+    }
+    return retry;
+  }
+
+  Future<void> _complete() async {
+    _completed = true;
+    if (_prefs.getString(_key) == pending.toJson()) {
+      await _prefs.remove(_key);
+    }
+  }
+}
+
 class _SignInSession {
   _SignInSession({
     required this.oldUserId,
@@ -314,14 +397,23 @@ class AuthenticationService {
 
     final signInContext = _captureSignInContext(context);
     _webResumeInFlight = true;
+    String? transferOwner;
     try {
-      final pending = await PendingWebSignIn.load();
+      final prefs = await SharedPreferences.getInstance();
       final currentUser = Supabase.instance.client.auth.currentUser;
+      final now = DateTime.now();
+      final retry = await WebGuestTransfer.retryFor(
+        prefs,
+        currentUser == null || currentUser.isAnonymous ? null : currentUser.id,
+        now,
+      );
+      final redirect = await PendingWebSignIn.load();
+      final pending = redirect ?? retry?.pending;
       final action = decidePendingWebSignIn(
         pending: pending,
         currentUserId: currentUser?.id,
         currentUserIsAnonymous: currentUser?.isAnonymous ?? false,
-        now: DateTime.now(),
+        now: now,
       );
 
       if (!finalCheck && action != PendingWebSignInAction.resume) return;
@@ -352,15 +444,39 @@ class AuthenticationService {
           });
           return;
         case PendingWebSignInAction.resume:
-          await PendingWebSignIn.clear();
+          final owner = currentUser!.id;
+          if (pending!.oldUserId != null) transferOwner = owner;
+          WebGuestTransfer? transfer;
+          if (redirect == null) {
+            transfer = retry;
+          } else if (redirect.oldUserId != null) {
+            transfer = await WebGuestTransfer.claim(prefs, redirect, owner);
+          } else {
+            await PendingWebSignIn.clear();
+          }
           if (!context.mounted) return;
           final session = _buildSignInSession(
             signInContext: signInContext,
-            oldUserId: pending!.oldUserId,
+            oldUserId: pending.oldUserId,
             oldAccessToken: pending.oldAccessToken,
             source: pending.source,
           );
-          await _completeSignIn(session, pending.method, currentUser!.id);
+          await _completeSignIn(
+            session,
+            pending.method,
+            owner,
+            webGuestTransfer: transfer,
+          );
+      }
+    } catch (_) {
+      // Storage or account setup failed before the migration steps could run.
+      if (transferOwner == null) rethrow;
+      final store = signInContext.accountDataStore;
+      if (store != null && store.currentUserId == transferOwner) {
+        store.postLibraryNotice(
+          transferOwner,
+          signInContext.l10n.webGuestTransferIncomplete,
+        );
       }
     } finally {
       _webResumeInFlight = false;
@@ -600,8 +716,9 @@ class AuthenticationService {
   static Future<void> _completeSignIn(
     _SignInSession session,
     String method,
-    String newUserId,
-  ) async {
+    String newUserId, {
+    WebGuestTransfer? webGuestTransfer,
+  }) async {
     final user = Supabase.instance.client.auth.currentUser;
     final store = session.accountDataStore;
     if (user == null || user.id != newUserId || store == null) {
@@ -609,7 +726,9 @@ class AuthenticationService {
       return;
     }
     try {
-      await store.completeOfflineSignIn(newUserId);
+      if (webGuestTransfer?.isRetry != true) {
+        await store.completeOfflineSignIn(newUserId);
+      }
     } catch (_) {
       // Nothing follows this sign-in, so the account's tree must not wait.
       session.endSignInHandoff();
@@ -632,6 +751,7 @@ class AuthenticationService {
         ? session.userStatProvider!
         : UserStatProvider(database, coffeeBeansProvider);
 
+    var syncFailed = false;
     final steps = PostSignInSteps(
       transferLocalData: store.migrateVerifiedGuest,
       migrate: (oldUserId, migratedUserId) async {
@@ -651,12 +771,23 @@ class AuthenticationService {
             !isVerifiedGuestMigration(response.data)) {
           throw StateError('Failed to verify the guest account migration');
         }
+        if (webGuestTransfer != null && store.currentUserId != newUserId) {
+          throw StateError('The web sign-in account changed');
+        }
       },
       syncData: () async {
         // The migration call and the local copy have settled, whichever way
         // they went: the account's tree can mount on its final library.
         session.endSignInHandoff();
         if (store.currentUserId != newUserId) return;
+        if (webGuestTransfer != null && !webGuestTransfer.completed) {
+          // Don't wait for the rest of the sync on a failing connection or
+          // use the callback's messenger, which may belong to the guest.
+          store.postLibraryNotice(
+            newUserId,
+            session.l10n.webGuestTransferIncomplete,
+          );
+        }
         // Local guest data was copied only after the guest proof was accepted.
         // Sync through the destination database and its own credentials.
         unawaited(AlbumSync.run(database));
@@ -679,11 +810,23 @@ class AuthenticationService {
           await _reconcileMilestonesAfterSync(session);
         }
       },
-      onDataSyncError: (error) => _showSnackBar(
-        session,
-        session.l10n.errorSyncingData(error.toString()),
-        ownerId: newUserId,
-      ),
+      onDataSyncError: (error) {
+        if (webGuestTransfer != null) {
+          syncFailed = true;
+          if (webGuestTransfer.completed && store.currentUserId == newUserId) {
+            store.postLibraryNotice(
+              newUserId,
+              session.l10n.errorSyncingData(error.toString()),
+            );
+          }
+          return;
+        }
+        _showSnackBar(
+          session,
+          session.l10n.errorSyncingData(error.toString()),
+          ownerId: newUserId,
+        );
+      },
     );
 
     try {
@@ -694,6 +837,7 @@ class AuthenticationService {
         source: session.source,
         method: method,
         userCreatedAt: DateTime.tryParse(user.createdAt),
+        webGuestTransfer: webGuestTransfer,
       );
     } catch (error) {
       // Migration, data sync, and FCM failures are handled by the seam. The
@@ -704,12 +848,16 @@ class AuthenticationService {
       );
     }
 
+    if (store.currentUserId != newUserId) return;
+    if (syncFailed || webGuestTransfer?.showSignInSuccess == false) return;
     final successMessage = switch (method) {
       'google' => session.l10n.signInSuccessfulGoogle,
       'email' => session.l10n.signInSuccessfulEmail,
       _ => session.l10n.signInSuccessful,
     };
-    if (store.currentUserId == newUserId) {
+    if (webGuestTransfer != null) {
+      store.postLibraryNotice(newUserId, successMessage);
+    } else {
       _showSnackBar(session, successMessage, ownerId: newUserId);
     }
   }
@@ -730,7 +878,13 @@ class AuthenticationService {
     required String method,
     required DateTime? userCreatedAt,
     DateTime? now,
+    WebGuestTransfer? webGuestTransfer,
   }) async {
+    if (webGuestTransfer != null &&
+        (webGuestTransfer.ownerId != newUserId ||
+            webGuestTransfer.pending.oldUserId != oldUserId)) {
+      throw StateError('Web guest transfer does not match the sign-in');
+    }
     var migrated = false;
     if (oldUserId != null && oldUserId != newUserId) {
       try {
@@ -746,6 +900,7 @@ class AuthenticationService {
       if (migrated) {
         try {
           await steps.transferLocalData(oldUserId, newUserId);
+          if (webGuestTransfer != null) await webGuestTransfer._complete();
         } catch (error) {
           AppLogger.error(
             'Failed to transfer local anonymous user data after sign-in',
@@ -763,13 +918,15 @@ class AuthenticationService {
     final accountAge = userCreatedAt == null
         ? null
         : referenceTime.difference(userCreatedAt).abs();
-    _track('sign_in_completed', {
-      'source': source,
-      'method': method,
-      'is_new_account':
-          accountAge != null && accountAge <= const Duration(minutes: 5),
-      'migrated': migrated,
-    });
+    if (webGuestTransfer?.isRetry != true) {
+      _track('sign_in_completed', {
+        'source': source,
+        'method': method,
+        'is_new_account':
+            accountAge != null && accountAge <= const Duration(minutes: 5),
+        'migrated': migrated,
+      });
+    }
 
     try {
       await steps.syncData();

@@ -32,6 +32,7 @@ We use account data to sign you in, keep you signed in, securely fetch recipe an
 
 - If you do not already have a session, the web app may create an anonymous Supabase account so the app can securely fetch recipe and sync data from Supabase without exposing the product to the same level of abuse risk as a fully unauthenticated public flow.
 - We also use this anonymous account flow to improve the experience if you later decide to sign up, because your existing data can be carried forward instead of making you start over.
+- If an upgrade finds two different guest libraries, the web app keeps their account IDs and sign-in credentials in this browser so you can switch between them. When you select a library, the web app checks its guest session with Supabase before opening it. The libraries stay separate. Signing out clears that guest’s saved credentials. Signing in to a registered account clears the guest choices.
 - If you later sign in with email, Apple, or Google, some data created under the anonymous account may be migrated to your signed-in account so you do not lose it.
 - Depending on the sign-in method you use, we may process your Supabase user ID, email address, display name, provider-specific identifier, sign-in timestamps, and basic account metadata so authentication and sync work correctly.
 - If Apple or Google provides a profile image and you choose to share it, that image may be used as part of your account profile.

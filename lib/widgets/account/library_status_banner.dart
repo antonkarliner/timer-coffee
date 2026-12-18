@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../database/account_data_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/auth/project_session_storage.dart';
 import '../../services/authentication_service.dart';
 import '../../theme/design_tokens.dart';
 import '../../utils/app_logger.dart';
@@ -25,6 +26,7 @@ class LibraryStatusBanner extends StatelessWidget {
     if (store == null) return false;
     if (store.needsSignIn) return !onHome || store.showInterruptionBanner;
     return store.needsAccountSelection ||
+        store.canRestorePreviousGuest ||
         (store.interruptedOwnerId != null &&
             store.currentUserId != null &&
             store.currentUserId != store.interruptedOwnerId &&
@@ -54,6 +56,13 @@ class LibraryStatusBanner extends StatelessWidget {
       Theme.of(context).brightness,
     );
     final dismissible = onHome && interrupted;
+    final guests = store.guestLibraries;
+    if (!choose && guests.isNotEmpty) {
+      return Material(
+        color: colors.background,
+        child: _guestButton(context, store, guests.single),
+      );
+    }
     return Material(
       color: colors.background,
       child: Column(
@@ -86,6 +95,7 @@ class LibraryStatusBanner extends StatelessWidget {
                         ? null
                         : const Icon(Icons.chevron_right),
                     onTap: () {
+                      if (store.restoringGuest) return;
                       if (interrupted || choose) {
                         AuthenticationService.promptSignIn(
                           context,
@@ -132,27 +142,39 @@ class LibraryStatusBanner extends StatelessWidget {
                 ),
             ],
           ),
-          if (choose && store.canRestorePreviousGuest)
-            AppTextButton(
-              label: l10n.libraryOpenGuest,
-              onPressed: () async {
-                try {
-                  if (await store.restorePreviousGuest()) return;
-                } catch (error) {
-                  AppLogger.warning(
-                    'Could not restore the guest library',
-                    errorObject: error,
-                  );
-                }
-                if (context.mounted && store.canRestorePreviousGuest) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.accountEmailGenericError)),
-                  );
-                }
-              },
-            ),
+          for (final guest in guests) _guestButton(context, store, guest),
         ],
       ),
+    );
+  }
+
+  Widget _guestButton(
+    BuildContext context,
+    AccountDataStore store,
+    GuestLibrary choice,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    return AppTextButton(
+      label: switch (choice) {
+        GuestLibrary.single => l10n.libraryOpenGuest,
+        GuestLibrary.direct => l10n.libraryOpenDirectGuest,
+        GuestLibrary.proxy => l10n.libraryOpenProxyGuest,
+      },
+      onPressed: store.restoringGuest
+          ? null
+          : () async {
+              try {
+                if (await store.restorePreviousGuest(choice: choice)) return;
+              } catch (_) {
+                // Session errors can contain credentials.
+                AppLogger.warning('Could not restore the guest library');
+              }
+              if (context.mounted && store.canRestorePreviousGuest) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.accountEmailGenericError)),
+                );
+              }
+            },
     );
   }
 

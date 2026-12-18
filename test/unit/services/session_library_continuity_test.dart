@@ -5,6 +5,8 @@ import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -31,8 +33,8 @@ void main() {
   late SharedPreferences prefs;
   late _Auth auth;
   late AccountDataStore store;
-  AccountDataStore newStore() => AccountDataStore(
-    auth: auth,
+  AccountDataStore newStore({GoTrueClient? client}) => AccountDataStore(
+    auth: client ?? auth,
     prefs: prefs,
     supabaseUrl: 'https://project.example',
     supabaseKey: 'fixture',
@@ -167,6 +169,239 @@ void main() {
     );
     expect(await (await prepare()).accessToken(), registered);
   });
+
+  const direct = 'sb-project-auth-token';
+  const proxy = 'sb-api-auth-token';
+  const migrated = 'accountSessionStorageMigrated.project.example';
+  final first = serialized('guest-a', guest: true);
+  final second = serialized('guest-b', guest: true);
+  for (final secondGuest in [false, true]) {
+    test(
+      'direct guest and proxy ${secondGuest ? 'guest' : 'member'} survive relaunch',
+      () async {
+        await prefs.setString(direct, first);
+        await prefs.setString(
+          proxy,
+          secondGuest ? second : serialized('member'),
+        );
+        for (var pass = 0; pass < 2; pass++) {
+          await prefs.reload();
+          expect(await (await prepare()).hasAccessToken(), isFalse);
+          final app = newStore();
+          await app.startAnonymousSession();
+          final db = await app.openCurrent();
+          expect(db.accountScope!.partitionId, startsWith('offline:'));
+          expect(app.needsAccountSelection, isTrue);
+          expect(app.localOwnerId, isNull);
+          expect(
+            app.guestLibraries,
+            secondGuest
+                ? [GuestLibrary.direct, GuestLibrary.proxy]
+                : [GuestLibrary.single],
+          );
+          expect(prefs.getString(direct), first);
+          expect(prefs.getString(proxy), secondGuest ? second : null);
+        }
+      },
+    );
+  }
+
+  test(
+    'same anonymous UID prefers the rotated token, a remembered owner still wins',
+    () async {
+      await prefs.setString(direct, first);
+      final newer = serialized('guest-a', guest: true, expires: 5);
+      await prefs.setString(proxy, newer);
+      final stable = await prepare();
+      expect(await stable.accessToken(), newer);
+      expect(store.needsAccountSelection, isFalse);
+      await stable.removePersistedSession();
+      await prefs.remove(migrated);
+      await prefs.setString(ProjectSessionStorage.ownerKey, 'guest-b');
+      await prefs.setString(direct, first);
+      await prefs.setString(proxy, second);
+      expect(await (await prepare()).accessToken(), second);
+      expect(store.canRestorePreviousGuest, isFalse);
+    },
+  );
+
+  for (final marker in [false, true]) {
+    test('resume interrupted conflict with migration marker $marker', () async {
+      await prefs.setString(direct, first);
+      await prefs.setString(proxy, second);
+      await prefs.setBool(ProjectSessionStorage.selectionKey, true);
+      await prefs.setBool(migrated, marker);
+      expect(await (await prepare()).hasAccessToken(), isFalse);
+      expect(store.guestLibraries, [GuestLibrary.direct, GuestLibrary.proxy]);
+      expect(await store.restorePreviousGuest(), isFalse);
+      await prefs.setString(proxy, serialized('guest-a', guest: true));
+      expect(
+        await store.restorePreviousGuest(choice: GuestLibrary.proxy),
+        isFalse,
+      );
+      expect(store.currentUserId, isNull);
+      expect(prefs.getString(direct), first);
+    });
+  }
+
+  test(
+    'failed or upgraded candidates never change live auth, switching preserves rotations',
+    () async {
+      final expired = base64Url
+          .encode(utf8.encode('{"exp":1}'))
+          .replaceAll('=', '');
+      final old = _session('guest-b', provider: 'anonymous').copyWith(
+        accessToken: 'test.$expired.signature',
+        refreshToken: 'old-refresh',
+      );
+      await prefs.setString(direct, first);
+      await prefs.setString(proxy, jsonEncode(old));
+      final stable = await prepare();
+      final sdk = await Supabase.initialize(
+        url: 'https://project.example',
+        anonKey: 'fixture',
+        authOptions: FlutterAuthClientOptions(
+          localStorage: stable,
+          autoRefreshToken: false,
+          detectSessionInUri: false,
+        ),
+        httpClient: MockClient(
+          (_) async => throw StateError('Unexpected live request'),
+        ),
+      );
+      addTearDown(sdk.dispose);
+      final live = sdk.client.auth;
+      final app = newStore(client: live);
+      final events = <String?>[];
+      final sub = live.onAuthStateChange.listen((event) async {
+        events.add(event.session?.user.id);
+        await app.observeAuthState();
+      });
+      addTearDown(sub.cancel);
+      await Future<void>.delayed(Duration.zero);
+      events.clear();
+      Future<bool> choose(
+        GuestLibrary choice,
+        http.Response response,
+      ) => http.runWithClient(
+        () => app.restorePreviousGuest(choice: choice),
+        () => MockClient((request) async {
+          if (choice == GuestLibrary.proxy) {
+            expect(request.url.queryParameters['grant_type'], 'refresh_token');
+            expect(jsonDecode(request.body)['refresh_token'], 'old-refresh');
+          } else {
+            expect(request.url.path, '/auth/v1/user');
+          }
+          return response;
+        }),
+      );
+      final active = _session(
+        'guest-a',
+        provider: 'anonymous',
+      ).copyWith(refreshToken: 'rotated-a');
+      expect(
+        await choose(
+          GuestLibrary.direct,
+          http.Response(jsonEncode(_session('guest-a').user), 200),
+        ),
+        isFalse,
+      );
+      expect(live.currentSession, isNull);
+      expect(events, isEmpty);
+      final selecting = choose(
+        GuestLibrary.direct,
+        http.Response(jsonEncode(active.user), 200),
+      );
+      expect(
+        await app.restorePreviousGuest(choice: GuestLibrary.proxy),
+        isFalse,
+      );
+      expect(await selecting, isTrue);
+      await live.setInitialSession(jsonEncode(active));
+      await Future<void>.delayed(Duration.zero);
+      events.clear();
+      for (final failure in [
+        http.Response('revoked', 400),
+        http.Response(
+          jsonEncode(_session('guest-b').copyWith(refreshToken: 'member')),
+          200,
+        ),
+        http.Response(
+          jsonEncode(
+            _session(
+              'wrong',
+              provider: 'anonymous',
+            ).copyWith(refreshToken: 'wrong'),
+          ),
+          200,
+        ),
+      ]) {
+        expect(await choose(GuestLibrary.proxy, failure), isFalse);
+        await Future<void>.delayed(Duration.zero);
+        expect(events, isEmpty);
+        expect(live.currentSession?.refreshToken, 'rotated-a');
+        expect(app.guestLibraries, [GuestLibrary.proxy]);
+        expect(prefs.getString(proxy), jsonEncode(old));
+        expect(await (await prepare()).accessToken(), jsonEncode(active));
+      }
+
+      final rotated = _session(
+        'guest-b',
+        provider: 'anonymous',
+      ).copyWith(refreshToken: 'rotated-b');
+      expect(
+        await choose(
+          GuestLibrary.proxy,
+          http.Response(jsonEncode(rotated), 200),
+        ),
+        isTrue,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(events, ['guest-b']);
+      expect(
+        jsonDecode(prefs.getString(direct)!)['refresh_token'],
+        'rotated-a',
+      );
+      expect(jsonDecode(prefs.getString(proxy)!)['refresh_token'], 'rotated-b');
+      expect(await stable.accessToken(), jsonEncode(rotated));
+      await app.beginExplicitSignOut();
+      await app.cancelExplicitSignOut();
+      expect(app.guestLibraries, [GuestLibrary.direct]);
+      await app.beginExplicitSignOut();
+      auth.currentSession = null;
+      await store.observeAuthState();
+      expect(store.guestLibraries, [GuestLibrary.single]);
+      expect(prefs.getString(proxy), isNull);
+      expect(
+        await ProjectSessionStorage.readPreviousGuest(prefs),
+        jsonEncode(active),
+      );
+    },
+  );
+
+  test(
+    'an unrelated guest cannot switch or consume the pair, a member ends selection',
+    () async {
+      await prefs.setString(direct, first);
+      await prefs.setString(proxy, second);
+      await prepare();
+      auth.currentSession = _session('unrelated', provider: 'anonymous');
+      await store.observeAuthState();
+      expect(store.guestLibraries, isEmpty);
+      auth.currentSession = null;
+      await store.observeAuthState();
+      expect(store.guestLibraries, [GuestLibrary.direct, GuestLibrary.proxy]);
+      auth.currentSession = _session('member');
+      await store.openCurrent();
+      expect(store.guestLibraries, isEmpty);
+      expect(prefs.containsKey(direct), isFalse);
+      expect(prefs.containsKey(proxy), isFalse);
+      auth.currentSession = null;
+      await prepare();
+      expect(newStore().localOwnerId, 'member');
+    },
+  );
+
   test(
     'process death after sign-out intent cannot restore still-saved session',
     () async {
