@@ -16,6 +16,7 @@ import 'package:coffee_timer/utils/diary_digest.dart';
 import 'package:coffee_timer/widgets/app_bar_title.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:coffee_timer/widgets/containers/section_card.dart';
+import 'package:coffee_timer/widgets/section_tab_bar.dart';
 import 'package:coffee_timer/widgets/smart_back_button.dart';
 import 'package:coffee_timer/widgets/brew_diary/brew_detail_sheet.dart';
 import 'package:coffee_timer/widgets/brew_diary/brew_entry_card.dart';
@@ -755,7 +756,12 @@ class _BrewDiaryScreenState extends State<BrewDiaryScreen> {
     if (digest.topMethodName != null) summary.add(digest.topMethodName!);
     if (digest.bestCup case final bestCup?) {
       summary.add(
-        loc.diaryWeekBest(bestCup.label, bestCup.rating.toStringAsFixed(1)),
+        loc.diaryWeekBest(
+          bestCup.label,
+          diaryRatingFormat(
+            Localizations.localeOf(context).toString(),
+          ).format(bestCup.rating),
+        ),
       );
     }
     final dialIn = digest.dialIn;
@@ -1269,13 +1275,10 @@ class _DiaryAxisControlState extends State<DiaryAxisControl>
         AppSpacing.base,
         0,
       ),
-      child: TabBar(
+      child: SectionTabBar(
         controller: _controller,
         onTap: _handleTap,
-        tabs: [
-          Tab(text: loc.diaryAxisTimeline),
-          Tab(text: loc.diaryGroupByBean),
-        ],
+        labels: [loc.diaryAxisTimeline, loc.diaryGroupByBean],
         labelColor: scheme.onSurface,
         // Explicit greys (not scheme.onSurfaceVariant) match this app's
         // muted-text convention — see theme_provider.dart.
@@ -1285,7 +1288,6 @@ class _DiaryAxisControlState extends State<DiaryAxisControl>
         labelStyle: AppTextStyles.fieldLabel,
         unselectedLabelStyle: AppTextStyles.caption,
         indicatorColor: scheme.primary,
-        indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
       ),
     );

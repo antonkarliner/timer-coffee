@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -173,6 +174,7 @@ class _CollectionState extends State<Collection> {
     listenable: a,
     builder: (context, _) {
       final l = AppLocalizations.of(context)!;
+      final number = NumberFormat.decimalPattern(l.localeName);
       final entries = pack
           ? a.opening
           : delivery == null
@@ -247,7 +249,7 @@ class _CollectionState extends State<Collection> {
                     child: Text(
                       item == null
                           ? l.wbAlbum
-                          : 'Wild Brews · ${index! + 1}⁠/⁠${entries.length}',
+                          : 'Wild Brews · ${number.format(index! + 1)}⁠/⁠${number.format(entries.length)}',
                       style: AppTextStyles.itemTitle,
                       textAlign: TextAlign.center,
                     ),
@@ -468,7 +470,7 @@ class _CollectionState extends State<Collection> {
                                 const SizedBox(height: AppSpacing.sm),
                                 if (!back)
                                   AppElevatedButton(
-                                    label: abilityName(l, item.design),
+                                    label: abilityAction(l, item.design),
                                     icon: item.no == 112
                                         ? Icons.explore_outlined
                                         : Icons.play_arrow_rounded,

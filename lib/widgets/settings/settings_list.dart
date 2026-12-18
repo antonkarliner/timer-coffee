@@ -15,7 +15,8 @@
 /// 4. Exactly one trailing element: a switch (`SettingsSwitchRow`), a value
 ///    with `Icons.unfold_more` (`SettingsChoiceRow`, `SettingsValueRow`), a
 ///    chevron (`SettingsNavRow`), or nothing (`SettingsActionRow`). A value
-///    takes at most half the row and wraps to two lines; it never goes in
+///    takes at most half the row and wraps to two lines. Stack the two
+///    labels if a word would otherwise split. The value never goes in
 ///    `ListTile.trailing`, whose intrinsic width once broke German titles
 ///    mid-word. The sign-in method rows on the Account page are the one
 ///    exception: a text action (Change, Link, Unlink) or its progress
@@ -347,26 +348,38 @@ class _RenderTitleValueLayout extends RenderBox
     return BoxConstraints(maxWidth: maxWidth, maxHeight: constraints.maxHeight);
   }
 
-  /// Sizes both children (for real, or dry): the value gets at most half the
-  /// width, the title the rest.
+  // Keep the normal half-width cap unless it breaks a word. The title may
+  // borrow space from a short value as before.
+  bool _stack(double width) {
+    if (!width.isFinite) return false;
+    final half = width / 2;
+    return _value.getMinIntrinsicWidth(double.infinity) > half ||
+        _title.getMinIntrinsicWidth(double.infinity) >
+            width -
+                _gap -
+                math.min(half, _value.getMaxIntrinsicWidth(double.infinity));
+  }
+
   ({
     Size size,
+    bool stacked,
     BoxConstraints titleConstraints,
     Size titleSize,
     Size valueSize,
   })
   _measure(BoxConstraints constraints, {required bool dry}) {
     final boundedWidth = constraints.hasBoundedWidth;
-    final valueMaxWidth = boundedWidth
-        ? math.max(0.0, (constraints.maxWidth - _gap) / 2)
-        : double.infinity;
+    final stacked = _stack(constraints.maxWidth);
+    final valueMaxWidth = stacked
+        ? constraints.maxWidth
+        : constraints.maxWidth / 2;
     final valueConstraints = _childConstraints(valueMaxWidth, constraints);
     final valueSize = dry
         ? _value.getDryLayout(valueConstraints)
         : (_value..layout(valueConstraints, parentUsesSize: true)).size;
-    final titleMaxWidth = boundedWidth
-        ? math.max(0.0, constraints.maxWidth - _gap - valueSize.width)
-        : double.infinity;
+    final titleMaxWidth = stacked
+        ? constraints.maxWidth
+        : math.max(0.0, constraints.maxWidth - _gap - valueSize.width);
     final titleConstraints = _childConstraints(titleMaxWidth, constraints);
     final titleSize = dry
         ? _title.getDryLayout(titleConstraints)
@@ -375,10 +388,16 @@ class _RenderTitleValueLayout extends RenderBox
         ? constraints.maxWidth
         : titleSize.width + _gap + valueSize.width;
     final size = constraints.constrain(
-      Size(width, math.max(titleSize.height, valueSize.height)),
+      Size(
+        width,
+        stacked
+            ? titleSize.height + AppSpacing.xs + valueSize.height
+            : math.max(titleSize.height, valueSize.height),
+      ),
     );
     return (
       size: size,
+      stacked: stacked,
       titleConstraints: titleConstraints,
       titleSize: titleSize,
       valueSize: valueSize,
@@ -391,6 +410,18 @@ class _RenderTitleValueLayout extends RenderBox
     size = measured.size;
     final titleParentData = _title.parentData! as _TitleValueParentData;
     final valueParentData = _value.parentData! as _TitleValueParentData;
+    if (measured.stacked) {
+      final rtl = _textDirection == TextDirection.rtl;
+      titleParentData.offset = Offset(
+        rtl ? size.width - measured.titleSize.width : 0,
+        0,
+      );
+      valueParentData.offset = Offset(
+        rtl ? size.width - measured.valueSize.width : 0,
+        measured.titleSize.height + AppSpacing.xs,
+      );
+      return;
+    }
     final titleY = (size.height - measured.titleSize.height) / 2;
     final valueY = (size.height - measured.valueSize.height) / 2;
     if (_textDirection == TextDirection.ltr) {
@@ -434,16 +465,17 @@ class _RenderTitleValueLayout extends RenderBox
       measured.titleConstraints,
       baseline,
     );
-    if (titleBaseline == null) return null;
+    if (titleBaseline == null || measured.stacked) return titleBaseline;
     return titleBaseline +
         (measured.size.height - measured.titleSize.height) / 2;
   }
 
   @override
   double computeMinIntrinsicWidth(double height) {
-    return _title.getMinIntrinsicWidth(height) +
-        _gap +
-        _value.getMinIntrinsicWidth(height);
+    return math.max(
+      _title.getMinIntrinsicWidth(height),
+      _value.getMinIntrinsicWidth(height),
+    );
   }
 
   @override
@@ -454,6 +486,15 @@ class _RenderTitleValueLayout extends RenderBox
   }
 
   double _intrinsicHeight(double width, {required bool maximum}) {
+    if (_stack(width)) {
+      return (maximum
+              ? _title.getMaxIntrinsicHeight(width)
+              : _title.getMinIntrinsicHeight(width)) +
+          AppSpacing.xs +
+          (maximum
+              ? _value.getMaxIntrinsicHeight(width)
+              : _value.getMinIntrinsicHeight(width));
+    }
     if (!width.isFinite) {
       final titleHeight = maximum
           ? _title.getMaxIntrinsicHeight(double.infinity)
@@ -464,7 +505,7 @@ class _RenderTitleValueLayout extends RenderBox
       return titleHeight > valueHeight ? titleHeight : valueHeight;
     }
 
-    final valueWidth = ((width - _gap) / 2).clamp(0.0, double.infinity);
+    final valueWidth = width / 2;
     final measuredValueWidth = maximum
         ? _value.getMaxIntrinsicWidth(double.infinity).clamp(0.0, valueWidth)
         : _value.getMinIntrinsicWidth(double.infinity).clamp(0.0, valueWidth);

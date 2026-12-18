@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 /// Design tokens for the Timer Coffee app
@@ -154,11 +155,15 @@ class AppButtonTokens {
 
   // Button text styles
   static const TextStyle label = TextStyle(
+    fontFamily: AppTextStyles.fontFamily,
+    fontFamilyFallback: AppTextStyles._labelFallback,
     fontSize: 16.0,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle smallLabel = TextStyle(
+    fontFamily: AppTextStyles.fontFamily,
+    fontFamilyFallback: AppTextStyles._labelFallback,
     fontSize: 14.0,
     fontWeight: FontWeight.w600,
   );
@@ -191,6 +196,20 @@ class AppButton {
 /// App text styles
 class AppTextStyles {
   AppTextStyles._(); // Private constructor to prevent instantiation
+
+  // Button and chip styles replace the inherited text style. Keep them on
+  // bundled fonts offline, including Arabic and Persian glyphs missing in Inter.
+  static const String? fontFamily = kIsWeb ? 'Inter' : null;
+  static const List<String>? _labelFallback =
+      kIsWeb ? ['ProviderLabelSans'] : null;
+
+  static TextStyle controlLabel(TextStyle style) {
+    if (!kIsWeb || style.fontFamily != null) return style;
+    return style.copyWith(
+      fontFamily: fontFamily,
+      fontFamilyFallback: style.fontFamilyFallback ?? _labelFallback,
+    );
+  }
 
   /// Display style (32px, 600 weight) — hero numbers, stats, story screens
   static const TextStyle display = TextStyle(

@@ -25,6 +25,13 @@ String abilityName(AppLocalizations l, Design d) => switch (d.no) {
   _ => d.power,
 };
 
+// Keep the edition's names as print captions and reveal titles. On either
+// face, give the player a localized action when the name is English-only.
+String abilityAction(AppLocalizations l, Design d) => switch (d.no) {
+  25 || 112 || 138 => abilityName(l, d),
+  _ => l.localeName == 'en' ? d.power : l.wbPlayAnimation,
+};
+
 String ruleFor(BuildContext context, Design d) {
   final l = AppLocalizations.of(context)!;
   final time = context.read<DateTimeFormatService>().use24Hour(
@@ -371,7 +378,7 @@ class PrintFace extends StatelessWidget {
                         Expanded(child: line(memory, 19, lines: 6)),
                         if (onAbility != null)
                           AppElevatedButton(
-                            label: power,
+                            label: abilityAction(l, d),
                             icon: d.no == 112
                                 ? Icons.explore_outlined
                                 : Icons.play_arrow_rounded,

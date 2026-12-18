@@ -225,20 +225,16 @@ class _BeansExploreState extends State<BeansExplore> {
         start: AppSpacing.base,
         end: AppSpacing.xs,
       ),
-      child: Row(
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: AppSpacing.sm,
         children: [
-          Expanded(child: Text(title, style: AppTextStyles.title)),
-          Flexible(
-            fit: FlexFit.loose,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: AppTextButton(
-                label: AppLocalizations.of(context)!.beansSeeAll,
-                isFullWidth: false,
-                padding: AppButton.paddingSmall,
-                onPressed: onTap,
-              ),
-            ),
+          Text(title, style: AppTextStyles.title),
+          AppTextButton(
+            label: AppLocalizations.of(context)!.beansSeeAll,
+            isFullWidth: false,
+            padding: AppButton.paddingSmall,
+            onPressed: onTap,
           ),
         ],
       ),

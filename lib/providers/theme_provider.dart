@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../visual/color_schemes.dart';
@@ -36,11 +35,12 @@ class ThemeProvider with ChangeNotifier {
 
   ThemeData _buildTheme(ColorScheme scheme) {
     final isDark = scheme.brightness == Brightness.dark;
+    final chipLabel = AppTextStyles.controlLabel(AppTextStyles.body);
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       visualDensity: VisualDensity.adaptivePlatformDensity,
-      fontFamily: kIsWeb ? 'Inter' : null,
+      fontFamily: AppTextStyles.fontFamily,
       appBarTheme: AppBarTheme(
         backgroundColor:
             isDark ? const Color(0xFF303030) : scheme.surface,
@@ -137,14 +137,14 @@ class ThemeProvider with ChangeNotifier {
         disabledColor: isDark
             ? scheme.surfaceContainerLowest
             : scheme.surfaceContainerHighest,
-        labelStyle: AppTextStyles.body.copyWith(
+        labelStyle: chipLabel.copyWith(
           color: WidgetStateColor.resolveWith(
             (states) => states.contains(WidgetState.selected)
                 ? scheme.onPrimary
                 : scheme.onSurface,
           ),
         ),
-        secondaryLabelStyle: AppTextStyles.body.copyWith(
+        secondaryLabelStyle: chipLabel.copyWith(
           color: scheme.secondary,
         ),
         checkmarkColor: scheme.onPrimary,

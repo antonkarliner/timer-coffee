@@ -11,6 +11,7 @@ import 'package:coffee_timer/theme/design_tokens.dart';
 import 'package:coffee_timer/widgets/base_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:mockito/mockito.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
@@ -86,26 +87,30 @@ void main() {
     });
   });
 
-  /// Real time for the capture, the encode and the temporary-directory
-  /// write, which run on the real event loop, not the test clock: alternate
-  /// real time with frame pumps until the handoff has settled. The flow has
-  /// four real steps — the capture, the encode, the folder, the write — and a
-  /// step that completes just after a window closes waits for the next one,
-  /// so there are twice as many windows as steps.
-  Future<void> runShareHandoff(WidgetTester tester) async {
-    for (var i = 0; i < 8; i++) {
+  /// Capture, encoding and file writes run outside the test clock. Wait
+  /// for the requested handoff or a visible error. Allow slow image encoding
+  /// under parallel builds. The dismissal test deliberately blocks sharing.
+  Future<void> runShareHandoff(
+    WidgetTester tester, {
+    int? expectedCalls = 1,
+  }) async {
+    for (var i = 0; i < (expectedCalls == null ? 8 : 200); i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('weekShareError')), findsNothing);
+      if (expectedCalls != null && sharePlatform.callCount >= expectedCalls) {
+        break;
+      }
     }
   }
 
-  Widget localizedApp(Widget child) {
+  Widget localizedApp(Widget child, {Locale locale = const Locale('en')}) {
     return MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('en'),
+      locale: locale,
       home: child,
     );
   }
@@ -150,7 +155,11 @@ void main() {
     return mock;
   }
 
-  Widget diaryApp(UserStatProvider provider, {DatabaseProvider? database}) {
+  Widget diaryApp(
+    UserStatProvider provider, {
+    DatabaseProvider? database,
+    Locale locale = const Locale('en'),
+  }) {
     final resolvedDatabase = database ?? stubbedDatabaseProvider();
     return MultiProvider(
       providers: [
@@ -160,7 +169,7 @@ void main() {
           create: (_) => DateTimeFormatService(),
         ),
       ],
-      child: localizedApp(const BrewDiaryScreen()),
+      child: localizedApp(const BrewDiaryScreen(), locale: locale),
     );
   }
 
@@ -180,6 +189,37 @@ void main() {
     await tester.pumpWidget(diaryApp(provider));
     await tester.pumpAndSettle();
     return provider;
+  }
+
+  for (final language in ['de', 'fa']) {
+    testWidgets(
+      'the diary and share preview agree on the rating in $language',
+      (tester) async {
+        final provider = MockUserStatProvider();
+        final entries = pastWeekEntries();
+        entries[0] = entries[0].copyWith(rating: 4.5);
+        when(
+          provider.fetchDiaryEntries(language),
+        ).thenAnswer((_) async => entries);
+        when(
+          provider.topMethodsLast90Days(language),
+        ).thenAnswer((_) async => const []);
+        await tester.pumpWidget(diaryApp(provider, locale: Locale(language)));
+        await tester.pumpAndSettle();
+        final loc = AppLocalizations.of(
+          tester.element(find.byType(BrewDiaryScreen)),
+        )!;
+        final rating = NumberFormat('0.0', language).format(4.5);
+        expect(rating, isNot('4.5'));
+        expect(
+          find.textContaining(loc.diaryWeekBest('Test recipe a', rating)),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('weekShareButton')));
+        await tester.pumpAndSettle();
+        expect(find.text('★ $rating'), findsOneWidget);
+      },
+    );
   }
 
   testWidgets(
@@ -352,7 +392,7 @@ void main() {
       await tester.tap(find.byKey(const Key('weekShareButton')));
       await tester.pumpAndSettle();
       await tester.tap(action);
-      await runShareHandoff(tester);
+      await runShareHandoff(tester, expectedCalls: null);
       // The flow has reached the write and is parked on the gated answer.
       expect(pathProvider.getTemporaryPathCalls, 1);
       expect(sharePlatform.callCount, 0);
@@ -362,7 +402,7 @@ void main() {
       gatedPath.complete(tempDirectory!.path);
       await tester.pump();
       // The write and the flow's tail run on the real event loop.
-      await runShareHandoff(tester);
+      await runShareHandoff(tester, expectedCalls: null);
 
       expect(tester.takeException(), isNull);
       // The sheet was gone before the last look: nothing is shared.
@@ -393,7 +433,7 @@ void main() {
       await tester.tap(find.byKey(const Key('weekShareButton')));
       await tester.pumpAndSettle();
       await tester.tap(action);
-      await runShareHandoff(tester);
+      await runShareHandoff(tester, expectedCalls: share + 1);
       expect(sharePlatform.callCount, share + 1);
       files.add(sharePlatform.lastParams!.files!.single.path);
       Navigator.of(tester.element(action)).pop();

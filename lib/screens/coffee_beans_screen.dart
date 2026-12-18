@@ -15,6 +15,7 @@ import '../widgets/coffee_beans/beans_explore.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
+import '../widgets/section_tab_bar.dart';
 import '../widgets/undo_snackbar.dart';
 
 @RoutePage()
@@ -92,15 +93,11 @@ class _CoffeeBeansScreenState extends State<CoffeeBeansScreen>
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
-              child: TabBar(
+              child: SectionTabBar(
                 controller: _tabs,
                 labelStyle: AppTextStyles.itemTitle,
                 unselectedLabelStyle: AppTextStyles.fieldLabel,
-                indicatorSize: TabBarIndicatorSize.tab,
-                tabs: [
-                  Tab(text: loc.myBeans),
-                  Tab(text: loc.explore),
-                ],
+                labels: [loc.myBeans, loc.explore],
               ),
             ),
             // Home already uses horizontal gestures between Brew, Beans and More.

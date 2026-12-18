@@ -128,7 +128,7 @@ class WeekShareCard extends StatelessWidget {
     // Counts and the rating in the locale's digits and decimal sign, as the
     // month strip writes its rating.
     final countFormat = NumberFormat.decimalPattern(localeName);
-    final ratingFormat = NumberFormat('0.0', localeName);
+    final ratingFormat = diaryRatingFormat(localeName);
     // The seven day cells' rule-b layouts, computed once: the strip draws
     // them, and the legend's set reads the same layouts.
     final dayLayouts = List<WeekDayCellLayout?>.generate(

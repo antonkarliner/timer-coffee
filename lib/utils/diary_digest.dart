@@ -1,4 +1,8 @@
 import 'package:coffee_timer/models/diary_entry.dart';
+import 'package:intl/intl.dart';
+
+/// Shared by the weekly diary summary and its exported card.
+NumberFormat diaryRatingFormat(String locale) => NumberFormat('0.0', locale);
 
 /// One day of the week digest's strip: the day's total and, per method brewed
 /// that day, its brew count keyed by brewing method id (trimmed; an empty id

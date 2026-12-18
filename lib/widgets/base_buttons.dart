@@ -174,7 +174,7 @@ class AppTextButton extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppButton.radius),
       ),
-      textStyle: textStyle ?? AppButton.label,
+      textStyle: AppTextStyles.controlLabel(textStyle ?? AppButton.label),
     );
 
     final labelChild = isLoading

@@ -285,6 +285,47 @@ void main() {
     expect(titleSize.width, greaterThan(titleSlotSize.width / 2));
   });
 
+  testWidgets('German date and time values stack before breaking words', (
+    tester,
+  ) async {
+    // At 1.5x even the test font can still fit each word on its own line.
+    for (final title in ['Datumsformat', 'Uhrzeitformat']) {
+      await tester.pumpWidget(
+        _app(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+            child: SizedBox(
+              width: 400,
+              child: _valueRow(title: title, value: 'Automatisch'),
+            ),
+          ),
+        ),
+      );
+      final label = tester.renderObject<RenderParagraph>(find.text(title));
+      final value = tester.renderObject<RenderParagraph>(
+        find.text('Automatisch'),
+      );
+      for (final paragraph in [label, value]) {
+        expect(
+          paragraph.size.height,
+          paragraph.getMaxIntrinsicHeight(double.infinity),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
+      expect(
+        tester.getTopLeft(find.text('Automatisch')).dy,
+        greaterThan(tester.getBottomLeft(find.text(title)).dy),
+      );
+      expect(
+        tester
+            .getSemantics(find.bySemanticsIdentifier('valueRow'))
+            .flagsCollection
+            .isButton,
+        isTrue,
+      );
+    }
+  });
+
   testWidgets('value row mirrors title and value in RTL', (tester) async {
     await tester.pumpWidget(
       _app(
