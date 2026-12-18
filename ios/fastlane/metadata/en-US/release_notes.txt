@@ -1,10 +1,21 @@
-What’s New:
-• You can now support Timer.Coffee every month. Open the Support screen and choose Aeropress, Pour-over or Chemex support. It renews monthly until you cancel. One-time coffees are still there too. Every recipe and feature stays free for everyone.
-• Support Timer.Coffee now has its own row in the Hub.
+What’s New
+• Your year in coffee is here! Step inside your own little café, discover your brewing habits, see where else in the world people were brewing alongside you and meet Fig, the resident cat.
+• Wild Brews is a collection of illustrated cards earned through your brewing adventures. Open your pack, discover what each card does and share your favorites. Keep an eye out for letters from Fig, too.
+• The Beans tab now has two sections. My Beans keeps everything you have at home, while Explore helps you discover roasters, save coffees for later and fine-tune your recommendations.
+• Home Screen and Lock Screen widgets! Open your last recipe, see how many coffees you've brewed today or jump straight into brewing.
+• Timer.Coffee now works with Siri, Spotlight and Shortcuts. Find recipes, calculate brewing amounts and open your favorite recipes with a custom dose.
+• Share your week in coffee straight from the Brew Diary, with a colorful breakdown of your brewing methods and your best-rated cup.
 
-Improvements:
-• The Support screen has a new note about why I build Timer.Coffee and what your support pays for.
-• You can manage your subscription or restore purchases from the ⋮ menu on the Support screen.
+Improvements
+• Long-press the app icon for quick access to your last recipe, beans and Brew Diary.
+• Tell your taste profile whether you prefer filter coffee, espresso or both.
+• Subtle haptic feedback throughout the app, with an option to turn it off.
+• If your session expires, your library stays available on your device. Keep brewing and sign back in when you're ready to sync.
+• Improved translations and better support for larger text sizes.
 
-Bug Fixes:
-• Fixed some roasters showing a placeholder instead of their logo.
+Bug Fixes
+• Fixed an extra second being added to each brewing step. Thanks to @patch-lamp for the contribution!
+• Fixed Live Activities sometimes staying on screen after leaving a brew.
+• Fixed editing a bag of coffee sometimes resetting its favorite status.
+• Fixed brewing notes occasionally failing to save.
+• Improved reliability when syncing recipes, beans and brew history across devices.

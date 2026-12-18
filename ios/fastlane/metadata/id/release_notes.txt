@@ -1,10 +1,21 @@
-Yang Baru:
-• Kini Anda dapat mendukung Timer.Coffee setiap bulan. Buka layar Dukung dan pilih dukungan Aeropress, Pour-over, atau Chemex. Dukungan akan diperpanjang setiap bulan hingga Anda membatalkannya. Kopi sekali saja juga tetap tersedia. Setiap resep dan fitur tetap gratis untuk semua orang.
-• Dukung Timer.Coffee kini memiliki barisnya sendiri di Hub.
+Yang Baru
+• Saatnya melihat kembali setahunmu bersama kopi! Masuklah ke kedai kecilmu, kenali kebiasaan menyeduhmu, dan lihat di mana saja orang lain menyeduh kopi pada waktu yang sama denganmu. Kenalan juga dengan Fig, kucing penghuni kedai.
+• Wild Brews adalah koleksi kartu bergambar yang kamu dapatkan dari petualangan menyeduh kopi. Buka paket kartumu, cari tahu apa yang bisa dilakukan setiap kartu, lalu bagikan kartu favoritmu. Nantikan juga surat dari Fig!
+• Tab Biji kopi kini punya dua bagian. Biji Kopiku berisi koleksi kopi di rumahmu. Di Jelajahi, kamu bisa menemukan roaster, menyimpan kopi untuk nanti, dan menyesuaikan rekomendasi.
+• Widget untuk Layar Utama dan Layar Terkunci! Buka resep terakhir, lihat berapa cangkir yang sudah kamu seduh hari ini, atau langsung mulai menyeduh.
+• Timer.Coffee kini mendukung Siri, Spotlight, dan Pintasan. Cari resep, hitung takaran kopi dan air, lalu buka resep favoritmu dengan dosis kopi pilihanmu.
+• Bagikan rangkuman mingguan langsung dari Diari seduhan. Setiap metode punya warna tersendiri, dan seduhan dengan nilai tertinggimu juga ikut ditampilkan.
 
-Peningkatan:
-• Layar Dukung memiliki catatan baru tentang alasan saya membuat Timer.Coffee dan untuk apa dukungan Anda digunakan.
-• Anda dapat mengelola langganan atau memulihkan pembelian dari menu ⋮ di layar Dukung.
+Peningkatan
+• Tekan lama ikon aplikasi untuk mengakses resep terakhir, biji kopi, dan Diari seduhan dengan cepat.
+• Di profil selera, pilih apakah kamu lebih suka kopi filter, espresso, atau keduanya.
+• Ada umpan balik haptik yang lembut di seluruh aplikasi. Kamu bisa menonaktifkannya.
+• Jika sesimu berakhir, koleksimu tetap tersedia di perangkat. Teruslah menyeduh dan masuk lagi saat ingin menyinkronkan data.
+• Terjemahan diperbaiki dan teks berukuran besar kini lebih mudah dibaca.
 
-Perbaikan Bug:
-• Memperbaiki beberapa roaster yang menampilkan placeholder, bukan logo mereka.
+Perbaikan Bug
+• Setiap langkah penyeduhan berlangsung satu detik terlalu lama. Terima kasih kepada @patch-lamp atas perbaikannya!
+• Aktivitas Langsung tidak lagi tertinggal di layar setelah kamu keluar dari proses penyeduhan.
+• Mengedit data sebungkus kopi tidak lagi menghapusnya dari favorit.
+• Kami memperbaiki masalah yang terkadang membuat catatan seduhan gagal disimpan.
+• Sinkronisasi resep, biji kopi, dan riwayat seduhan antarperangkat kini lebih andal.

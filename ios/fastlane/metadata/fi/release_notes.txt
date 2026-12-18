@@ -1,10 +1,21 @@
-Uutta:
-• Voit nyt tukea Timer.Coffeea kuukausittain. Avaa Tukinäkymä ja valitse AeroPress-, pour-over- tai Chemex-tuki. Tuki uusiutuu kuukausittain, kunnes peruutat sen. Kertakahveja on edelleen saatavilla. Kaikki reseptit ja ominaisuudet pysyvät maksuttomina kaikille.
-• Tue Timer.Coffeea -kohdalla on nyt oma rivi Hubissa.
+Uutta
+• Kahvivuotesi on valmis! Astu omaan pieneen kahvilaasi, tutustu kahvitottumuksiisi ja katso, missä muualla maailmassa valmistettiin kahvia samaan aikaan kuin sinun keittiössäsi. Tapaa myös kahvilan kissa Viikuna.
+• Wild Brews on kokoelma kuvitettuja kortteja, jotka olet ansainnut kahvia valmistamalla. Avaa korttipakkaus, kokeile, mitä kukin kortti tekee, ja jaa suosikkisi. Pidä silmällä myös Viikunalta tulevia kirjeitä!
+• Pavut-välilehdellä on nyt kaksi osiota. Omat pavut kokoaa yhteen kotona olevat kahvisi. Tutustu-osiossa voit löytää paahtimoita, tallentaa kahveja myöhempää varten ja hienosäätää suosituksia.
+• Widgetit Koti-valikkoon ja lukitulle näytölle! Avaa viimeisin reseptisi, katso, montako kupillista olet tänään valmistanut tai siirry suoraan valmistamaan kahvia.
+• Timer.Coffee toimii nyt Sirin, Spotlightin ja Pikakomentojen kanssa. Etsi reseptejä, laske kahvin ja veden määrät ja avaa suosikkireseptisi haluamallasi kahviannoksella.
+• Jaa kahviviikkosi suoraan Uuttopäiväkirjasta. Jokainen valmistustapa näkyy omalla värillään, ja mukana on myös viikon parhaaksi arvioimasi kupillinen.
 
-Parannukset:
-• Tukinäkymässä on uusi huomautus siitä, miksi kehitän Timer.Coffeea ja mihin tukesi käytetään.
-• Voit hallita tilausta tai palauttaa ostokset Tukinäkymän ⋮-valikosta.
+Parannukset
+• Paina sovelluskuvaketta pitkään, niin pääset nopeasti viimeisimpään reseptiin, papuihisi ja Uuttopäiväkirjaan.
+• Kerro makuprofiilissasi, pidätkö suodatinkahvista, espressosta vai molemmista.
+• Sovelluksessa on nyt kevyt haptinen palaute. Voit poistaa sen käytöstä.
+• Jos istuntosi vanhenee, kirjasto pysyy käytettävissä laitteellasi. Jatka kahvin valmistusta ja kirjaudu uudelleen, kun haluat synkronoida tiedot.
+• Paransimme käännöksiä ja tekstin luettavuutta suurta kirjasinkokoa käytettäessä.
 
-Virheenkorjaukset:
-• Korjattu ongelma, jossa joillakin paahtimoilla näkyi paikkamerkki logon sijaan.
+Virheenkorjaukset
+• Jokainen valmistusvaihe kesti sekunnin liian pitkään. Kiitos korjauksesta, @patch-lamp!
+• Live-aktiviteetit eivät enää jää näytölle, kun poistut valmistusnäkymästä.
+• Kahvipussin tietojen muokkaaminen ei enää poista sitä suosikeista.
+• Korjasimme virheen, joka joskus esti muistiinpanojen tallentumisen.
+• Reseptit, pavut ja valmistushistoria synkronoituvat nyt luotettavammin laitteiden välillä.

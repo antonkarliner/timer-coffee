@@ -1,10 +1,21 @@
-Noutăți:
-• Acum poți susține Timer.Coffee în fiecare lună. Deschide ecranul Suport și alege sprijinul Aeropress, Pour-over sau Chemex. Se reînnoiește lunar până când anulezi. O cafea o singură dată este în continuare disponibilă. Toate rețetele și funcțiile rămân gratuite pentru toată lumea.
-• Susține Timer.Coffee are acum propriul rând în Hub.
+Noutăți
+• A sosit bilanțul anului tău cu cafea! Intră în mica ta cafenea, descoperă-ți obiceiurile și vezi unde în lume se mai pregătea cafea în același timp cu tine. Fă cunoștință și cu Fig, motanul cafenelei.
+• Wild Brews este o colecție de cartonașe ilustrate pe care le-ai câștigat preparând cafea. Deschide pachetul, descoperă ce face fiecare cartonaș și distribuie-le pe cele preferate. Fii cu ochii pe scrisorile de la Fig!
+• Fila Boabe are acum două secțiuni. În „Boabele mele” găsești cafelele de acasă. În „Explorează” poți descoperi prăjitorii, salva cafele pentru mai târziu și ajusta recomandările.
+• Widgeturi pentru ecranul principal și cel de blocare! Deschide ultima rețetă, vezi câte cafele ai preparat azi sau treci direct la preparare.
+• Timer.Coffee funcționează acum cu Siri, Spotlight și Scurtături. Caută rețete, calculează cantitățile de apă și cafea și deschide rețetele preferate cu doza dorită.
+• Distribuie rezumatul săptămânii direct din Jurnalul de Preparare. Fiecare metodă are propria culoare și poți vedea și ceașca pe care ai notat-o cel mai bine.
 
-Îmbunătățiri:
-• Ecranul Suport are o notă nouă despre de ce creez Timer.Coffee și ce finanțează sprijinul tău.
-• Poți gestiona abonamentul sau restaura achizițiile din meniul ⋮ de pe ecranul Suport.
+Îmbunătățiri
+• Ține apăsată pictograma aplicației pentru a accesa rapid ultima rețetă, boabele tale și Jurnalul de Preparare.
+• Indică în profilul de gusturi dacă preferi cafeaua la filtru, espresso sau ambele.
+• Aplicația oferă acum feedback haptic discret. Îl poți dezactiva.
+• Dacă sesiunea expiră, biblioteca rămâne disponibilă pe dispozitiv. Continuă să prepari cafea și autentifică-te din nou pentru sincronizare.
+• Am îmbunătățit traducerile și afișarea textului cu fonturi mari.
 
-Remedieri de erori:
-• S-a remediat problema prin care unele prăjitorii afișau un substituent în locul siglei lor.
+Remedieri de erori
+• Fiecare etapă dura cu o secundă prea mult. Mulțumim pentru corectură, @patch-lamp!
+• Activitățile live nu mai rămân pe ecran după ce ieși din modul de preparare.
+• Editarea unei pungi de cafea nu o mai elimină din favorite.
+• Am remediat o problemă care împiedica uneori salvarea notițelor de preparare.
+• Sincronizarea rețetelor, a boabelor și a istoricului între dispozitive este mai fiabilă.

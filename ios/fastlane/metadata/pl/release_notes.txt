@@ -1,10 +1,21 @@
-Co nowego:
-• Możesz teraz wspierać Timer.Coffee co miesiąc. Otwórz ekran Wsparcie i wybierz wsparcie AeroPress, przelewowe lub Chemex. Odnawia się ono co miesiąc, dopóki go nie anulujesz. Jednorazowe kawy nadal są dostępne. Wszystkie przepisy i funkcje pozostają bezpłatne dla wszystkich.
-• Wesprzyj Timer.Coffee ma teraz własny wiersz w Hubie.
+Co nowego
+• Twój rok z kawą już na Ciebie czeka! Zajrzyj do własnej małej kawiarni, poznaj swoje nawyki i zobacz, gdzie na świecie ktoś parzył kawę równocześnie z Tobą. Poznaj też Figę, kociego gospodarza kawiarni.
+• Wild Brews to kolekcja ilustrowanych kart zdobytych podczas parzenia kawy. Otwórz paczkę, sprawdź, co potrafi każda karta, i podziel się ulubionymi. Wypatruj też listów od Figi!
+• W zakładce Ziarna są teraz dwie sekcje. W sekcji Moje ziarna znajdziesz kawy, które masz w domu. W sekcji Odkrywaj poznasz palarnie, zapiszesz kawy na później i dopasujesz rekomendacje.
+• Widżety na ekran początkowy i ekran blokady! Otwórz ostatni przepis, sprawdź liczbę dzisiejszych kaw lub przejdź prosto do parzenia.
+• Timer.Coffee współpracuje teraz z Siri, Spotlight i Skrótami. Znajduj przepisy, obliczaj ilość kawy i wody i otwieraj ulubione przepisy z wybraną dozą kawy.
+• Udostępnij podsumowanie tygodnia prosto z Dziennika parzeń. Każda metoda ma własny kolor, a na karcie znajdziesz też najwyżej ocenioną kawę.
 
-Ulepszenia:
-• Na ekranie Wsparcie pojawiła się nowa informacja o tym, dlaczego tworzę Timer.Coffee i na co przeznaczane jest Twoje wsparcie.
-• Możesz zarządzać subskrypcją lub odtworzyć zakupy z menu ⋮ na ekranie Wsparcie.
+Ulepszenia
+• Przytrzymaj ikonę aplikacji, by szybko otworzyć ostatni przepis, swoje ziarna lub Dziennik parzeń.
+• W profilu smakowym określ, czy wolisz kawę przelewową, espresso czy jedno i drugie.
+• Delikatne wibracje towarzyszą korzystaniu z aplikacji. Możesz je wyłączyć.
+• Po wygaśnięciu sesji biblioteka pozostaje na urządzeniu. Parz dalej i zaloguj się ponownie, by zsynchronizować dane.
+• Poprawiliśmy tłumaczenia i czytelność tekstu przy dużej czcionce.
 
-Poprawki błędów:
-• Naprawiono problem, przez który przy niektórych palarniach zamiast logo wyświetlał się symbol zastępczy.
+Poprawki błędów
+• Każdy etap parzenia trwał o sekundę za długo. Dziękujemy @patch-lamp za poprawkę!
+• Aktywności na żywo nie zostają już na ekranie po wyjściu z parzenia.
+• Edycja paczki kawy nie usuwa jej już z ulubionych.
+• Usunęliśmy błąd, przez który czasem nie zapisywały się notatki z parzenia.
+• Synchronizacja przepisów, ziaren i historii parzeń między urządzeniami działa pewniej.

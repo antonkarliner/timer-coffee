@@ -1,10 +1,21 @@
-Što je novo:
-• Sada možete podržavati Timer.Coffee svaki mjesec. Otvorite zaslon Podrška i odaberite mjesečnu podršku za Aeropress, prelijevanje ili Chemex. Obnavlja se svaki mjesec dok je ne otkažete. Jednokratne kave i dalje su dostupne. Svaki recept i značajka ostaju besplatni za sve.
-• Podržite Timer.Coffee sada ima vlastiti redak u Hubu.
+Što je novo
+• Tvoja godina uz kavu je spremna! Zaviri u svoj mali kafić, otkrij svoje navike i pogledaj gdje se još u svijetu kuhala kava u isto vrijeme kad i kod tebe. Upoznaj i mačka Smokvu, domaćina kafića.
+• Wild Brews je zbirka ilustriranih karata koje osvajaš pripremajući kavu. Otvori paketić, otkrij što svaka karta može i podijeli svoje favorite. Pripazi i na pisma od Smokve!
+• Kartica Zrna sada ima dva dijela. U odjeljku Moja zrna pronaći ćeš sve kave koje imaš kod kuće. U odjeljku Istraži otkrij pržionice, spremi kave za poslije i prilagodi preporuke.
+• Widgeti za početni i zaključani zaslon! Otvori zadnji recept, provjeri koliko je danas bilo kava ili odmah kreni s pripremom.
+• Timer.Coffee sada radi sa Siri, Spotlightom i Prečacima. Pronađi recepte, izračunaj količine kave i vode i otvori omiljene recepte sa željenom dozom kave.
+• Podijeli svoj tjedan izravno iz Dnevnika pripreme. Svaka metoda ima svoju boju, a tu je i tvoja najbolje ocijenjena šalica.
 
-Poboljšanja:
-• Zaslon Podrška ima novu napomenu o tome zašto izrađujem Timer.Coffee i što vaša podrška plaća.
-• Pretplatom možete upravljati ili obnoviti kupnje putem izbornika ⋮ na zaslonu Podrška.
+Poboljšanja
+• Pritisni i drži ikonu aplikacije za brz pristup zadnjem receptu, svojim zrnima i Dnevniku pripreme.
+• U profilu okusa odaberi voliš li više filter kavu, espresso ili oboje.
+• Blagi haptički odziv u aplikaciji možeš isključiti.
+• Ako sesija istekne, zbirka ostaje dostupna na uređaju. Nastavi pripremati kavu i ponovno se prijavi za sinkronizaciju.
+• Poboljšali smo prijevode i prikaz većeg teksta.
 
-Ispravci grešaka:
-• Ispravljene su neke pržionice koje su umjesto svojeg logotipa prikazivale zamjensku sliku.
+Ispravci grešaka
+• Svaki korak pripreme trajao je sekundu predugo. Hvala @patch-lamp na ispravku!
+• Aktivnosti uživo više ne ostaju na zaslonu nakon izlaska iz pripreme.
+• Uređivanjem vrećice kave više se ne gubi oznaka favorita.
+• Ispravili smo pogrešku zbog koje se bilješke o pripremi ponekad nisu spremale.
+• Sinkronizacija recepata, zrna i povijesti pripreme među uređajima sada je pouzdanija.

@@ -1,10 +1,21 @@
-Novità:
-• Ora puoi sostenere Timer.Coffee ogni mese. Apri la schermata Supporto e scegli il sostegno AeroPress, pour-over o Chemex. Si rinnova mensilmente finché non lo annulli. Sono ancora disponibili anche i caffè una tantum. Ogni ricetta e funzionalità resta gratuita per tutti.
-• Sostieni Timer.Coffee ora ha una propria riga nell'Hub.
+Novità
+• Il tuo anno in tazzina è qui! Entra nella tua piccola caffetteria, scopri le tue abitudini e guarda dove, nel mondo, si preparava il caffè insieme a te. Ti aspetta anche Fico, il gatto di casa.
+• Wild Brews è una raccolta di carte illustrate che hai guadagnato preparando il caffè. Apri la bustina, scopri cosa fa ogni carta e condividi le tue preferite. Tieni d’occhio anche le lettere di Fico!
+• La scheda Chicchi ha due sezioni. In «I miei chicchi» trovi i caffè che hai a casa. In «Esplorare» puoi scoprire torrefazioni, salvare caffè per dopo e affinare i suggerimenti.
+• Widget per la schermata Home e la schermata di blocco! Apri l’ultima ricetta, controlla quanti caffè hai preparato oggi o passa subito alla preparazione.
+• Timer.Coffee ora funziona con Siri, Spotlight e Comandi Rapidi. Cerca ricette, calcola le quantità di acqua e caffè e apri le tue ricette preferite con la dose che vuoi.
+• Condividi la tua settimana dal Diario del caffè. Ogni metodo ha un colore diverso e c’è anche la tazza a cui hai dato il voto più alto.
 
-Miglioramenti:
-• La schermata Supporto ha una nuova nota sul perché creo Timer.Coffee e su cosa finanzia il tuo sostegno.
-• Puoi gestire il tuo abbonamento o ripristinare gli acquisti dal menu ⋮ nella schermata Supporto.
+Miglioramenti
+• Tieni premuta l’icona dell’app per accedere all’ultima ricetta, ai tuoi chicchi e al Diario del caffè.
+• Nel profilo gustativo puoi indicare se preferisci il caffè filtro, l’espresso o entrambi.
+• Un leggero feedback aptico accompagna i tuoi gesti nell’app. Puoi disattivarlo.
+• Se la sessione scade, la libreria resta disponibile sul dispositivo. Continua a preparare caffè e accedi di nuovo per sincronizzare i dati.
+• Traduzioni riviste e migliore leggibilità con caratteri grandi.
 
-Correzioni di bug:
-• Corretto un problema per cui alcune torrefazioni mostravano un segnaposto invece del loro logo.
+Correzioni di bug
+• Ogni passaggio durava un secondo di troppo. Grazie a @patch-lamp per la correzione!
+• Le attività in tempo reale non restano più sullo schermo quando esci dalla preparazione.
+• Quando modifichi un sacchetto di caffè, ora resta tra i preferiti.
+• Risolto un problema che a volte impediva di salvare le note di preparazione.
+• La sincronizzazione di ricette, chicchi e cronologia tra dispositivi è più affidabile.

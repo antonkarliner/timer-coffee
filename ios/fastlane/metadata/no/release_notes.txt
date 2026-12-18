@@ -1,10 +1,21 @@
-Dette er nytt:
-• Du kan nå støtte Timer.Coffee hver måned. Åpne Kontakt-skjermen og velg AeroPress-, pour-over- eller Chemex-støtte. Den fornyes månedlig til du avbryter. Én kaffe er fortsatt tilgjengelig også. Alle oppskrifter og funksjoner forblir gratis for alle.
-• Støtt Timer.Coffee har nå sin egen rad i Hub-en.
+Dette er nytt
+• Kaffeåret ditt er klart! Stikk innom din egen lille kafé, bli kjent med bryggevanene dine og se hvor i verden andre brygget kaffe samtidig som deg. Hils på Fiken, katten som bor på kafeen.
+• Wild Brews er en samling illustrerte kort du har gjort deg fortjent til ved å brygge kaffe. Åpne pakken, prøv ut hva hvert kort kan gjøre, og del favorittene dine. Se også etter brev fra Fiken!
+• Fanen Bønner har fått to deler. Under Mine bønner finner du kaffen du har hjemme. Under Utforsk kan du oppdage brennerier, lagre kaffe til senere og finjustere anbefalingene dine.
+• Widgeter på Hjem-skjermen og låst skjerm! Åpne den siste oppskriften din, se hvor mange kopper du har brygget i dag, eller gå rett til bryggingen.
+• Timer.Coffee fungerer nå med Siri, Spotlight og Snarveier. Finn oppskrifter, beregn mengden kaffe og vann og åpne favorittoppskriftene dine med ønsket kaffemengde.
+• Del kaffeuken din rett fra Bryggdagbok. Hver bryggemetode har sin egen farge, og koppen du ga høyest karakter, er også med.
 
-Forbedringer:
-• Kontakt-skjermen har et nytt notat om hvorfor jeg lager Timer.Coffee, og hva støtten din betaler for.
-• Du kan administrere abonnementet ditt eller gjenopprette kjøp fra ⋮-menyen på Kontakt-skjermen.
+Forbedringer
+• Trykk og hold på appikonet for å åpne den siste oppskriften, bønnene dine eller Bryggdagbok.
+• Velg i smaksprofilen om du foretrekker filterkaffe, espresso eller begge deler.
+• Du får nå svak haptisk tilbakemelding i appen. Du kan slå den av.
+• Hvis økten utløper, er biblioteket fortsatt tilgjengelig på enheten. Fortsett å brygge og logg inn igjen når du vil synkronisere.
+• Bedre oversettelser og bedre lesbarhet med stor tekst.
 
-Feilrettinger:
-• Rettet et problem der noen brennerier viste en plassholder i stedet for logoen sin.
+Feilrettinger
+• Hvert bryggetrinn varte ett sekund for lenge. Takk til @patch-lamp for rettelsen!
+• Direkteaktiviteter blir ikke lenger hengende på skjermen når du forlater en brygging.
+• Kaffeposer forsvinner ikke lenger fra favorittene når du redigerer dem.
+• Rettet en feil som av og til gjorde at bryggenotater ikke ble lagret.
+• Oppskrifter, bønner og bryggehistorikk synkroniseres mer pålitelig mellom enheter.

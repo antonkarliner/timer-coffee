@@ -1,10 +1,21 @@
-Wat is er nieuw:
-• Je kunt Timer.Coffee nu elke maand steunen. Open het scherm Contact en kies voor ondersteuning via Aeropress, Pour-over of Chemex. Dit wordt maandelijks verlengd totdat je opzegt. Je kunt nog steeds eenmalig koffie geven. Elk recept en elke functie blijft gratis voor iedereen.
-• Steun Timer.Coffee heeft nu een eigen rij in de Hub.
+Wat is er nieuw
+• Je koffiejaar staat klaar! Stap je eigen café binnen, ontdek je zetgewoonten en kijk waar ter wereld mensen tegelijk met jou koffie zetten. Maak ook kennis met Vijg, de huiskat.
+• Wild Brews is een verzameling geïllustreerde kaarten die je hebt verdiend met koffiezetten. Open je pakje, probeer uit wat elke kaart doet en deel je favorieten. Kijk ook uit naar post van Vijg!
+• Het tabblad Bonen heeft nu twee delen. In Mijn bonen vind je alle koffie die je in huis hebt. Onder Verken kun je branderijen ontdekken, koffie bewaren voor later en je aanbevelingen verfijnen.
+• Widgets voor je beginscherm en toegangsscherm! Open je laatste recept, kijk hoeveel koffie je vandaag al hebt gezet of ga meteen aan de slag.
+• Timer.Coffee werkt nu met Siri, Spotlight en Opdrachten. Zoek recepten, bereken hoeveel koffie en water je nodig hebt en open je favoriete recepten met een zelfgekozen dosis.
+• Deel je week rechtstreeks vanuit het Brouwdagboek. Elke zetmethode heeft een eigen kleur en ook het kopje met je hoogste beoordeling staat erbij.
 
-Verbeteringen:
-• Het scherm Contact heeft een nieuwe opmerking over waarom ik Timer.Coffee maak en waar je steun voor betaalt.
-• Je kunt je abonnement beheren of aankopen herstellen via het ⋮-menu op het scherm Contact.
+Verbeteringen
+• Houd het appicoon ingedrukt om snel je laatste recept, je bonen of het Brouwdagboek te openen.
+• Geef in je smaakprofiel aan of je liever filterkoffie, espresso of allebei drinkt.
+• Je voelt nu subtiele trillingen in de app. Je kunt ze uitschakelen.
+• Als je sessie verloopt, blijft je bibliotheek op je apparaat beschikbaar. Blijf gerust koffiezetten en log opnieuw in om te synchroniseren.
+• Verbeterde vertalingen en beter leesbare tekst bij grote letters.
 
-Bugfixes:
-• Er is een probleem opgelost waarbij sommige branderijen een tijdelijke aanduiding in plaats van hun logo toonden.
+Bugfixes
+• Elke stap duurde een seconde te lang. Bedankt voor de oplossing, @patch-lamp!
+• Live activiteiten blijven niet meer in beeld als je de bereiding verlaat.
+• Een zak koffie verdwijnt niet meer uit je favorieten als je de gegevens wijzigt.
+• Een fout waardoor je notities soms niet werden opgeslagen, is verholpen.
+• Recepten, bonen en je zetgeschiedenis worden betrouwbaarder gesynchroniseerd tussen apparaten.

@@ -1,10 +1,21 @@
-Yenilikler:
-• Artık Timer.Coffee uygulamasını her ay destekleyebilirsiniz. Destek ekranını açın ve AeroPress, pour-over veya Chemex desteğini seçin. İptal edene kadar her ay yenilenir. Tek seferlik kahve seçenekleri de hâlâ mevcut. Tüm tarifler ve özellikler herkes için ücretsiz kalır.
-• Timer.Coffee uygulamasını destekle artık Merkez'de kendi satırına sahip.
+Yenilikler
+• Kahveyle geçen yılın seni bekliyor! Küçük kafene uğra, demleme alışkanlıklarını keşfet ve sen kahve demlerken dünyanın başka nerelerinde kahve demlendiğini gör. Bir de kafenin kedisi İncir’le tanış.
+• Wild Brews, kahve demlerken kazandığın resimli kartlardan oluşan bir koleksiyon. Paketini aç, her kartın neler yapabildiğini keşfet ve en sevdiklerini paylaş. İncir’den gelen mektupları da kaçırma!
+• Çekirdekler sekmesinde artık iki bölüm var. Evdeki kahvelerini Çekirdeklerim’de bulabilirsin. Keşfet’te kavurucuları inceleyebilir, kahveleri sonraya kaydedebilir ve önerilerini kendine göre ayarlayabilirsin.
+• Ana Ekran ve Kilitli Ekran için araç takımları geldi! Son tarifini aç, bugün kaç kahve demlediğini gör veya doğrudan demlemeye geç.
+• Timer.Coffee artık Siri, Spotlight ve Kestirmeler ile çalışıyor. Tarif ara, kahve ve su miktarlarını hesapla, sevdiğin tarifleri istediğin kahve dozuyla aç.
+• Demleme Günlüğü’nden haftanı paylaş. Her yöntemi ayrı bir renkte görebilir, en yüksek puanı verdiğin fincanı da gösterebilirsin.
 
-İyileştirmeler:
-• Destek ekranında Timer.Coffee uygulamasını neden geliştirdiğime ve desteğinizin neleri karşıladığına dair yeni bir not var.
-• Destek ekranındaki ⋮ menüsünden aboneliğinizi yönetebilir veya satın alımları geri yükleyebilirsiniz.
+İyileştirmeler
+• Son tarifine, çekirdeklerine ve Demleme Günlüğü’ne hızlıca ulaşmak için uygulama simgesine basılı tut.
+• Tat profilinde filtre kahveyi mi, espressoyu mu yoksa ikisini de mi sevdiğini belirtebilirsin.
+• Uygulamadaki hafif dokunsal geri bildirimi dilersen kapatabilirsin.
+• Oturumun sona erse bile arşivin cihazında kalır. Kahve demlemeye devam et, eşzamanlamak istediğinde yeniden giriş yap.
+• Çevirileri ve büyük yazıların görünümünü iyileştirdik.
 
-Hata Düzeltmeleri:
-• Bazı kahve kavurucularının logoları yerine yer tutucu göstermesi düzeltildi.
+Hata Düzeltmeleri
+• Her demleme adımı bir saniye fazla sürüyordu. Düzeltme için teşekkürler @patch-lamp!
+• Demleme ekranından çıkınca Canlı Etkinlikler artık ekranda kalmıyor.
+• Bir kahve paketini düzenlediğinde artık favori işareti kaybolmuyor.
+• Demleme notlarının bazen kaydedilmesini engelleyen hatayı düzelttik.
+• Tarifler, çekirdekler ve demleme geçmişi artık cihazlar arasında daha güvenilir şekilde eşzamanlanıyor.

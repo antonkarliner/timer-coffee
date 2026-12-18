@@ -1,10 +1,21 @@
-Nouveautés :
-• Vous pouvez désormais soutenir Timer.Coffee chaque mois. Ouvrez l’écran Support et choisissez le soutien Aeropress, Pour-over ou Chemex. Il se renouvelle chaque mois jusqu’à ce que vous l’annuliez. Les cafés ponctuels sont toujours disponibles aussi. Toutes les recettes et fonctionnalités restent gratuites pour tout le monde.
-• Soutenez Timer.Coffee dispose désormais de sa propre ligne dans le Hub.
+Nouveautés
+• Votre année en cafés vous attend ! Poussez la porte de votre petit café, découvrez vos habitudes et voyez où, dans le monde, on préparait du café en même temps que vous. Faites aussi la connaissance de Figue, le chat de la maison.
+• Au fil de vos préparations, vous avez gagné des cartes illustrées pour votre collection Wild Brews. Ouvrez votre pochette, découvrez ce que fait chaque carte et partagez vos préférées. Surveillez aussi le courrier de Figue !
+• L’onglet Grains comporte deux sections. Mes cafés regroupe les cafés que vous avez chez vous. Dans Explorer, découvrez des torréfacteurs, enregistrez des cafés pour plus tard et affinez vos recommandations.
+• Des widgets pour l’écran d’accueil et l’écran verrouillé ! Retrouvez votre dernière recette, voyez combien de cafés vous avez préparés aujourd’hui ou passez directement à la préparation.
+• Timer.Coffee fonctionne désormais avec Siri, Spotlight et Raccourcis. Trouvez des recettes, calculez les quantités d’eau et de café et ouvrez vos recettes préférées avec la dose de votre choix.
+• Partagez le bilan de votre semaine depuis le Journal de préparation. Chaque méthode a sa couleur et votre tasse la mieux notée est à l’honneur.
 
-Améliorations :
-• L’écran Support comporte une nouvelle note expliquant pourquoi je crée Timer.Coffee et ce que finance votre soutien.
-• Vous pouvez gérer votre abonnement ou restaurer les achats depuis le menu ⋮ de l’écran Support.
+Améliorations
+• Appuyez longuement sur l’icône de l’app pour accéder à votre dernière recette, à vos cafés et au Journal de préparation.
+• Indiquez dans votre profil gustatif si vous préférez le café filtre, l’espresso ou les deux.
+• Un léger retour haptique accompagne vos gestes dans l’app. Vous pouvez le désactiver.
+• Si votre session expire, votre bibliothèque reste accessible sur l’appareil. Continuez à préparer vos cafés et reconnectez-vous pour synchroniser vos données.
+• Les traductions ont été revues et le texte s’affiche mieux en gros caractères.
 
-Correctifs :
-• Correction d’un problème où certains torréfacteurs affichaient un espace réservé au lieu de leur logo.
+Correctifs
+• Chaque étape de préparation durait une seconde de trop. Merci à @patch-lamp pour la correction !
+• Les activités en direct restaient parfois à l’écran après avoir quitté la préparation. C’est corrigé.
+• Modifier un paquet de café ne le retire plus de vos favoris.
+• Les notes de préparation sont désormais bien enregistrées.
+• La synchronisation des recettes, des cafés et de l’historique entre vos appareils est plus fiable.

@@ -1,10 +1,21 @@
-Novidades:
-• Agora você pode apoiar o Timer.Coffee todos os meses. Abra a tela de Suporte e escolha o apoio Aeropress, Pour-over ou Chemex. Ele será renovado mensalmente até você cancelar. Os cafés avulsos continuam disponíveis também. Todas as receitas e recursos permanecem gratuitos para todos.
-• Apoie o Timer.Coffee agora tem sua própria linha no Hub.
+Novidades
+• Seu ano em cafés chegou! Entre na sua cafeteria, descubra seus hábitos de preparo e veja em que outros lugares do mundo havia gente fazendo café ao mesmo tempo que você. E conheça o Figo, o gato da casa.
+• Wild Brews é uma coleção de cartas ilustradas que você ganhou preparando café. Abra o pacotinho, descubra o que cada carta faz e compartilhe suas favoritas. Fique de olho nas cartas do Figo também!
+• A aba Grãos agora tem duas seções. Em Meus grãos ficam os cafés que você tem em casa. Em Descobrir, você pode conhecer torrefações, salvar cafés para depois e ajustar suas recomendações.
+• Widgets para a Tela de Início e a Tela Bloqueada! Abra sua última receita, veja quantos cafés já preparou hoje ou vá direto ao preparo.
+• O Timer.Coffee agora funciona com a Siri, o Spotlight e o app Atalhos. Encontre receitas, calcule as quantidades de água e café e abra suas receitas favoritas com a dose que quiser.
+• Compartilhe sua semana direto do Diário de Preparo. Cada método tem uma cor e a xícara que recebeu sua melhor avaliação ganha destaque.
 
-Melhorias:
-• A tela de Suporte tem uma nova nota explicando por que desenvolvo o Timer.Coffee e o que o seu apoio financia.
-• Você pode gerenciar sua assinatura ou restaurar compras pelo menu ⋮ na tela de Suporte.
+Melhorias
+• Mantenha o ícone do app pressionado para acessar sua última receita, seus grãos e o Diário de Preparo.
+• Indique no seu perfil de sabor se prefere café filtrado, espresso ou os dois.
+• Agora o app tem uma resposta tátil discreta que você pode desativar.
+• Se a sessão expirar, sua biblioteca continua disponível no aparelho. Continue preparando café e entre novamente quando quiser sincronizar os dados.
+• Melhoramos as traduções e a exibição de textos com letras maiores.
 
-Correções de bugs:
-• Corrigido um problema em que algumas torrefações exibiam um marcador de posição em vez do logotipo.
+Correções de bugs
+• Cada etapa do preparo durava um segundo a mais. Agradecemos a @patch-lamp pela correção!
+• As Atividades ao Vivo não ficam mais na tela quando você sai do preparo.
+• Editar um pacote de café não o remove mais dos favoritos.
+• Corrigimos uma falha que às vezes impedia o app de salvar as notas de preparo.
+• A sincronização de receitas, grãos e histórico entre aparelhos está mais confiável.

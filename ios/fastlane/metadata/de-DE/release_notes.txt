@@ -1,10 +1,21 @@
-Neu:
-• Du kannst Timer.Coffee jetzt jeden Monat unterstützen. Öffne den Kontakt-Bildschirm und wähle die Unterstützung für AeroPress, Pour-Over oder Chemex. Sie wird monatlich verlängert, bis du sie kündigst. Einmalige Kaffees gibt es weiterhin. Jedes Rezept und jede Funktion bleiben für alle kostenlos.
-• Unterstütze Timer.Coffee hat jetzt eine eigene Zeile im Hub.
+Neu
+• Dein Kaffeejahr ist da! Tritt in dein kleines Café ein, entdecke deine Brühgewohnheiten und finde heraus, wo auf der Welt gleichzeitig mit dir Kaffee gebrüht wurde. Und lerne Figo kennen, den Kater des Hauses.
+• Mit deinen Kaffeeabenteuern hast du dir illustrierte Karten für deine Wild Brews-Sammlung verdient. Öffne dein Päckchen, probiere aus, was die einzelnen Karten können, und teile deine Lieblinge. Halte auch Ausschau nach Post von Figo!
+• Der Tab „Bohnen“ hat jetzt zwei Bereiche. Unter „Meine Bohnen“ findest du deine Vorräte. Unter „Entdecken“ kannst du Röstereien kennenlernen, dir Kaffees merken und deine Empfehlungen verfeinern.
+• Widgets für den Home- und Sperrbildschirm! Öffne dein letztes Rezept, sieh nach, wie viele Kaffees du heute schon gebrüht hast, oder geh direkt zum Brühen.
+• Timer.Coffee funktioniert jetzt mit Siri, Spotlight und Kurzbefehlen. Finde Rezepte, berechne Kaffee- und Wassermengen und öffne deine Lieblingsrezepte mit der gewünschten Kaffeemenge.
+• Teile deinen Wochenrückblick direkt aus dem Brühtagebuch. Jede Brühmethode hat ihre eigene Farbe und deine am besten bewertete Tasse ist auch dabei.
 
-Verbesserungen:
-• Der Kontakt-Bildschirm enthält jetzt einen neuen Hinweis dazu, warum ich Timer.Coffee entwickle und wofür deine Unterstützung verwendet wird.
-• Du kannst dein Abo verwalten oder Käufe über das Menü ⋮ im Kontakt-Bildschirm wiederherstellen.
+Verbesserungen
+• Halte das App-Symbol gedrückt, um schnell zu deinem letzten Rezept, deinen Bohnen oder deinem Brühtagebuch zu gelangen.
+• Gib in deinem Geschmacksprofil an, ob du Filterkaffee, Espresso oder beides magst.
+• Die App gibt dir dezentes haptisches Feedback. Du kannst es jederzeit ausschalten.
+• Wenn deine Sitzung abläuft, bleibt deine Sammlung auf dem Gerät verfügbar. Brühe weiter und melde dich zum Synchronisieren wieder an.
+• Verbesserte Übersetzungen und bessere Lesbarkeit bei großer Schrift.
 
-Fehlerbehebungen:
-• Es wurde behoben, dass bei einigen Röstereien ein Platzhalter statt ihres Logos angezeigt wurde.
+Fehlerbehebungen
+• Jeder Brühschritt dauerte eine Sekunde zu lang. Danke an @patch-lamp für die Korrektur!
+• Live-Aktivitäten bleiben beim Verlassen des Brühvorgangs nicht mehr auf dem Bildschirm hängen.
+• Wenn du eine Packung bearbeitest, bleibt sie in deinen Favoriten.
+• Ein Fehler, durch den Brühnotizen manchmal nicht gespeichert wurden, ist behoben.
+• Rezepte, Bohnen und Brühverlauf werden zuverlässiger zwischen deinen Geräten synchronisiert.

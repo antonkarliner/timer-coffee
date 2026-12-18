@@ -1,10 +1,21 @@
-Novedades:
-• Ahora puedes apoyar a Timer.Coffee cada mes. Abre la pantalla de Soporte y elige el apoyo Aeropress, Pour-over o Chemex. Se renueva mensualmente hasta que canceles. Los cafés puntuales siguen estando disponibles. Todas las recetas y funciones siguen siendo gratuitas para todos.
-• Apoya a Timer.Coffee ahora tiene su propia fila en el Hub.
+Novedades
+• ¡Ya está aquí tu año entre cafés! Entra en tu pequeña cafetería, descubre tus hábitos y mira en qué otros rincones del mundo preparaban café al mismo tiempo que tú. Y conoce a Higo, el gato de la casa.
+• Wild Brews es una colección de cartas ilustradas que has ganado preparando café. Abre tu sobre, descubre qué hace cada carta y comparte tus favoritas. ¡Y no te pierdas las cartas de Higo!
+• La pestaña Granos tiene dos secciones. En Mis granos encontrarás los cafés que tienes en casa. En Explorar puedes descubrir tostadurías, guardar cafés para más adelante y ajustar tus recomendaciones.
+• ¡Widgets para la pantalla de inicio y la de bloqueo! Abre tu última receta, consulta cuántos cafés has preparado hoy o pasa directamente a preparar uno.
+• Timer.Coffee ya funciona con Siri, Spotlight y Atajos. Busca recetas, calcula las cantidades de agua y café y abre tus recetas favoritas con la dosis que quieras.
+• Comparte tu semana desde el Diario de preparaciones. Cada método tiene su propio color y también verás la taza que mejor has valorado.
 
-Mejoras:
-• La pantalla de Soporte tiene una nueva nota sobre por qué creo Timer.Coffee y para qué sirve tu apoyo.
-• Puedes gestionar tu suscripción o restaurar compras desde el menú ⋮ de la pantalla de Soporte.
+Mejoras
+• Mantén pulsado el icono de la app para acceder a tu última receta, tus granos y el Diario de preparaciones.
+• Indica en tu perfil de sabor si prefieres café de filtro, espresso o ambos.
+• La app ahora ofrece una respuesta háptica sutil que puedes desactivar.
+• Si caduca tu sesión, tu biblioteca sigue disponible en el dispositivo. Sigue preparando café y vuelve a iniciar sesión cuando quieras sincronizar.
+• Mejoramos las traducciones y la visualización del texto en tamaños grandes.
 
-Correcciones de errores:
-• Se corrigió un problema por el que algunas tostadurías mostraban un marcador de posición en lugar de su logotipo.
+Correcciones de errores
+• Cada paso de la preparación duraba un segundo de más. ¡Gracias a @patch-lamp por corregirlo!
+• Las actividades en directo ya no se quedan en pantalla al salir de una preparación.
+• Al editar una bolsa de café, ya no se elimina de tus favoritos.
+• Corregimos un error que a veces impedía guardar las notas de preparación.
+• La sincronización de recetas, granos e historial entre dispositivos es más fiable.
