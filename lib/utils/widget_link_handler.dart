@@ -7,7 +7,7 @@ import 'package:coffee_timer/services/onboarding_service.dart';
 import 'app_deep_link.dart';
 import 'home_tab_shortcuts.dart';
 
-/// Acts on a widget tile's link once the router can navigate (S08-16).
+/// Acts on a widget tile's link or a regular link over a pageless route.
 /// The app state hands this to its [WidgetLinkInbox] — see
 /// `lib/widgets/widget_link_observer.dart` for why the link arrives here
 /// instead of through the router's deep-link builder.
@@ -25,10 +25,9 @@ import 'home_tab_shortcuts.dart';
 ///   brew in progress is never dismissed. A page above Home that refuses
 ///   to close (`PopScope(canPop: false)`) ends the launch as Back would:
 ///   nothing is opened over the dialog the refusal raised.
-/// - A recipe link marked `source=widget` is pushed on top of whatever is
-///   there, through [navigateToRoute]; a push never unwinds the stack, so
-///   a brew under it keeps running. A marked link with no host is consumed
-///   and does nothing, and a marked link to a Home tab path is pushed —
+/// - A recipe link marked `source=widget` is resolved against the current
+///   library before pushing, so a brew under it keeps running. A marked
+///   link with no host does nothing, and one to a Home tab path is pushed —
 ///   not switched in place, as the shortcut would; the extension produces
 ///   neither.
 ///
@@ -51,6 +50,13 @@ Future<void> handleWidgetAppDeepLink(
   required Future<void> Function(String routePath, bool Function() isCurrent)
   navigateToRoute,
 }) async {
+  // Follow the same path as an ordinary deep link, but push above the
+  // protected route. Only widget links use the widget's recipe resolver.
+  final regularPath = regularRecipeLinkPath(uri);
+  if (regularPath != null) {
+    unawaited(navigateToRoute(regularPath, isCurrent));
+    return;
+  }
   if (showOnboardingForShortcutLikeLink(onboarding, router)) return;
   final recipeLink = uri.host == 'recipes' && uri.pathSegments.length == 2;
   if (recipeLink) {

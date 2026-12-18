@@ -166,6 +166,7 @@ class _AccountAppState extends State<_AccountApp> {
   @override
   Widget build(BuildContext context) => MaterialApp.router(
     routerConfig: widget.router.config(
+      navigatorObservers: () => [widget.inbox.observeRoutes()],
       deepLinkBuilder: (deepLink) async {
         widget.onRouterDeepLink?.call(deepLink.uri);
         return deepLink;
@@ -340,6 +341,55 @@ void main() {
     expect(received, hasLength(1),
         reason: 'the root-form link keeps today’s behaviour: the router '
             'gets it');
+  });
+
+  testWidgets('regular and widget links preserve a covered brew on Back', (
+    tester,
+  ) async {
+    final received = <Uri>[];
+    await start(
+      tester,
+      onboardingComplete: true,
+      onRouterDeepLink: received.add,
+    );
+    received.clear();
+    await openRecipe(tester, '107');
+    await openPagelessScreen(tester, 'brewing screen');
+    final brew = tester.element(find.text('brewing screen'));
+    final regular = Uri.parse('timercoffee://recipes/v60/105');
+    await deliver(tester, regular);
+    await deliver(tester, regular);
+    await tester.pumpAndSettle();
+    await endOfWindow(tester);
+    expect(router.current.params.getString('recipeId'), '105');
+    expect(router.stackData, hasLength(3), reason: 'one push for a double tap');
+
+    // The timer is now covered, so checking only the top route would fail.
+    await deliver(tester, _recipeLink('106'));
+    await tester.pumpAndSettle();
+    await endOfWindow(tester);
+    expect(router.current.params.getString('recipeId'), '106');
+    await deliver(
+      tester,
+      Uri.parse('https://app.timer.coffee/recipes/chemex/201'),
+    );
+    await tester.pumpAndSettle();
+    await endOfWindow(tester);
+    expect(router.current.params.getString('brewingMethodId'), 'chemex');
+    expect(router.current.params.getString('recipeId'), '201');
+    expect(received, isEmpty);
+    expect(router.stackData, hasLength(5));
+
+    for (var i = 0; i < 3; i++) {
+      await router.navigatorKey.currentState!.maybePop();
+      await tester.pumpAndSettle();
+    }
+    expect(tester.element(find.text('brewing screen')), same(brew));
+    expect(router.stackData, hasLength(2));
+    await router.navigatorKey.currentState!.maybePop();
+    await tester.pumpAndSettle();
+    expect(inbox.hasPagelessRoute, isFalse);
+    expect(router.current.params.getString('recipeId'), '107');
   });
 
   testWidgets('1. a pageless brew screen over the stack survives the Brew '

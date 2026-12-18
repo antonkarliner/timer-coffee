@@ -42,6 +42,22 @@ bool isWidgetSourceAppDeepLink(Uri uri) {
   return uri.queryParameters['source'] == 'widget';
 }
 
+/// Regular recipe links use the normal path and onboarding gate. Widget
+/// tokens must still be resolved against the current library instead.
+String? regularRecipeLinkPath(Uri uri) {
+  if (isWidgetSourceAppDeepLink(uri)) return null;
+  final appScheme = appDeepLinkSchemes.contains(uri.scheme);
+  final appLink =
+      (uri.scheme == 'https' || uri.scheme == 'http') &&
+      uri.host == 'app.timer.coffee';
+  if (!appScheme && !appLink) return null;
+  final path = appScheme && uri.host.isNotEmpty
+      ? '/${uri.host}${uri.path}'
+      : uri.path;
+  if (!RegExp(r'^/recipes/[^/]+/[^/]+/?$').hasMatch(path)) return null;
+  return uri.hasQuery ? '$path?${uri.query}' : path;
+}
+
 /// The in-app route path for a custom-scheme link written with the page in
 /// the host position, e.g. `timercoffee://taste-profile` → `/taste-profile`
 /// and `timercoffee://beans/42?x=1` → `/beans/42?x=1`.

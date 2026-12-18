@@ -28,21 +28,31 @@ class BeansExploreLink extends ChangeNotifier {
   }
 }
 
-Future<void> openBeansExplore(BuildContext context, AppDatabase db) async {
-  final router = context.router.root;
-  final link = context.read<BeansExploreLink>();
-  bool current() => db.accountScope?.isLocalLibraryActive ?? true;
+Future<void> openBeansExplore(BuildContext context, AppDatabase db) =>
+    openBeansSection(context.router.root, db, BeansSection.explore);
+
+/// A warm launch can find Beans already open on the other section.
+/// Send the nested selection only after Home is safe to show.
+Future<void> openBeansSection(
+  StackRouter router,
+  AppDatabase db,
+  BeansSection section, {
+  bool Function()? isCurrent,
+}) async {
+  bool current() =>
+      (db.accountScope?.isLocalLibraryActive ?? true) &&
+      (isCurrent?.call() ?? true);
   final handled = await showHomeTabForShortcut(
     router,
     '/beans',
     isCurrent: current,
   );
   if (!current() || router.hasPagelessTopRoute) return;
-  if (handled) {
-    if (router.stackData.lastOrNull?.name != HomeRoute.name) return;
-    link.request(db);
-  } else {
-    link.request(db);
+  if (handled && router.stackData.lastOrNull?.name != HomeRoute.name) return;
+  final context = router.navigatorKey.currentContext;
+  if (context == null || !context.mounted) return;
+  context.read<BeansExploreLink>().request(db, section: section);
+  if (!handled) {
     unawaited(
       router.push<void>(const HomeRoute(children: [CoffeeBeansRoute()])),
     );

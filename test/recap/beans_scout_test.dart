@@ -83,6 +83,85 @@ void main() {
     },
   );
 
+  Future<void> pumpBeans(
+    WidgetTester t,
+    AppDatabase db,
+    _Router router,
+    Locale locale,
+  ) async {
+    final beans = MockCoffeeBeansProvider();
+    when(beans.fetchAllDistinctRoasters()).thenAnswer((_) async => []);
+    when(beans.fetchAllDistinctOrigins()).thenAnswer((_) async => []);
+    when(beans.fetchAllCoffeeBeans()).thenAnswer((_) async => []);
+    when(beans.fetchFilteredCoffeeBeans()).thenAnswer((_) async => []);
+    when(
+      beans.fetchFilteredCoffeeBeans(isFavorite: true),
+    ).thenAnswer((_) async => []);
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider.value(value: db),
+          ChangeNotifierProvider(create: (_) => DateTimeFormatService()),
+          ChangeNotifierProvider(create: (_) => BeansExploreLink()),
+          ChangeNotifierProvider<CoffeeBeansProvider>.value(value: beans),
+          Provider<DatabaseProvider>.value(value: MockDatabaseProvider()),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router.config(),
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  for (final locale in [const Locale('en'), const Locale('ar')]) {
+    testWidgets('My Beans opens inventory on cold and warm tabs ($locale)', (
+      t,
+    ) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final router = _Router();
+      addTearDown(db.close);
+      addTearDown(router.dispose);
+      await pumpBeans(t, db, router, locale);
+      final tabs = router.innerRouterOf<TabsRouter>(HomeRoute.name)!;
+      Future<void> launch() async {
+        await openBeansSection(router, db, BeansSection.inventory);
+        await t.pumpAndSettle();
+        expect(router.stackData, hasLength(1));
+        expect(tabs.current.name, CoffeeBeansRoute.name);
+        expect(find.byType(BeansExplore), findsNothing);
+        expect(find.byType(TextField), findsOneWidget);
+      }
+
+      await launch();
+      await launch();
+      final loc = AppLocalizations.of(
+        t.element(find.byType(CoffeeBeansScreen)),
+      )!;
+      expect(loc.localeName, locale.languageCode);
+      await t.tap(find.text(loc.explore));
+      await t.pumpAndSettle();
+      expect(find.byType(BeansExplore), findsOneWidget);
+      await openBeansSection(
+        router,
+        db,
+        BeansSection.inventory,
+        isCurrent: () => false,
+      );
+      await t.pumpAndSettle();
+      expect(find.byType(BeansExplore), findsOneWidget);
+      await launch();
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(Duration.zero);
+    });
+  }
+
   for (final feather in [true, false]) {
     testWidgets(
       'Scout appears once on visible Explore (from feather $feather)',
@@ -91,37 +170,9 @@ void main() {
         final router = _Router();
         addTearDown(db.close);
         addTearDown(router.dispose);
-        final beans = MockCoffeeBeansProvider();
-        when(beans.fetchAllDistinctRoasters()).thenAnswer((_) async => []);
-        when(beans.fetchAllDistinctOrigins()).thenAnswer((_) async => []);
-        when(beans.fetchAllCoffeeBeans()).thenAnswer((_) async => []);
-        when(beans.fetchFilteredCoffeeBeans()).thenAnswer((_) async => []);
-        when(
-          beans.fetchFilteredCoffeeBeans(isFavorite: true),
-        ).thenAnswer((_) async => []);
         final album = await Album.load(db, 'en');
         await album.collect();
-        t.view.physicalSize = const Size(390, 844);
-        t.view.devicePixelRatio = 1;
-        addTearDown(t.view.reset);
-        await t.pumpWidget(
-          MultiProvider(
-            providers: [
-              Provider.value(value: db),
-              ChangeNotifierProvider(create: (_) => DateTimeFormatService()),
-              ChangeNotifierProvider(create: (_) => BeansExploreLink()),
-              ChangeNotifierProvider<CoffeeBeansProvider>.value(value: beans),
-              Provider<DatabaseProvider>.value(value: MockDatabaseProvider()),
-            ],
-            child: MaterialApp.router(
-              routerConfig: router.config(),
-              locale: const Locale('en'),
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-            ),
-          ),
-        );
-        await t.pumpAndSettle();
+        await pumpBeans(t, db, router, const Locale('en'));
         final tabs = router.innerRouterOf<TabsRouter>(HomeRoute.name)!;
         Future<void> tap(String label) async {
           final finder = find.text(label).last;

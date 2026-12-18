@@ -1164,7 +1164,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
   }
 
   void _onShortcutPrivacyChanged() {
-    if (!mounted || widget.database.accountScope?.isLocalLibraryActive == false) {
+    if (!mounted ||
+        widget.database.accountScope?.isLocalLibraryActive == false) {
       return;
     }
     ++_appShortcutsRefreshGeneration;
@@ -1245,12 +1246,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       );
       return;
     }
-    if (launch.action == DiscoveryAction.beans &&
-        await showHomeTabForShortcut(
-          router,
-          '/beans',
-          isCurrent: () => _canOpenShortcut,
-        )) {
+    if (launch.action == DiscoveryAction.beans) {
+      await _openMyBeans();
       if (mounted) record('handled');
       return;
     }
@@ -1271,6 +1268,13 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       mounted &&
       widget.database.accountScope?.isLocalLibraryActive != false &&
       !widget.appRouter.hasPagelessTopRoute;
+
+  Future<void> _openMyBeans() => openBeansSection(
+    widget.appRouter,
+    widget.database,
+    BeansSection.inventory,
+    isCurrent: () => _canOpenShortcut,
+  );
 
   /// Any change the widget snapshot reflects — a language change here; the
   /// brew, recipe and sync changes through the service's Drift table
@@ -1302,6 +1306,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     )) {
       return;
     }
+    if (routePath == '/beans') {
+      unawaited(_openMyBeans());
+      return;
+    }
     if (routePath == '/brewdiary') {
       unawaited(_handleDiscovery(const DiscoveryLaunch.launcherDiary()));
       return;
@@ -1329,10 +1337,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
     await _navigateToRoute(routePath, isCurrent: () => _canOpenShortcut);
   }
 
-  /// A widget tile's tap (S08-16), handed over by the inbox once the router
-  /// can navigate: `timercoffee://brew`, or a recipe link marked
-  /// `source=widget` (a widget's link cannot be told from any other link
-  /// with the same URL). The rules live in [handleWidgetAppDeepLink]; this
+  /// A widget tap or a regular recipe link above a protected route.
+  /// The rules live in [handleWidgetAppDeepLink]; this
   /// wrapper binds them to this account's services and router, and gives
   /// it the navigation the shortcuts use.
   Future<void> _handleWidgetLink(Uri uri) => handleWidgetAppDeepLink(
@@ -1404,7 +1410,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
         limit: limit,
         brewAgainTitle: canRepeat ? loc.brewAgain : null,
         lastRecipe: lastRecipe?.details,
-        showPersonalRecipes: _shortcutPrivacy?.supported == true &&
+        showPersonalRecipes:
+            _shortcutPrivacy?.supported == true &&
             _shortcutPrivacy?.enabled == true,
       );
     } catch (e) {
@@ -1982,7 +1989,10 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
             ],
             supportedLocales: widget.supportedLocales,
             routerConfig: widget.appRouter.config(
-              navigatorObservers: () => [AnalyticsRouteObserver()],
+              navigatorObservers: () => [
+                AnalyticsRouteObserver(),
+                widget.widgetLinkInbox.observeRoutes(),
+              ],
               // Platform links (cold and warm) pass through here first:
               // `timercoffee://taste-profile` keeps the page in the host,
               // which the matcher ignores, so it would land on Home.
@@ -1992,9 +2002,8 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
                 // The Brew tab link (from any source) and links marked
                 // source=widget never reach this builder: the observer
                 // above both apps consumes them before the router mounts
-                // and hands them to the inbox. Everything else — launcher
-                // shortcuts, notification taps, links from other apps and
-                // the web — keeps today's path.
+                // and hands them to the inbox. It also intercepts regular
+                // recipe links while a pageless route is on the stack.
                 final decision = await _completeOnboardingForInternalRoute(
                   // The builder still sees the platform's original URI.
                   _resolveAppDeepLink(deepLink.uri),

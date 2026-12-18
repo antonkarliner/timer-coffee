@@ -3,6 +3,36 @@ import 'package:coffee_timer/utils/app_deep_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('only ordinary external recipe paths use the protected push', () {
+    for (final url in [
+      'timercoffee://recipes/v60/105',
+      'timercoffee:///recipes/v60/105',
+      'timercofee://recipes/v60/105',
+      'app://recipes/v60/105',
+      'https://app.timer.coffee/recipes/v60/105',
+      'http://app.timer.coffee/recipes/v60/105',
+    ]) {
+      expect(
+        regularRecipeLinkPath(Uri.parse('$url?t=brew_later')),
+        '/recipes/v60/105?t=brew_later',
+        reason: url,
+      );
+    }
+    for (final url in [
+      'timercoffee://recipes/v60/105?source=widget',
+      'timercoffee://brew',
+      'timercoffee://?code=abc',
+      'timercoffee://settings',
+      'timercoffee://recipes/v60',
+      'timercoffee://recipes//105',
+      'timercoffee://recipes/v60/105/extra',
+      'https://other.example/recipes/v60/105',
+      '/recipes/v60/105',
+    ]) {
+      expect(regularRecipeLinkPath(Uri.parse(url)), isNull, reason: url);
+    }
+  });
+
   group('hostFormAppDeepLinkPath', () {
     test('moves the host into the path', () {
       expect(

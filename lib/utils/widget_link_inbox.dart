@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
 import 'app_logger.dart';
 
 /// Holds the widget links that arrive before anybody can act on them, and
@@ -21,6 +23,13 @@ import 'app_logger.dart';
 class WidgetLinkInbox {
   Future<void> Function(Uri uri)? _handler;
   bool _routerReady = false;
+
+  // Keep track even when a link has pushed a page above the timer.
+  // Checking only the current route would let the next link unwind it.
+  var _pageless = <Route<dynamic>>{};
+  bool get hasPagelessRoute => _pageless.any((route) => route.isActive);
+
+  NavigatorObserver observeRoutes() => _PagelessObserver(_pageless);
 
   /// Changes with every attachment: the handler above is a method tear-off,
   /// and the next account state's tear-off can equal the last one's, so
@@ -66,6 +75,7 @@ class WidgetLinkInbox {
   /// and must signal [routerReady] once that router can navigate.
   void attach(Future<void> Function(Uri uri) handler) {
     _handler = handler;
+    _pageless = {};
     _routerReady = false;
     // A new attachment starts clean: whatever the previous one was in the
     // middle of — a handling, its drop window — is not this one's.
@@ -108,6 +118,7 @@ class WidgetLinkInbox {
 
   void _clear() {
     _handler = null;
+    _pageless = {};
     _routerReady = false;
     _held = null;
     _attachment = null;
@@ -161,5 +172,17 @@ class WidgetLinkInbox {
         _window = null;
       }
     });
+  }
+}
+
+class _PagelessObserver extends NavigatorObserver {
+  _PagelessObserver(this.routes);
+
+  final Set<Route<dynamic>> routes;
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    routes.removeWhere((route) => !route.isActive);
+    if (topRoute.settings is! Page) routes.add(topRoute);
   }
 }
