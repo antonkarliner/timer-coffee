@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'diary.dart';
 import 'edition.dart';
@@ -148,9 +149,12 @@ enum RecapCue {
 /// One opt-in channel per recap route. An interrupted cue is never replayed.
 class RecapSound extends ChangeNotifier with WidgetsBindingObserver {
   RecapSound({
+    required SharedPreferences prefs,
     AudioPlayer Function()? player,
     Future<AudioSession> Function()? session,
-  }) : _createPlayer =
+  }) : _prefs = prefs,
+       _enabled = prefs.getBool(_soundKey) ?? false,
+       _createPlayer =
            player ?? (() => AudioPlayer(handleInterruptions: false)),
        _session = session ?? (() => AudioSession.instance) {
     final binding = WidgetsBinding.instance;
@@ -160,12 +164,14 @@ class RecapSound extends ChangeNotifier with WidgetsBindingObserver {
         binding.lifecycleState == AppLifecycleState.resumed;
   }
 
+  static const _soundKey = 'wildBrews.soundEnabled';
+  final SharedPreferences _prefs;
   final AudioPlayer Function() _createPlayer;
   final Future<AudioSession> Function() _session;
   AudioPlayer? _player;
   StreamSubscription<AudioInterruptionEvent>? _interruptions;
   StreamSubscription<void>? _unplug;
-  bool _enabled = false, _disposed = false, _interrupted = false;
+  bool _enabled, _disposed = false, _interrupted = false;
   late bool _foreground;
   int _revision = 0;
   Future<void> _pending = Future.value();
@@ -176,6 +182,7 @@ class RecapSound extends ChangeNotifier with WidgetsBindingObserver {
   void toggle() {
     if (_disposed) return;
     _enabled = !_enabled;
+    unawaited(_savePreference(_enabled));
     if (enabled) {
       // A permanent focus loss may never emit an end event. A deliberate
       // opt-in can request audio focus again, but an app resume cannot.
@@ -185,6 +192,14 @@ class RecapSound extends ChangeNotifier with WidgetsBindingObserver {
       stop();
     }
     notifyListeners();
+  }
+
+  Future<void> _savePreference(bool enabled) async {
+    try {
+      await _prefs.setBool(_soundKey, enabled);
+    } catch (error) {
+      debugPrint('Could not save Wild Brews sound preference ($error)');
+    }
   }
 
   @override

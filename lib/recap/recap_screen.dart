@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_router.gr.dart';
 import '../database/database.dart';
@@ -41,6 +42,7 @@ class RecapScreen extends StatefulWidget {
 class _RecapScreenState extends State<RecapScreen> {
   _Room room = _Room.cafe;
   late Future<Album> future;
+  late SharedPreferences _prefs;
   AppDatabase? db;
   StreamSubscription<Set<TableUpdate>>? _resets;
   bool busy = false;
@@ -94,6 +96,7 @@ class _RecapScreenState extends State<RecapScreen> {
       db,
       Localizations.localeOf(context).languageCode,
     );
+    _prefs = await SharedPreferences.getInstance();
     if (!mounted || db != this.db || !a.active) return a;
     if (mounted && db == this.db) {
       room = widget.reservation && a.booking != null
@@ -138,7 +141,7 @@ class _RecapScreenState extends State<RecapScreen> {
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
     key: ObjectKey(db),
-    create: (_) => RecapSound(),
+    create: (_) => RecapSound(prefs: _prefs),
     child: _rooms(context),
   );
 

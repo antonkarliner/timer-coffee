@@ -1,6 +1,6 @@
 # Privacy Policy for Timer.Coffee
 
-Last Updated: 18.12.2026
+Last Updated: 19.12.2026
 
 1. INTRODUCTION
 
@@ -71,6 +71,7 @@ This is the core data of the product. We store it so the app can remember your b
 - Roaster suggestions, if you choose to help add a roaster that is not yet in our database. When you submit a roaster's website (and optionally its Instagram handle or city) from a bean you logged, we store that suggestion linked to your account, which may be anonymous, and use it to verify the roaster and add it to our shared roaster catalog. The website you submit may be fetched and analyzed by our systems and third-party AI providers as part of that review. Please do not submit information you do not want used for this purpose.
 - Roaster page error reports, if you choose to report a problem with a roaster's page (for example a wrong city, a broken website, or a business that has closed). We store the kind of problem you picked, any corrected value and details you type, which roaster page it concerns, and a link to your account, which may be anonymous, so we can review the report and correct the page. When you report from our website instead of the app, no account is linked, and we store an email address only if you choose to give one so we can follow up. Please do not include personal information in the details.
 - Roaster page claim requests, if you ask on our website to manage a roaster's page. We store the name, role, work email address, and optional message you submit, together with the roaster page you asked about, and use them to verify that you represent the business, to contact you about your request, and, if it is approved, to set up your roaster account. Our website's report and claim forms use Cloudflare Turnstile to block automated abuse; Cloudflare processes technical information about your browser for this check.
+- Your device remembers whether you turned sound on or off in Wild Brews. This setting stays on your device and applies across accounts.
 - Your device remembers when you saw the tenth-brew thank-you, when to show support requests again after dismissal, and whether you indicated you already support the app. These preferences stay on your device and are not linked to your account.
 - Whether you have made an in-app purchase in this app (a one-time tip or monthly support), stored as a single yes/no value on your device so the app can recognize you as a supporter. It is not synced to your account and holds no payment details; the payment is processed by Apple.
 

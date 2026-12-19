@@ -16,6 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'story_test.dart' show harness;
 
 class _Recorder extends RecapSound {
+  _Recorder({required super.prefs});
+
   final cues = <RecapCue>[];
   int stops = 0;
   @override
@@ -69,7 +71,7 @@ void main() {
         if (shelf) (id: 'bag', at: DateTime(2026, 5), roaster: 'Sample'),
       ], DateTime(2027));
       final album = Album(db, diary, {}, {}, {}, false);
-      final sound = _Recorder();
+      final sound = _Recorder(prefs: await SharedPreferences.getInstance());
       addTearDown(sound.dispose);
       await t.pumpWidget(
         harness(
@@ -118,7 +120,7 @@ void main() {
       {},
       false,
     );
-    final sound = _Recorder();
+    final sound = _Recorder(prefs: await SharedPreferences.getInstance());
     addTearDown(sound.dispose);
     Future<void> start(Widget child) async {
       await t.pumpWidget(

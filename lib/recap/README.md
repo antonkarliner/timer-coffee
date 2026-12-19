@@ -101,12 +101,12 @@ Omit this flag from production builds.
 
 ## Sound and abilities
 
-Each visit starts muted with a labelled sound prompt. Café scenes wait
+The first visit starts muted. While muted, the café shows a labelled sound prompt. Café scenes wait
 for input and omit Pause. The sound button in the café, pack and album
 controls a single `RecapSound` for the route. Starting a new cue replaces
 the previous one. Muting, pausing the café, backgrounding, interruptions
-and leaving the route stop playback. The sound choice is local to the
-visit. No setting or event is uploaded. The [sound credits](../../tool/recap/SOUNDS.md)
+and leaving the route stop playback. The device or browser remembers the sound choice across
+visits. Restoring it does not play the bell. No setting or event is uploaded. The [sound credits](../../tool/recap/SOUNDS.md)
 list the CC0 sources for all 65 clips. With Python 3, NumPy and FFmpeg on PATH, run
 `python3 tool/recap/chimes.py --download --preview` to rebuild the WAVs
 and listen to `artifacts/cafe-sounds-v4.wav`.

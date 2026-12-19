@@ -330,6 +330,7 @@ void main() {
   ) async {
     final player = _Player();
     final sound = RecapSound(
+      prefs: await SharedPreferences.getInstance(),
       player: () => player,
       session: () async => _Session(),
     );

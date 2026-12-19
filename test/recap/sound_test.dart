@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Session extends Fake implements AudioSession {
   final interruptions = StreamController<AudioInterruptionEvent>.broadcast(
@@ -154,11 +155,20 @@ void main() {
     late RecapSound sound;
     Future<void> settle() => Future<void>.delayed(Duration.zero);
 
-    setUp(() {
+    late SharedPreferences prefs;
+    RecapSound visit() => RecapSound(
+      prefs: prefs,
+      player: () => player,
+      session: () async => session,
+    );
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       session = _Session();
       player = _Player();
-      sound = RecapSound(player: () => player, session: () async => session);
+      sound = visit();
     });
 
     tearDown(() async {
@@ -166,6 +176,26 @@ void main() {
       await session.interruptions.close();
       await session.unplug.close();
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+
+    test('new visits restore both choices without ringing the bell', () async {
+      expect(sound.enabled, isFalse);
+      sound.toggle();
+      sound.dispose();
+      await prefs.reload();
+      sound = visit();
+      await settle();
+      expect(sound.enabled, isTrue);
+      expect(player.played, isEmpty);
+      sound.play(RecapCue.toast);
+      await settle();
+      expect(player.played, [RecapCue.toast.asset]);
+
+      sound.toggle();
+      sound.dispose();
+      await prefs.reload();
+      sound = visit();
+      expect(sound.enabled, isFalse);
     });
 
     test(
