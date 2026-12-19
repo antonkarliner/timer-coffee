@@ -342,6 +342,41 @@ void main() {
     );
   });
 
+  testWidgets('picker chevrons stay centered on the value above a subtitle', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      for (final (title, value) in [
+        ('Brew style', 'Auto'),
+        ('Colombia', 'Adjust'),
+        ('Style', 'Manual choice'),
+        ('Datumsformat', 'Automatisch'),
+      ]) {
+        await tester.pumpWidget(
+          _app(
+            Directionality(
+              textDirection: direction,
+              child: SizedBox(
+                width: 393,
+                child: SettingsValueRow(
+                  identifier: 'picker',
+                  title: title,
+                  value: value,
+                  subtitle: 'A two-line\nexplanation',
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        final icon = tester.getCenter(find.byIcon(Icons.unfold_more));
+        final label = tester.getCenter(find.text(value));
+        expect(icon.dy, closeTo(label.dy, 0.5), reason: '$value, $direction');
+        expect(icon.dx > label.dx, direction == TextDirection.ltr);
+      }
+    }
+  });
+
   testWidgets('value row supports intrinsic height and width', (tester) async {
     await tester.pumpWidget(
       _app(

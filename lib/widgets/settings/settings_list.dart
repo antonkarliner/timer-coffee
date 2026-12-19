@@ -265,18 +265,28 @@ class SettingsValueRow extends StatelessWidget {
         title: _TitleValueLayout(
           textDirection: Directionality.of(context),
           title: Text(title),
-          value: Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
-            style: AppTextStyles.body.copyWith(
-              color: enabled ? colorScheme.onSurfaceVariant : null,
-            ),
+          // ListTile.trailing would center the icon across the subtitle too.
+          value: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: AppSpacing.base,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: AppTextStyles.body.copyWith(
+                    color: enabled ? colorScheme.onSurfaceVariant : null,
+                  ),
+                ),
+              ),
+              const Icon(Icons.unfold_more, size: AppIconSize.medium),
+            ],
           ),
         ),
         subtitle: subtitle,
-        trailing: const Icon(Icons.unfold_more, size: AppIconSize.medium),
         onTap: onTap,
         enabled: enabled,
       ),
@@ -348,16 +358,22 @@ class _RenderTitleValueLayout extends RenderBox
     return BoxConstraints(maxWidth: maxWidth, maxHeight: constraints.maxHeight);
   }
 
+  // Split the text space evenly, then give the value its icon and gap.
+  double _valueWidthLimit(double width) {
+    const iconSpace = AppIconSize.medium + AppSpacing.base;
+    return (width - iconSpace) / 2 + iconSpace;
+  }
+
   // Keep the normal half-width cap unless it breaks a word. The title may
   // borrow space from a short value as before.
   bool _stack(double width) {
     if (!width.isFinite) return false;
-    final half = width / 2;
-    return _value.getMinIntrinsicWidth(double.infinity) > half ||
+    final limit = _valueWidthLimit(width);
+    return _value.getMinIntrinsicWidth(double.infinity) > limit ||
         _title.getMinIntrinsicWidth(double.infinity) >
             width -
                 _gap -
-                math.min(half, _value.getMaxIntrinsicWidth(double.infinity));
+                math.min(limit, _value.getMaxIntrinsicWidth(double.infinity));
   }
 
   ({
@@ -370,10 +386,12 @@ class _RenderTitleValueLayout extends RenderBox
   _measure(BoxConstraints constraints, {required bool dry}) {
     final boundedWidth = constraints.hasBoundedWidth;
     final stacked = _stack(constraints.maxWidth);
-    final valueMaxWidth = stacked
-        ? constraints.maxWidth
-        : constraints.maxWidth / 2;
-    final valueConstraints = _childConstraints(valueMaxWidth, constraints);
+    final valueConstraints = stacked
+        ? constraints.loosen().tighten(width: constraints.maxWidth)
+        : _childConstraints(
+            _valueWidthLimit(constraints.maxWidth),
+            constraints,
+          );
     final valueSize = dry
         ? _value.getDryLayout(valueConstraints)
         : (_value..layout(valueConstraints, parentUsesSize: true)).size;
@@ -505,7 +523,7 @@ class _RenderTitleValueLayout extends RenderBox
       return titleHeight > valueHeight ? titleHeight : valueHeight;
     }
 
-    final valueWidth = width / 2;
+    final valueWidth = _valueWidthLimit(width);
     final measuredValueWidth = maximum
         ? _value.getMaxIntrinsicWidth(double.infinity).clamp(0.0, valueWidth)
         : _value.getMinIntrinsicWidth(double.infinity).clamp(0.0, valueWidth);
