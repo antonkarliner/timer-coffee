@@ -65,7 +65,12 @@ class RecipeImportSharingService {
       }
       if (localRecipe != null &&
           (!validatedId.startsWith('usr-') ||
-              ownsUserRecipe(validatedId, localRecipe.vendorId, owner))) {
+              canUseLocalRecipe(
+                database,
+                validatedId,
+                localRecipe.vendorId,
+                owner,
+              ))) {
         return RecipeImportResult(newRecipeId: validatedId);
       }
       if (!validatedId.startsWith('usr-')) {

@@ -54,7 +54,10 @@ class PersonalRecipeDiscovery extends ChangeNotifier {
   // A local ID embeds the account UUID and may encode the import source.
   // Stable across edits and cold launches, without a second ID mapping table.
   static String identifier(AppDatabase db, String recipeId) {
-    final key = jsonEncode([db.accountScope!.partitionId, recipeId]);
+    final key = jsonEncode([
+      db.accountScope!.isShared ? 'device' : db.accountScope!.partitionId,
+      recipeId,
+    ]);
     return 'p_${sha256.convert(utf8.encode(key))}';
   }
 

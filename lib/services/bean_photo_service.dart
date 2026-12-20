@@ -26,7 +26,7 @@ class BeanPhotoService {
   factory BeanPhotoService.forDatabase(AppDatabase db) {
     final scope = db.accountScope;
     if (scope != null) {
-      return BeanPhotoService(scope.client, () => scope.currentUser);
+      return BeanPhotoService(scope.client, () => scope.syncUser);
     }
     final client = Supabase.instance.client;
     return BeanPhotoService(client, () => client.auth.currentUser);

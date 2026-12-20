@@ -23,6 +23,9 @@ void main() {
   final cloud = <Map<String, dynamic>>[];
   final patches = <Map<String, dynamic>>[];
   var failPatch = false;
+  var rejectSave = false;
+  var saves = 0;
+  var deleted = false;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -30,6 +33,9 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     signedIn = true;
     failPatch = false;
+    rejectSave = false;
+    saves = 0;
+    deleted = false;
     cloud.clear();
     patches.clear();
     preference = {
@@ -47,6 +53,8 @@ void main() {
     final q = request.url.queryParameters;
     switch (request.url.pathSegments.last) {
       case 'save_recipe_revision':
+        saves++;
+        if (rejectSave) return false;
         final snapshot = jsonDecode(request.body)['p_snapshot'];
         cloud.add({
           ...snapshot['recipe'] as Map<String, dynamic>,
@@ -65,7 +73,11 @@ void main() {
         });
         return true;
       case 'user_recipes':
-        if (q['is_deleted'] == 'eq.true') return [];
+        if (q['is_deleted'] == 'eq.true') {
+          return [
+            if (deleted) {'id': recipeId},
+          ];
+        }
         final cutoff = q['last_modified']?.substring(3);
         return [
           for (final row in cloud)
@@ -146,6 +158,64 @@ void main() {
     expect(recipe.isFavorite, isTrue);
   }
 
+  for (final modified in [DateTime.utc(2020), null]) {
+    test(
+      'recovered private recipe ($modified) retries and syncs once across devices',
+      () async {
+        await device('A', (db) async {
+          final sync = DatabaseProvider(db);
+          await sync.syncUserRecipes(owner);
+          expect(await sync.getLastRecipeSyncTimestamp(), isNotNull);
+          await addRecipe(db);
+          await db.recipesDao.updateRecipe(
+            recipeId,
+            RecipesCompanion(lastModified: Value(modified)),
+          );
+          rejectSave = true;
+          await sync.syncUserRecipes(owner);
+          expect(saves, 1);
+          expect(cloud, isEmpty);
+        });
+        rejectSave = false;
+        await device('A', (db) async {
+          final sync = DatabaseProvider(db);
+          await sync.syncUserRecipes(owner);
+          await sync.syncUserRecipes(owner);
+          expect(saves, 2);
+          expect(cloud.single['last_modified'], modified?.toIso8601String());
+          expect(cloud.single['ispublic'], false);
+        });
+        await device('B', (db) async {
+          await addRecipe(db);
+          await db.recipesDao.deleteRecipe(recipeId);
+          await DatabaseProvider(db).syncUserRecipes(owner);
+          expect((await db.select(db.recipes).getSingle()).id, recipeId);
+          expect((await db.select(db.steps).getSingle()).description, 'Pour');
+          expect(
+            (await db.select(db.recipeLocalizations).getSingle()).name,
+            'My private recipe',
+          );
+        });
+      },
+    );
+  }
+
+  test('a cloud deletion wins over an older recovered recipe', () async {
+    await device('A', (db) async {
+      final sync = DatabaseProvider(db);
+      await sync.syncUserRecipes(owner);
+      await addRecipe(db);
+      await db.recipesDao.updateRecipe(
+        recipeId,
+        RecipesCompanion(lastModified: Value(DateTime.utc(2020))),
+      );
+      deleted = true;
+      await sync.syncUserRecipes(owner);
+      expect(saves, 0);
+      expect((await db.select(db.recipes).getSingle()).isDeleted, isTrue);
+    });
+  });
+
   test(
     'a three-hour late private upload restores after B already synced',
     () async {
@@ -197,6 +267,9 @@ void main() {
         expect(preference['custom_coffee_amount'], 25);
       });
       failPatch = false;
+      rejectSave = false;
+      saves = 0;
+      deleted = false;
       await device('A', (db) async {
         final sync = DatabaseProvider(db);
         await sync.syncUserRecipes(owner);

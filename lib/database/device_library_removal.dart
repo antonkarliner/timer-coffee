@@ -9,13 +9,16 @@ import '../utils/diary_revision.dart';
 import 'account_data_store.dart';
 import 'extensions.dart';
 
-const _removalPrefix = 'removeLocalLibrary.';
+const _oldRemovalPrefix = 'removeLocalLibrary.';
 // The auth listener and the sign-out button can both finish the same request.
 final _activeRemovals = Expando<Map<String, Future<void>>>();
 
 /// The SDK can deliver signedOut, rebuild the app, or lose the process between
 /// the user's confirmation and local cleanup. Persist the selected owner first.
 extension DeviceLibraryRemoval on AccountDataStore {
+  String get _removalPrefix =>
+      sharedLibrary == null ? _oldRemovalPrefix : 'removeSharedLibrary.';
+
   Future<int> libraryRemovalSummary(String ownerId) async {
     if (currentUserId != ownerId) throw StateError('Account changed');
     final db = openAccount(ownerId);
@@ -32,6 +35,8 @@ extension DeviceLibraryRemoval on AccountDataStore {
   /// Read-only preflight. A failed check leaves the general loss warning in
   /// place. Matching cloud revision and deletion state are both required.
   Future<int?> unconfirmedLibraryRecords(String ownerId) async {
+    // Even the read-only check sends the local record IDs to the account.
+    if (sharedLibrary?.allows(ownerId) == false) return null;
     final db = openAccount(ownerId);
     final client = db.accountScope?.client;
     if (currentUserId != ownerId || client == null) return null;
@@ -150,6 +155,23 @@ extension DeviceLibraryRemoval on AccountDataStore {
   }
 
   Future<void> resumePendingLibraryRemovals() async {
+    if (sharedLibrary != null &&
+        prefs.getKeys().any((k) => k.startsWith(_oldRemovalPrefix))) {
+      // A confirmation from an older app only authorizes removal from that
+      // account file. It must never be applied to the new shared library.
+      final previous = AccountDataStore(
+        auth: auth,
+        prefs: prefs,
+        supabaseUrl: supabaseUrl,
+        supabaseKey: supabaseKey,
+      );
+      try {
+        await previous.resumePendingLibraryRemovals();
+      } finally {
+        await previous.closeDatabases();
+        previous.dispose();
+      }
+    }
     await LocalNotificationSchedulerService.instance.releaseInactiveLibrary(
       prefs,
       localOwnerId,
@@ -177,7 +199,7 @@ extension DeviceLibraryRemoval on AccountDataStore {
     if (ownerId == currentUserId) throw StateError('Sign out before removal');
     final db = openAccount(ownerId);
     await LocalNotificationSchedulerService.instance.forgetLibrary(prefs, db);
-    // Operate on this account's partition only. Keep bundled recipes and the
+    // Clear the confirmed file only. Keep bundled recipes and the
     // migration ledger, which prevents previously adopted rows reappearing.
     await db.transaction(() async {
       await db.delete(db.userStats).go();

@@ -54,7 +54,7 @@ class AlbumSync {
     return s != null &&
         s.isLocalLibraryActive &&
         s.isActive &&
-        s.currentUser?.isAnonymous == false;
+        s.syncUser?.isAnonymous == false;
   }
 
   static Future<bool> run(AppDatabase db, {bool refresh = false}) {

@@ -42,7 +42,9 @@ class DiscoveryDestinations {
                       r.isImported.equals(false) &
                       r.importId.isNull() &
                       r.originalAuthorId.isNull();
-                  final library = r.vendorId.equals('usr-$owner');
+                  final library = db.accountScope?.isShared == true
+                      ? r.id.like('usr-%')
+                      : r.vendorId.equals('usr-$owner');
                   final live = r.isDeleted.equals(false);
                   if (method) {
                     return live &
@@ -68,7 +70,7 @@ class DiscoveryDestinations {
           } else {
             if (owner == null ||
                 personal?.ownerFor(db) != owner ||
-                !ownsUserRecipe(recipe.id, recipe.vendorId, owner) ||
+                !canUseLocalRecipe(db, recipe.id, recipe.vendorId, owner) ||
                 !SystemDiscovery.validMethod(recipe.brewingMethodId) ||
                 (!method &&
                     PersonalRecipeDiscovery.identifier(db, recipe.id) != id)) {
@@ -115,13 +117,17 @@ class DiscoveryDestinations {
         await (db.select(db.recipes)..where(
               (r) =>
                   r.isDeleted.equals(false) &
-                  (opaque ? r.vendorId.equals('usr-$owner') : r.id.equals(id)),
+                  (opaque
+                      ? (db.accountScope?.isShared == true
+                            ? r.id.like('usr-%')
+                            : r.vendorId.equals('usr-$owner'))
+                      : r.id.equals(id)),
             ))
             .get();
     if (db.accountScope?.isLocalLibraryActive == false) return null;
     for (final recipe in rows) {
       if (opaque) {
-        if (!ownsUserRecipe(recipe.id, recipe.vendorId, owner) ||
+        if (!canUseLocalRecipe(db, recipe.id, recipe.vendorId, owner) ||
             PersonalRecipeDiscovery.identifier(db, recipe.id) != id) {
           continue;
         }
@@ -149,6 +155,8 @@ class DiscoveryDestinations {
         (recipes.vendorId.isNull() | recipes.vendorId.like('usr-%').not());
     final eligible = owner == null
         ? nonPersonal
+        : db.accountScope?.isShared == true
+        ? nonPersonal | recipes.id.like('usr-%')
         : nonPersonal |
               (recipes.vendorId.equals('usr-$owner') &
                   recipes.id.like('usr-$owner-%'));
@@ -173,7 +181,7 @@ class DiscoveryDestinations {
     final brew = row.readTable(stats);
     final recipe = row.readTable(recipes);
     if (recipe.id.startsWith('usr-') &&
-        !ownsUserRecipe(recipe.id, recipe.vendorId, owner)) {
+        !canUseLocalRecipe(db, recipe.id, recipe.vendorId, owner)) {
       return null;
     }
     int? validPosition(int position) =>

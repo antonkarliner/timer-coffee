@@ -332,7 +332,12 @@ class _RecipeCreationScreenState extends State<RecipeCreationScreen>
     final recipe = widget.recipe;
     return recipe != null &&
         !recipe.isImported &&
-        ownsUserRecipe(recipe.id, recipe.vendorId, _libraryOwner);
+        canUseLocalRecipe(
+          context.read<AppDatabase?>(),
+          recipe.id,
+          recipe.vendorId,
+          _libraryOwner,
+        );
   }
 
   /// Returns true when the user chose to save without converting the

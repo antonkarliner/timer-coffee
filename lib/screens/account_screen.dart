@@ -629,6 +629,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       final choice = await showDeviceSignOutOptions(
         context,
+        shared: store.sharedLibrary != null,
         countUnconfirmed: () async {
           try {
             return await store.unconfirmedLibraryRecords(owner);

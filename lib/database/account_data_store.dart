@@ -17,6 +17,7 @@ import '../services/auth/project_session_storage.dart';
 import 'device_library_removal.dart';
 import 'account_database_scope.dart';
 import 'database.dart';
+import 'shared_device_library.dart';
 
 /// Owns the databases for this running installation. A database and its
 /// providers stay bound to their original account even during an auth change.
@@ -26,11 +27,34 @@ class AccountDataStore extends ChangeNotifier {
     required this.prefs,
     required this.supabaseUrl,
     required this.supabaseKey,
+    this.sharedLibrary,
     AppDatabase Function(AccountDatabaseScope)? databaseFactory,
     AppDatabase Function()? legacyDatabaseFactory,
   }) : _databaseFactory = databaseFactory ?? _openDatabase,
        _legacyDatabaseFactory =
            legacyDatabaseFactory ?? AppDatabase.withDefault;
+
+  final SharedDeviceLibrary? sharedLibrary;
+  int _libraryRevision = 0;
+  int get libraryRevision => _libraryRevision;
+  bool get needsLibraryTransfer {
+    final user = auth.currentSession?.user;
+    return sharedLibrary != null &&
+        user != null &&
+        !user.isAnonymous &&
+        sharedLibrary!.needsTransfer(user.id);
+  }
+
+  Future<void> confirmLibraryTransfer(String destination) async {
+    bool active() =>
+        currentUserId == destination &&
+        auth.currentSession?.user.isAnonymous == false &&
+        _departure == null;
+    if (!active() || !needsLibraryTransfer) throw StateError('Account changed');
+    await sharedLibrary!.confirm(openAccount(destination), destination, active);
+    _libraryRevision++;
+    notifyListeners();
+  }
 
   final GoTrueClient auth;
   final SharedPreferences prefs;
@@ -147,6 +171,13 @@ class AccountDataStore extends ChangeNotifier {
   Future<void> observeAuthState() async {
     final user = auth.currentSession?.user;
     final writes = <Future<bool>>[];
+    if (sharedLibrary != null) {
+      await sharedLibrary!.observeAccount(
+        user == null || user.isAnonymous ? null : user.id,
+        _rememberedOwner ?? prefs.getString(_interruptedKey),
+      );
+      if (currentUserId != user?.id) return;
+    }
     if (user == null) {
       final departing = _departure;
       if (departing != null) {
@@ -194,6 +225,15 @@ class AccountDataStore extends ChangeNotifier {
     if ((await Future.wait(writes)).contains(false)) {
       throw StateError('Could not persist library selection');
     }
+    // Reconnecting to an already mounted library does not rebuild the app.
+    if (sharedLibrary != null &&
+        user != null &&
+        !user.isAnonymous &&
+        currentUserId == user.id &&
+        _departure == null) {
+      final db = _databases[AccountDatabaseScope.userPartition(user.id)];
+      if (db != null) await sharedLibrary!.resumeSync(db);
+    }
     notifyListeners();
   }
 
@@ -206,6 +246,7 @@ class AccountDataStore extends ChangeNotifier {
     )) {
       throw StateError('Could not persist sign-out intent');
     }
+    sharedLibrary?.pause();
     _libraryNotices.remove(owner);
     _observedDeparture = false;
     if ((await Future.wait([
@@ -223,11 +264,18 @@ class AccountDataStore extends ChangeNotifier {
     await observeAuthState();
   }
 
-  AppDatabase openAccount(String userId) => _open('user:$userId', userId);
+  AppDatabase openAccount(String userId) =>
+      _open(AccountDatabaseScope.userPartition(userId), userId);
 
   Future<AppDatabase> openCurrent() async {
     await resumePendingLibraryRemovals();
     await observeAuthState();
+    if (sharedLibrary != null) {
+      final id = localOwnerId;
+      final db = id == null ? _open('device', null) : openAccount(id);
+      await sharedLibrary!.prepare(db);
+      return db;
+    }
     final user = auth.currentSession?.user;
     if (user != null) {
       if (user.isAnonymous) {
@@ -300,6 +348,7 @@ class AccountDataStore extends ChangeNotifier {
     final user = result.user;
     // The bounded startup wait can expire while guest creation is in flight.
     // At that point the app may have opened an offline partition already.
+    if (sharedLibrary != null) return;
     final offlinePartition = prefs.getString(_offlineKey);
     if (user == null ||
         !user.isAnonymous ||
@@ -397,6 +446,7 @@ class AccountDataStore extends ChangeNotifier {
       );
 
   Future<void> _finishOfflineSignIn(String destination) async {
+    if (sharedLibrary != null) return;
     final partition = prefs.getString(_offlineSignInKey);
     if (currentUserId != destination) return;
     if (partition != null &&
@@ -442,13 +492,27 @@ class AccountDataStore extends ChangeNotifier {
             supabaseUrl: supabaseUrl,
             supabaseKey: supabaseKey,
             currentSession: () => auth.currentSession,
-            localPartitionIsActive: () => userId == null
+            librarySyncAllowed: sharedLibrary == null
+                ? null
+                : () => sharedLibrary!.allows(userId) && _departure == null,
+            localPartitionIsActive: () => sharedLibrary != null
+                ? localOwnerId == userId
+                : userId == null
                 ? localOwnerId == null &&
                       prefs.getString(_offlineKey) == partitionId
                 : localOwnerId == userId,
           ),
         ),
       );
+
+  /// Close a temporary store after completing pre-upgrade removal requests.
+  Future<void> closeDatabases() async {
+    for (final db in _databases.values) {
+      await db.close();
+      await db.accountScope?.client.dispose();
+    }
+    _databases.clear();
+  }
 
   /// The old database has no owners for beans, brews or recipe preferences.
   /// Keep their original file intact and recover only explicitly owned recipes.
@@ -508,7 +572,7 @@ class AccountDataStore extends ChangeNotifier {
     String sourceUserId,
     String destinationUserId,
   ) async {
-    if (sourceUserId == destinationUserId) return;
+    if (sharedLibrary != null || sourceUserId == destinationUserId) return;
     final pendingKey = '$_verifiedHandoffPrefix$sourceUserId';
     if (prefs.containsKey('accountDataMigrated.$sourceUserId')) return;
     final pendingDestination = prefs.getString(pendingKey);

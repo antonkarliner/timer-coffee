@@ -11,6 +11,7 @@ enum DeviceSignOut { keep, remove }
 Future<DeviceSignOut?> showDeviceSignOutOptions(
   BuildContext context, {
   required Future<int> Function()? countRecords,
+  bool shared = false,
   Future<int?> Function()? countUnconfirmed,
 }) async {
   final l10n = AppLocalizations.of(context)!;
@@ -27,7 +28,7 @@ Future<DeviceSignOut?> showDeviceSignOutOptions(
           children: [
             Text(l10n.signOut, style: AppTextStyles.title),
             const SizedBox(height: AppSpacing.sm),
-            Text(l10n.libraryKeepOnSignOut),
+            Text(shared ? l10n.librarySharedNotice : l10n.libraryKeepOnSignOut),
             const SizedBox(height: AppSpacing.base),
             AppElevatedButton(
               label: l10n.signOut,
@@ -55,7 +56,9 @@ Future<DeviceSignOut?> showDeviceSignOutOptions(
   if (!context.mounted) return null;
   final unconfirmed = await countUnconfirmed?.call();
   if (!context.mounted) return null;
-  final warning = l10n.libraryRemoveWarning(count);
+  final warning = shared
+      ? l10n.librarySharedRemoval(count)
+      : l10n.libraryRemoveWarning(count);
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (_) => ConfirmDeleteDialog(

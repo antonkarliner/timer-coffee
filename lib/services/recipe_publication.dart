@@ -15,6 +15,17 @@ bool ownsUserRecipe(String id, String? vendorId, String? userId) =>
     vendorId == 'usr-$userId' &&
     id.startsWith('usr-$userId-');
 
+bool canUseLocalRecipe(
+  AppDatabase? db,
+  String id,
+  String? vendor,
+  String? owner,
+) =>
+    ownsUserRecipe(id, vendor, owner) ||
+    (owner != null &&
+        db?.accountScope?.isShared == true &&
+        id.startsWith('usr-'));
+
 String? localRecipeOwner(AppDatabase? db, String? userId) {
   final scope = db?.accountScope;
   if (scope == null) return userId;
@@ -121,7 +132,7 @@ Future<void> syncPendingRecipeDeletion(
   final key = pendingRecipeDeletionKey(owner, id);
   void checkOwner() {
     final scope = db.accountScope;
-    final user = scope == null ? client.auth.currentUser : scope.currentUser;
+    final user = scope == null ? client.auth.currentUser : scope.syncUser;
     if (user == null ||
         user.isAnonymous ||
         user.id != owner ||
@@ -214,7 +225,7 @@ Future<bool> confirmRecipeWithdrawal(
 ) async {
   User? currentUser() => db.accountScope == null
       ? client.auth.currentUser
-      : db.accountScope!.currentUser;
+      : db.accountScope!.syncUser;
   if (currentUser()?.id != userId || !recipeId.startsWith('usr-$userId-')) {
     return false;
   }

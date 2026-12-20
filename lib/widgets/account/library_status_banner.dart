@@ -25,6 +25,9 @@ class LibraryStatusBanner extends StatelessWidget {
   static bool isVisible(AccountDataStore? store, {bool onHome = false}) {
     if (store == null) return false;
     if (store.needsSignIn) return !onHome || store.showInterruptionBanner;
+    if (store.sharedLibrary != null) {
+      return store.needsAccountSelection || store.needsLibraryTransfer;
+    }
     return store.needsAccountSelection ||
         store.canRestorePreviousGuest ||
         (store.interruptedOwnerId != null &&
@@ -40,12 +43,15 @@ class LibraryStatusBanner extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context)!;
+    final transfer = store.needsLibraryTransfer;
     final interrupted = store.needsSignIn;
     final choose = store.needsAccountSelection;
     final title = interrupted
         ? l10n.librarySignInAgain
         : choose
         ? l10n.signInCreate
+        : transfer
+        ? l10n.librarySyncPaused
         : l10n.libraryOtherAccount;
     final body = interrupted
         ? l10n.librarySavedLocally
@@ -55,7 +61,7 @@ class LibraryStatusBanner extends StatelessWidget {
     final colors = AppSemanticColors.libraryStatus(
       Theme.of(context).brightness,
     );
-    final dismissible = onHome && interrupted;
+    final dismissible = onHome && (interrupted || transfer);
     final guests = store.guestLibraries;
     if (!choose && guests.isNotEmpty) {
       return Material(
@@ -85,7 +91,12 @@ class LibraryStatusBanner extends StatelessWidget {
                           : Icons.person_outline,
                     ),
                     title: Text(title, style: AppTextStyles.itemTitle),
-                    subtitle: interrupted || choose
+                    subtitle: transfer
+                        ? Text(
+                            l10n.librarySyncAction,
+                            style: AppTextStyles.caption,
+                          )
+                        : interrupted || choose
                         ? Text(
                             dismissible ? l10n.librarySavedHere : body,
                             style: AppTextStyles.caption,
@@ -103,6 +114,8 @@ class LibraryStatusBanner extends StatelessWidget {
                           title: title,
                           bodyText: body,
                         );
+                      } else if (transfer) {
+                        _confirmTransfer(context, store);
                       } else {
                         _showPreviousLibraryOptions(context, store);
                       }
@@ -124,7 +137,11 @@ class LibraryStatusBanner extends StatelessWidget {
                   icon: const Icon(Icons.close, size: AppIconSize.small),
                   onPressed: () async {
                     try {
-                      await store.dismissInterruptionBanner();
+                      if (transfer) {
+                        onContinue?.call();
+                      } else {
+                        await store.dismissInterruptionBanner();
+                      }
                     } catch (error) {
                       AppLogger.warning(
                         'Could not dismiss the sync notice',
@@ -146,6 +163,49 @@ class LibraryStatusBanner extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _confirmTransfer(
+    BuildContext context,
+    AccountDataStore store,
+  ) async {
+    final user = store.auth.currentSession?.user;
+    if (user == null || user.isAnonymous || store.sharedLibrary!.transferring) {
+      return;
+    }
+    final loc = AppLocalizations.of(context)!;
+    final account = user.email?.isNotEmpty == true ? user.email! : user.id;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(loc.librarySyncAction),
+        content: SingleChildScrollView(
+          child: Text(loc.librarySyncConfirm(account)),
+        ),
+        actions: [
+          AppTextButton(
+            label: loc.cancel,
+            onPressed: () => Navigator.pop(dialog, false),
+          ),
+          AppElevatedButton(
+            label: loc.librarySyncAction,
+            onPressed: () => Navigator.pop(dialog, true),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || confirmed != true || !store.needsLibraryTransfer) {
+      return;
+    }
+    try {
+      await store.confirmLibraryTransfer(user.id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(loc.accountEmailGenericError)));
+      }
+    }
   }
 
   Widget _guestButton(

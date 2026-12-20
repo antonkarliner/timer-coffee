@@ -58,7 +58,7 @@ class DatabaseProvider {
     final scope = _db.accountScope;
     return scope == null
         ? Supabase.instance.client.auth.currentUser
-        : scope.currentUser;
+        : scope.syncUser;
   }
 
   DatabaseProvider(this._db)
@@ -791,7 +791,7 @@ class DatabaseProvider {
       }
       AppLogger.debug('Finished processing potential uploads.');
 
-      if (!await _downloadUserRecipes(userId, prefs)) return;
+      if (!await _downloadUserRecipes(userId, prefs, lastSyncTime)) return;
 
       // --- Update Last Sync Timestamp ---
       await _setLastSyncTimestamp(syncStartTime);
@@ -813,6 +813,7 @@ class DatabaseProvider {
   Future<bool> _downloadUserRecipes(
     String userId,
     SharedPreferences prefs,
+    DateTime? lastSyncTime,
   ) async {
     final local = {
       for (final row in await _db.recipesDao.getUserRecipesModifiedAfter(
@@ -820,6 +821,14 @@ class DatabaseProvider {
         userId,
       ))
         row.id: row,
+    };
+    // Recovery preserves original edit times. A recipe absent from both
+    // remote lists may predate the upload cursor or have no timestamp.
+    final missing = {
+      for (final row in local.values)
+        if (row.lastModified == null ||
+            (lastSyncTime != null && !row.lastModified!.isAfter(lastSyncTime)))
+          row.id,
     };
     var complete = true;
     const pageSize = 200;
@@ -836,6 +845,9 @@ class DatabaseProvider {
           .order('id')
           .range(offset, offset + pageSize - 1)
           .timeout(NetworkTimeouts.handshake);
+      for (final item in deleted) {
+        missing.remove(item['id']);
+      }
       final ids = [
         for (final item in deleted)
           if (local[item['id']]?.isDeleted == false) item['id'] as String,
@@ -881,6 +893,7 @@ class DatabaseProvider {
       for (final status in page) {
         final id = status['id'];
         if (id is! String || !id.startsWith('usr-$userId-')) continue;
+        missing.remove(id);
         final row = local[id];
         try {
           if (row == null ||
@@ -925,8 +938,34 @@ class DatabaseProvider {
         }
         if (requested.isNotEmpty) complete = false;
       }
-      if (page.length < pageSize) return complete && _currentUser?.id == userId;
+      if (page.length < pageSize) break;
     }
+
+    // Only create missing private records. The null expected revision makes
+    // a concurrent insert or deletion fail closed. Retry on the next sync.
+    for (final id in missing) {
+      final row = local[id]!;
+      if (!ownsUserRecipe(id, row.vendorId, userId) ||
+          row.isDeleted ||
+          row.isPublic ||
+          row.needsModerationReview ||
+          row.isImported ||
+          prefs.containsKey(pendingRecipeDeletionKey(userId, id)) ||
+          prefs.containsKey(pendingRecipeWithdrawalKey(userId, id))) {
+        continue;
+      }
+      if (_currentUser?.id != userId) return false;
+      try {
+        await _uploadRecipeToSupabase(id, userId, null);
+      } catch (error) {
+        complete = false;
+        AppLogger.warning(
+          'Could not sync a missing private recipe',
+          errorObject: error,
+        );
+      }
+    }
+    return complete && _currentUser?.id == userId;
   }
 
   bool _hasNewerRecipeContent(Recipe row, Map<String, dynamic> remote) {
@@ -1205,6 +1244,7 @@ class DatabaseProvider {
       final importedRecipes = await _db.recipesDao.getImportedRecipes();
 
       for (final recipe in importedRecipes) {
+        if (_currentUser?.id != userId) return;
         final importId = recipe.importId;
         if (importId == null ||
             recipe.vendorId != 'usr-$userId' ||
@@ -1348,7 +1388,7 @@ class DatabaseProvider {
   // Public wrapper for syncing imported recipes
   Future<void> syncImportedRecipes(String userId) async {
     final user = _currentUser;
-    if (user == null || user.isAnonymous) {
+    if (user == null || user.isAnonymous || user.id != userId) {
       AppLogger.debug('Skipping imported recipe sync for anonymous user.');
       return;
     }

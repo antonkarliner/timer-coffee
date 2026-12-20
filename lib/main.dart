@@ -9,6 +9,7 @@ import 'package:coffee_timer/config/supabase_endpoint_resolver.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/device_library_removal.dart';
 import 'package:coffee_timer/services/auth/project_session_storage.dart';
+import 'package:coffee_timer/database/shared_device_library.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/recap/album_sync.dart';
 import 'package:coffee_timer/recap/fig_mailbox.dart';
@@ -394,6 +395,7 @@ Future<void> _startWithSessionStorage(
   }
 
   final accountDataStore = AccountDataStore(
+    sharedLibrary: SharedDeviceLibrary(prefs),
     auth: Supabase.instance.client.auth,
     prefs: prefs,
     supabaseUrl: supabaseUrl,
@@ -532,6 +534,7 @@ class _AccountPartitionApp extends StatefulWidget {
 
 class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   late String? _owner;
+  late int _libraryRevision;
   late Future<CoffeeTimerApp?> _app;
   StreamSubscription<AuthState>? _authSubscription;
   int _generation = 0;
@@ -539,6 +542,7 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
 
   void _prepare() {
     _owner = widget.store.localOwnerId;
+    _libraryRevision = widget.store.libraryRevision;
     final generation = ++_generation;
     _app = _prepareAccountApp(
       widget.store,
@@ -582,7 +586,11 @@ class _AccountPartitionAppState extends State<_AccountPartitionApp> {
   }
 
   void _libraryChanged() {
-    if (!mounted || _owner == widget.store.localOwnerId) return;
+    if (!mounted ||
+        (_owner == widget.store.localOwnerId &&
+            _libraryRevision == widget.store.libraryRevision)) {
+      return;
+    }
     unawaited(context.read<PersonalRecipeDiscovery>().clear());
     // The account that is leaving must not keep its snapshot up while the
     // next partition loads, and the old app state — with its snapshot
@@ -684,7 +692,7 @@ Future<CoffeeTimerApp?> _prepareAccountApp(
 
   final DatabaseProvider databaseProvider = DatabaseProvider(database);
   final owner = database.accountScope?.userId;
-  if (owner != null) {
+  if (store.sharedLibrary == null && owner != null) {
     await store.adoptLegacyData(owner);
     await store.recoverLegacyRecipes(owner);
   }

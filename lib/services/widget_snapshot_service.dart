@@ -204,7 +204,9 @@ class WidgetSnapshotService {
       // A restored diary can reference another owner's recipe. Widgets use
       // the active library independently of the system search preference.
       final owner = localRecipeOwner(_database, null);
-      if (!ownsUserRecipe(row.id, row.vendorId, owner)) return null;
+      if (!canUseLocalRecipe(_database, row.id, row.vendorId, owner)) {
+        return null;
+      }
       final localization = await _database.recipeLocalizationsDao
           .getLocalizationForRecipe(row.id, locale);
       return WidgetSnapshotRecipe(

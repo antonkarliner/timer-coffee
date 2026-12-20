@@ -41,7 +41,7 @@ class UserStatProvider extends ChangeNotifier {
     final scope = db.accountScope;
     return scope == null
         ? Supabase.instance.client.auth.currentUser
-        : scope.currentUser;
+        : scope.syncUser;
   }
 
   final AppDatabase db;

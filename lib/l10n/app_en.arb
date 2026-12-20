@@ -4679,6 +4679,13 @@
       }
     }
   },
+  "librarySyncPaused": "Library sync paused",
+  "librarySyncAction": "Transfer and sync",
+  "librarySyncConfirm": "Transfer all recipes, bags, brews, preferences and album data on this device to {account} and keep syncing changes? This includes data from other accounts. Confirm only if it all belongs to you.",
+  "@librarySyncConfirm": {"placeholders": {"account": {"type": "String"}}},
+  "librarySharedNotice": "Anyone using this device can view and export the entire library, even after you sign out.",
+  "librarySharedRemoval": "Remove the shared library for everyone on this device ({count} records)? Unsynced data will be lost. Cloud copies will remain.",
+  "@librarySharedRemoval": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "libraryKeepOnSignOut": "Your library will be here when you sign back in.",
   "libraryRemoveOnSignOut": "Remove library from this device",
   "libraryRemoveWarning": "The local library for this account will be removed. Records on this device: {count}. Anything saved only on this device will be lost. Synced data stays in your account.",

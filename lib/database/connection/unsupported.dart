@@ -16,3 +16,5 @@ DatabaseConnection connect(String databaseName) {
 Future<void> validateDatabaseSchema(GeneratedDatabase database) async {
   _unsupported();
 }
+
+Future<List<String>> libraryDatabaseNames(String active) async => _unsupported();

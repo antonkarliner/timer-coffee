@@ -24,7 +24,7 @@ class UserRecipeProvider with ChangeNotifier {
     final scope = _database.accountScope;
     return scope == null
         ? Supabase.instance.client.auth.currentUser
-        : scope.currentUser;
+        : scope.syncUser;
   }
 
   UserRecipeProvider(this._database);
@@ -128,7 +128,8 @@ class UserRecipeProvider with ChangeNotifier {
       _database.recipes,
     )..where((tbl) => tbl.id.equals(recipe.id))).getSingleOrNull();
     final owner = localRecipeOwner(_database, user?.id);
-    if (!ownsUserRecipe(
+    if (!canUseLocalRecipe(
+      _database,
       recipe.id,
       existingRecipe?.vendorId ?? recipe.vendorId,
       owner,
@@ -271,7 +272,8 @@ class UserRecipeProvider with ChangeNotifier {
     if (row == null) throw StateError('Recipe not found');
     final userId = _currentUser?.id;
     if ((_database.accountScope != null || userId != null) &&
-        !ownsUserRecipe(
+        !canUseLocalRecipe(
+          _database,
           recipeId,
           row.vendorId,
           localRecipeOwner(_database, userId),
@@ -285,7 +287,10 @@ class UserRecipeProvider with ChangeNotifier {
     final user = _currentUser;
     final prefs = await SharedPreferences.getInstance();
     final owner = user?.id ?? _database.accountScope?.userId;
-    final key = owner == null || user?.isAnonymous == true
+    final key =
+        owner == null ||
+            user?.isAnonymous == true ||
+            !recipeId.startsWith('usr-$owner-')
         ? null
         : pendingRecipeDeletionKey(owner, recipeId);
     final prior = key == null ? null : prefs.getString(key);
@@ -397,7 +402,11 @@ class UserRecipeProvider with ChangeNotifier {
       final user = _currentUser;
       final owner = user?.id ?? _database.accountScope?.userId;
       await _database.recipesDao.restoreRecipe(recipeId);
-      if (owner == null || user?.isAnonymous == true) return null;
+      if (owner == null ||
+          user?.isAnonymous == true ||
+          !recipeId.startsWith('usr-$owner-')) {
+        return null;
+      }
       await queueRecipeDeletion(
         prefs,
         pendingRecipeDeletionKey(owner, recipeId),
@@ -570,7 +579,7 @@ class UserRecipeProvider with ChangeNotifier {
   Future<String?> importSupabaseRecipe(
     Map<String, dynamic> supabaseRecipeData,
   ) async {
-    final user = _currentUser;
+    final user = _database.accountScope?.currentUser ?? _currentUser;
     if (user == null) {
       AppLogger.warning("User not logged in, cannot import recipe.");
       return null; // Or throw an exception
@@ -596,20 +605,28 @@ class UserRecipeProvider with ChangeNotifier {
     try {
       validateImportedRecipeSchedule(supabaseRecipeData);
       final added = await _database.transaction(() async {
-        if (_currentUser?.id != userId) {
+        if ((_database.accountScope?.currentUser ?? _currentUser)?.id !=
+            userId) {
           throw StateError('Recipe import account changed');
         }
         final matching =
             await (_database.select(_database.recipes)..where(
                   (tbl) =>
                       tbl.importId.equals(originalSupabaseId) &
-                      tbl.vendorId.equals(newVendorId) &
+                      (_database.accountScope?.isShared == true
+                          ? const drift.Constant(true)
+                          : tbl.vendorId.equals(newVendorId)) &
                       tbl.isImported.equals(true),
                 ))
                 .get();
         for (final existing in matching) {
           if (!existing.isDeleted &&
-              isExactImportedRecipe(existing.id, userId, originalSupabaseId)) {
+              (_database.accountScope?.isShared == true ||
+                  isExactImportedRecipe(
+                    existing.id,
+                    userId,
+                    originalSupabaseId,
+                  ))) {
             newLocalRecipeId = existing.id;
             return false;
           }

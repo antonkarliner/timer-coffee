@@ -100,6 +100,8 @@ class DataExportService {
   /// be initialized (useful for tests that only exercise [buildLocalDump]).
   SupabaseClient get _client => _database.accountScope!.client;
 
+  bool get isShared => _database.accountScope?.isShared == true;
+
   bool get _hasActiveOwner => _database.accountScope?.currentUser != null;
 
   static const String _functionName = 'export-user-data';
@@ -113,7 +115,7 @@ class DataExportService {
   /// Excludes catalog/reference data — the shipped recipe catalog, brewing
   /// methods, supported locales, coffee facts, help content, and recipe
   /// collections are never user-owned and are never included. Custom
-  /// recipes must belong to the partition owner. Their steps and localizations
+  /// recipes come from the selected local library. Their steps and localizations
   /// are selected from those parent IDs.
   Future<Map<String, dynamic>> buildLocalDump() async {
     final beans = await _database.coffeeBeansDao.fetchAllCoffeeBeans();
@@ -125,7 +127,10 @@ class DataExportService {
     // Custom (user-created) recipes only — never the shipped catalog.
     final owner = _database.accountScope?.userId;
     final customRecipes = (await _database.recipesDao.getUserRecipes())
-        .where((recipe) => owner == null || recipe.vendorId == 'usr-$owner')
+        .where(
+          (recipe) =>
+              isShared || owner == null || recipe.vendorId == 'usr-$owner',
+        )
         .toList();
     final customRecipeIds = customRecipes.map((r) => r.id).toList();
 

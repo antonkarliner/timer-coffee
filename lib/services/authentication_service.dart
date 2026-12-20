@@ -788,8 +788,12 @@ class AuthenticationService {
             session.l10n.webGuestTransferIncomplete,
           );
         }
-        // Local guest data was copied only after the guest proof was accepted.
-        // Sync through the destination database and its own credentials.
+        // The auth listener can still be opening the shared file. Wait for
+        // local recipe IDs to be ready before starting the sign-in sync.
+        if (store.sharedLibrary != null) {
+          await store.openCurrent();
+          if (database.accountScope?.syncUser?.id != newUserId) return;
+        }
         unawaited(AlbumSync.run(database));
         await databaseProvider.syncUserRecipes(newUserId);
         await databaseProvider.syncImportedRecipes(newUserId);

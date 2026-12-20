@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../database/database.dart';
 import '../models/coffee_beans_model.dart';
 import '../services/analytics_service.dart';
+import '../services/bean_photo_service.dart';
 import '../utils/app_logger.dart';
 import 'database_provider.dart';
 
@@ -93,7 +94,7 @@ class CoffeeBeansProvider with ChangeNotifier {
     final scope = db.accountScope;
     return scope == null
         ? Supabase.instance.client.auth.currentUser
-        : scope.currentUser;
+        : scope.syncUser;
   }
 
   final AppDatabase db;
@@ -980,7 +981,13 @@ class CoffeeBeansProvider with ChangeNotifier {
       'version_vector': model.versionVector,
       'is_deleted': model.isDeleted,
       'deleted_at': model.deletedAt?.toIso8601String(),
-      'photo_url': model.photoUrl,
+      'photo_url': db.accountScope?.isShared == true
+          ? BeanPhotoService.ownedObjectKey(
+              model.photoUrl,
+              ownerId: db.accountScope!.userId!,
+              beanId: model.beansUuid,
+            )
+          : model.photoUrl,
     };
   }
 

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:auto_route/auto_route.dart';
 import 'package:coffee_timer/app_router.gr.dart';
 import 'package:coffee_timer/database/account_data_store.dart';
+import 'package:coffee_timer/database/shared_device_library.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/screens/account_screen.dart';
 import 'package:coffee_timer/services/auth/project_session_storage.dart';
@@ -95,6 +96,33 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('transfer names the account and cancel keeps sync paused', (
+    tester,
+  ) async {
+    auth.signIn('original');
+    store = AccountDataStore(
+      auth: auth,
+      prefs: store.prefs,
+      supabaseUrl: 'https://account.example',
+      supabaseKey: 'test-key',
+      sharedLibrary: SharedDeviceLibrary(store.prefs),
+    );
+    await store.observeAuthState();
+    await mount(tester, const LibraryStatusBanner());
+    expect(find.text('Library sync paused'), findsNothing);
+    auth.signIn('destination');
+    await store.observeAuthState();
+    await mount(tester, const LibraryStatusBanner());
+    await tester.tap(find.text('Library sync paused'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('destination'), findsOneWidget);
+    expect(find.textContaining('other accounts'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(store.needsLibraryTransfer, isTrue);
+    expect(store.libraryRevision, 0);
+  });
 
   Future<void> loseSession() async {
     auth.signIn('previous-account');

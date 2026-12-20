@@ -233,6 +233,7 @@ class _DataExportEmailDialogState extends State<_DataExportEmailDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.service.isShared) Text(loc.librarySharedNotice),
             Text(loc.dataExportEmailDialogBody),
             const SizedBox(height: AppSpacing.base),
             LabeledField(

@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 
+import '../../database/account_database_scope.dart';
 import 'result.dart';
 
 part 'merge_plan.dart';
@@ -79,7 +80,8 @@ RecoveryPreview runGuestRecovery(
 }) {
   RecoveryPreview status(String text) =>
       (text: text, token: null, applied: false);
-  if (!RegExp(r'^account-[A-Za-z0-9_=-]+\.sqlite$').hasMatch(current)) {
+  if (current != AccountDatabaseScope.sharedName &&
+      !RegExp(r'^account-[A-Za-z0-9_=-]+\.sqlite$').hasMatch(current)) {
     return status('Recovery preview unavailable: no distinct guest library.');
   }
   final sourcePath = p.join(folder.path, 'db.sqlite');

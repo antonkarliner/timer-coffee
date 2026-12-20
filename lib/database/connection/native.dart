@@ -12,5 +12,23 @@ Future<DatabaseConnection> connect(String databaseName) async {
   if (Platform.isAndroid) {
     await applyWorkaroundToOpenSqlite3OnOldAndroidVersions();
   }
-  return DatabaseConnection(NativeDatabase.createInBackground(file));
+  return DatabaseConnection(
+    NativeDatabase.createInBackground(
+      file,
+      setup: (db) => db.execute('PRAGMA busy_timeout = 5000'),
+    ),
+  );
+}
+
+Future<List<String>> libraryDatabaseNames(String active) async {
+  final folder = await getApplicationDocumentsDirectory();
+  final files = await folder
+      .list(followLinks: false)
+      .where((e) => e is File && p.extension(e.path) == '.sqlite')
+      .toList();
+  final modified = {
+    for (final file in files) file: (await file.stat()).modified,
+  };
+  files.sort((a, b) => modified[b]!.compareTo(modified[a]!));
+  return files.map((e) => p.basename(e.path)).toList();
 }

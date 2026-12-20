@@ -122,6 +122,9 @@ class DiscoveryCatalog {
   Stream<List<Map<String, Object>>> watch(String locale, Set<String> hidden) {
     final owner = personal?.ownerFor(db);
     final vendor = owner == null ? null : 'usr-$owner';
+    final personalFilter = owner != null && db.accountScope?.isShared == true
+        ? "(r.id LIKE 'usr-%' AND ?2 IS NOT NULL)"
+        : 'r.vendor_id = ?2';
     // The recipe detail DAO uses the first stored translation for a personal
     // recipe. Guests and imports may have no translation in the app locale.
     final rows = db.customSelect(
@@ -131,10 +134,10 @@ class DiscoveryCatalog {
       FROM recipes r
       INNER JOIN brewing_methods m ON m.brewing_method_id = r.brewing_method_id
       INNER JOIN recipe_localizations l ON l.recipe_id = r.id
-        AND (l.locale = ?1 OR r.vendor_id = ?2)
+        AND (l.locale = ?1 OR $personalFilter)
       LEFT JOIN recipe_localizations en ON en.recipe_id = r.id AND en.locale = 'en'
         AND r.vendor_id = 'timercoffee'
-      WHERE NOT r.is_deleted AND (r.vendor_id = ?2 OR (
+      WHERE NOT r.is_deleted AND ($personalFilter OR (
         r.vendor_id = 'timercoffee' AND NOT r.is_imported
         AND r.import_id IS NULL AND r.original_author_id IS NULL))
       ORDER BY r.id, l.rowid, en.id
@@ -148,7 +151,7 @@ class DiscoveryCatalog {
         final id = row.read<String>('id');
         final method = row.read<String>('brewing_method_id');
         final vendorId = row.readNullable<String>('vendor_id');
-        final isPersonal = ownsUserRecipe(id, vendorId, owner);
+        final isPersonal = canUseLocalRecipe(db, id, vendorId, owner);
         if (!isPersonal && vendorId != 'timercoffee') continue;
         final name = row.read<String>('name').trim();
         final methodName = row.read<String>('brewing_method').trim();

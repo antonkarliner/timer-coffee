@@ -50,6 +50,7 @@ void main() {
     'numericFieldMaxValueError': (l, n) => l.numericFieldMaxValueError(n),
     'showAllNBrews': (l, n) => l.showAllNBrews(n),
     'libraryRemoveWarning': (l, n) => l.libraryRemoveWarning(n),
+    'librarySharedRemoval': (l, n) => l.librarySharedRemoval(n),
     'libraryCloudUnconfirmed': (l, n) => l.libraryCloudUnconfirmed(n),
     'pulseBrewsCount': (l, n) => l.pulseBrewsCount(n),
     'relativeTimeMinutesAgo': (l, n) => l.relativeTimeMinutesAgo(n),

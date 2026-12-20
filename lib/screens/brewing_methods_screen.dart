@@ -315,7 +315,7 @@ class _RecipeShortcut {
           preference?.lastUsed != null && preference?.recipeId == recipe.id;
       if ((recipe.id.startsWith('usr-') ||
               recipe.vendorId?.startsWith('usr-') == true) &&
-          !ownsUserRecipe(recipe.id, recipe.vendorId, owner)) {
+          !canUseLocalRecipe(db, recipe.id, recipe.vendorId, owner)) {
         // A migrated library can retain a link to another author's recipe.
         // Only usr- links go through the public snapshot check on open.
         // Keep that Last recipe link, without any diary prefill.

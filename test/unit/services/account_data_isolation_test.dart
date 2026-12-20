@@ -8,6 +8,8 @@ import 'package:coffee_timer/database/account_data_store.dart';
 import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/database/device_library_removal.dart';
+import 'package:coffee_timer/database/shared_device_library.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/models/brewing_method_model.dart';
 import 'package:coffee_timer/providers/coffee_beans_provider.dart';
@@ -23,7 +25,7 @@ import 'package:coffee_timer/services/data_export_service.dart';
 import 'package:coffee_timer/services/moments_service.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
 import 'package:coffee_timer/widgets/recipe_detail/recipe_content_builder.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,11 +35,26 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-Session _session(String id) => Session(
+class _Documents extends PathProviderPlatform {
+  _Documents(this.path);
+  final String path;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
+
+class _DeviceAuth extends Fake implements GoTrueClient {
+  @override
+  Session? currentSession;
+  @override
+  User? get currentUser => currentSession?.user;
+}
+
+Session _session(String id, {bool anonymous = false}) => Session(
   accessToken: 'token-for-$id',
   tokenType: 'bearer',
   user: User(
     id: id,
+    isAnonymous: anonymous,
     appMetadata: {},
     userMetadata: {},
     aud: 'authenticated',
@@ -166,12 +183,249 @@ Future<void> _restoreSession(GoTrueClient auth, String userId, {bool anonymous =
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('an existing account upgrades and reconnects without a transfer', () async {
+    SharedPreferences.setMockInitialValues({
+      ProjectSessionStorage.ownerKey: 'existing',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final dir = await Directory.systemTemp.createTemp('upgrade-library');
+    addTearDown(() => dir.delete(recursive: true));
+    final paths = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _Documents(dir.path);
+    addTearDown(() => PathProviderPlatform.instance = paths);
+    final legacy = AppDatabase(NativeDatabase(File('${dir.path}/db.sqlite')));
+    await _populate(legacy, 'anonymous');
+    await legacy.close();
+    final auth = _DeviceAuth()..currentSession = _session('existing');
+    final store = AccountDataStore(
+      auth: auth,
+      prefs: prefs,
+      supabaseUrl: 'https://account.example',
+      supabaseKey: 'test-key',
+      sharedLibrary: SharedDeviceLibrary(prefs),
+    );
+    addTearDown(store.closeDatabases);
+    final db = await store.openCurrent();
+    expect(store.needsLibraryTransfer, isFalse);
+    expect(db.accountScope!.syncUser?.id, 'existing');
+    expect((await db.select(db.recipes).getSingle()).vendorId, 'usr-existing');
+    auth.currentSession = null;
+    await store.observeAuthState();
+    expect(db.accountScope!.syncUser, isNull);
+    auth.currentSession = _session('existing');
+    await store.observeAuthState();
+    expect(db.accountScope!.syncUser?.id, 'existing');
+    expect(store.needsLibraryTransfer, isFalse);
+    auth.currentSession = _session('different');
+    final switched = await store.openCurrent();
+    expect(store.needsLibraryTransfer, isTrue);
+    expect(switched.accountScope!.syncUser, isNull);
+    expect(db.accountScope!.syncUser, isNull);
+    expect((await switched.select(switched.recipes).getSingle()).vendorId,
+        'usr-existing');
+  });
+
+  test(
+    'a shared library syncs automatically and prompts on account switches',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final dir = await Directory.systemTemp.createTemp('shared-library');
+      addTearDown(() => dir.delete(recursive: true));
+      final paths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Documents(dir.path);
+      addTearDown(() => PathProviderPlatform.instance = paths);
+      final auth = _DeviceAuth();
+      final requests = <http.Request>[];
+      AppDatabase monitored(AccountDatabaseScope scope) {
+        addTearDown(scope.client.dispose);
+        final monitoredScope = AccountDatabaseScope(
+          userId: scope.userId,
+          partitionId: scope.partitionId,
+          supabaseUrl: 'https://account.example',
+          supabaseKey: 'test-key',
+          currentSession: () => auth.currentSession,
+          localPartitionIsActive: () => scope.isLocalLibraryActive,
+          librarySyncAllowed: scope.librarySyncAllowed,
+          httpClient: MockClient((req) async {
+            requests.add(req);
+            return http.Response(
+              req.url.path.endsWith('/save_recipe_revision') ? 'true' : '[]',
+              200,
+              headers: {'content-type': 'application/json'},
+              request: req,
+            );
+          }),
+        );
+        return AppDatabase.withDefault(accountScope: monitoredScope);
+      }
+
+      AccountDataStore create() => AccountDataStore(
+        auth: auth,
+        prefs: prefs,
+        supabaseUrl: 'https://account.example',
+        supabaseKey: 'test-key',
+        sharedLibrary: SharedDeviceLibrary(prefs),
+        databaseFactory: monitored,
+      );
+      for (final (name, author) in [
+        ('db.sqlite', 'legacy'),
+        (AccountDatabaseScope.databaseNameFor('user:lost'), 'lost'),
+        (AccountDatabaseScope.databaseNameFor('offline:old'), 'anonymous'),
+      ]) {
+        final old = AppDatabase(NativeDatabase(File('${dir.path}/$name')));
+        await _populate(old, author);
+        await old.close();
+      }
+      final store = create();
+      final offline = await store.openCurrent();
+      expect(await offline.select(offline.recipes).get(), hasLength(3));
+      expect(offline.accountScope!.syncUser, isNull);
+      auth.currentSession = _session('guest', anonymous: true);
+      final anonymous = await store.openCurrent();
+      expect(offline.accountScope!.isLocalLibraryActive, isFalse);
+      expect(anonymous.accountScope!.syncUser, isNull);
+      expect(store.needsLibraryTransfer, isFalse);
+      auth.currentSession = _session('alice');
+      final alice = await store.openCurrent();
+      expect(await alice.select(alice.userStats).get(), hasLength(3));
+      final bags = CoffeeBeansProvider(alice, DatabaseProvider(alice));
+      expect(store.needsLibraryTransfer, isFalse);
+      expect(alice.accountScope!.syncUser?.id, 'alice');
+      final ids = (await alice.select(alice.recipes).get())
+          .map((r) => r.id)
+          .toSet();
+      expect(ids, hasLength(3));
+      await DatabaseProvider(alice).syncUserRecipes('alice');
+      final uploads = requests.where(
+        (r) => r.url.path.endsWith('/save_recipe_revision'),
+      );
+      expect(
+        uploads.map((r) => jsonDecode(r.body)['p_snapshot']['recipe']['id']),
+        unorderedEquals(ids),
+      );
+      expect(
+        uploads.every(
+          (r) => r.headers['Authorization'] == 'Bearer token-for-alice',
+        ),
+        isTrue,
+      );
+      expect(ids.every((id) => id.startsWith('usr-alice-')), isTrue);
+      await DatabaseProvider(alice).reconcileUserPreferences();
+      await bags.syncNewCoffeeBeans();
+      await UserStatProvider(alice, bags).syncNewUserStats();
+      for (final table in [
+        'user_recipe_preferences',
+        'user_coffee_beans',
+        'user_stats',
+      ]) {
+        final post = requests.singleWhere(
+          (r) => r.method == 'POST' && r.url.path.endsWith('/$table'),
+        );
+        expect(post.headers['Authorization'], 'Bearer token-for-alice');
+        final rows = jsonDecode(post.body) as List;
+        expect(rows, hasLength(3));
+        expect(rows.map((r) => r['user_id']), everyElement('alice'));
+        if (table != 'user_coffee_beans') {
+          expect(rows.map((r) => r['recipe_id']), unorderedEquals(ids));
+        }
+      }
+      expect(
+        (await alice.select(alice.userStats).get()).map((b) => b.recipeId),
+        unorderedEquals(ids),
+      );
+      expect(
+        (await alice.select(alice.steps).get()).map((s) => s.recipeId),
+        unorderedEquals(ids),
+      );
+      expect(
+        (await alice.select(alice.recipeLocalizations).get()).map(
+          (l) => l.recipeId,
+        ),
+        unorderedEquals(ids),
+      );
+      expect(
+        (await alice.select(alice.userRecipePreferences).get()).map(
+          (p) => p.recipeId,
+        ),
+        unorderedEquals(ids),
+      );
+      expect(
+        await alice.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+      await store.closeDatabases();
+
+      var restarted = create();
+      final restored = await restarted.openCurrent();
+      expect(restored.accountScope!.syncUser?.id, 'alice');
+      expect(await restored.select(restored.recipes).get(), hasLength(3));
+      await restarted.beginExplicitSignOut();
+      auth.currentSession = null;
+      final guest = await restarted.openCurrent();
+      expect(await guest.select(guest.coffeeBeans).get(), hasLength(3));
+      expect(await guest.select(guest.recipes).get(), hasLength(3));
+      await _populate(guest, 'anonymous', recipeOnly: true);
+      auth.currentSession = _session('alice');
+      final returning = await restarted.openCurrent();
+      expect(returning.accountScope!.syncUser?.id, 'alice');
+      expect(restarted.needsLibraryTransfer, isFalse);
+      expect(
+        (await returning.select(returning.recipes).get()).map((r) => r.vendorId),
+        everyElement('usr-alice'),
+      );
+      await restarted.beginExplicitSignOut();
+      auth.currentSession = _session('new-guest', anonymous: true);
+      await restarted.openCurrent();
+      auth.currentSession = _session('bob');
+      var bob = await restarted.openCurrent();
+      expect(restarted.needsLibraryTransfer, isTrue);
+      expect(bob.accountScope!.syncUser, isNull);
+      expect(restored.accountScope!.syncUser, isNull);
+      await restarted.closeDatabases();
+      restarted = create();
+      bob = await restarted.openCurrent();
+      expect(restarted.needsLibraryTransfer, isTrue);
+      expect(await bob.select(bob.userStats).get(), hasLength(3));
+      expect(bob.accountScope!.syncUser, isNull);
+      requests.clear();
+      expect(await restarted.unconfirmedLibraryRecords('bob'), isNull);
+      await DatabaseProvider(bob).syncUserRecipes('bob');
+      await DatabaseProvider(bob).reconcileUserPreferences();
+      final pausedBags = CoffeeBeansProvider(bob, DatabaseProvider(bob));
+      await pausedBags.syncNewCoffeeBeans();
+      await UserStatProvider(bob, pausedBags).syncNewUserStats();
+      expect(requests, isEmpty);
+      await expectLater(
+        restarted.confirmLibraryTransfer('alice'),
+        throwsStateError,
+      );
+      expect(bob.accountScope!.syncUser, isNull);
+      await restarted.confirmLibraryTransfer('bob');
+      expect(bob.accountScope!.syncUser?.id, 'bob');
+      final export = await DataExportService(database: bob).buildLocalDump();
+      expect(export['customRecipes'], hasLength(4));
+      expect(export['recipeSteps'], hasLength(4));
+      await restarted.beginExplicitSignOut();
+      await restarted.prepareLibraryRemoval('bob');
+      auth.currentSession = null;
+      final cleared = await restarted.openCurrent();
+      expect(await cleared.select(cleared.recipes).get(), isEmpty);
+      await restarted.closeDatabases();
+      final finalStore = create();
+      final afterRemoval = await finalStore.openCurrent();
+      expect(await afterRemoval.select(afterRemoval.recipes).get(), isEmpty);
+      await finalStore.closeDatabases();
+    },
+  );
+
   group('Last Recipe after legacy adoption', () {
     const url = 'https://account.example';
     const recipeId = 'usr-author-brew';
     late SharedPreferences prefs;
     late AccountDataStore store;
     late List<http.Request> requests;
+    var shared = false;
 
     setUpAll(() async {
       SharedPreferences.setMockInitialValues({});
@@ -201,6 +455,7 @@ void main() {
       await legacy.close();
 
       requests = [];
+      shared = false;
       final auth = Supabase.instance.client.auth;
       store = AccountDataStore(
         auth: auth,
@@ -217,6 +472,7 @@ void main() {
             supabaseKey: 'test-key',
             currentSession: () => auth.currentSession,
             localPartitionIsActive: () => scope.isLocalLibraryActive,
+            librarySyncAllowed: shared ? () => false : null,
             httpClient: MockClient((request) async {
               requests.add(request);
               return http.Response(
@@ -349,6 +605,21 @@ void main() {
         );
       });
     });
+
+    testWidgets(
+      'shared library opens a previous private recipe from Recents without a cloud lookup',
+      (tester) async {
+        shared = true;
+        await openShortcut(tester, 'guest');
+        final detail = tester.widget<RecipeContentBuilder>(
+          find.byType(RecipeContentBuilder),
+        );
+        expect(detail.recipe.name, 'author recipe');
+        expect(detail.recipe.steps.single.description, 'author step');
+        expect(requests, isEmpty);
+        await tester.pump(const Duration(seconds: 3));
+      },
+    );
 
     testWidgets('the returning owner opens Recents while sync is paused', (tester) async {
       await openShortcut(tester, 'author', pauseSync: true);

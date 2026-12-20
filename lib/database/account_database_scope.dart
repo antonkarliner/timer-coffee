@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// The storage namespace and remote credentials for one account partition.
+/// Cloud credentials stay bound to one identity even with shared local storage.
 /// A pending request from an old partition cannot acquire a new user's token.
 class AccountDatabaseScope {
   AccountDatabaseScope({
@@ -15,6 +15,7 @@ class AccountDatabaseScope {
     required String supabaseKey,
     required Session? Function() currentSession,
     bool Function()? localPartitionIsActive,
+    this.librarySyncAllowed,
     http.Client? httpClient,
   }) : _currentSession = currentSession,
        _localPartitionIsActive = localPartitionIsActive {
@@ -47,8 +48,19 @@ class AccountDatabaseScope {
   ValueListenable<int> get guestCopyRevision => _guestCopyRevision;
   void recordGuestCopy() => _guestCopyRevision.value++;
 
-  String get databaseName {
-    final encodedId = base64Url.encode(utf8.encode(partitionId));
+  static String userPartition(String userId) => 'user:$userId';
+
+  static const sharedName = 'device-library.sqlite';
+  final bool Function()? librarySyncAllowed;
+  bool get isShared => librarySyncAllowed != null;
+  User? get syncUser =>
+      librarySyncAllowed?.call() == false ? null : currentUser;
+
+  String get databaseName =>
+      isShared ? sharedName : databaseNameFor(partitionId);
+
+  static String databaseNameFor(String partition) {
+    final encodedId = base64Url.encode(utf8.encode(partition));
     return 'account-$encodedId.sqlite';
   }
 

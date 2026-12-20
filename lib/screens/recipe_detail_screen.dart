@@ -440,7 +440,12 @@ class _RecipeDetailBaseState extends State<RecipeDetailBase> {
       context.read<AppDatabase?>(),
       authState.session?.user.id,
     );
-    if (!ownsUserRecipe(recipe.id, recipe.vendorId, owner)) {
+    if (!canUseLocalRecipe(
+      context.read<AppDatabase?>(),
+      recipe.id,
+      recipe.vendorId,
+      owner,
+    )) {
       setState(() {
         _updatedRecipe = null;
         _errorMessage = AppLocalizations.of(context)?.recipeNotFoundCloud;
