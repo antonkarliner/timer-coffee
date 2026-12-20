@@ -1895,6 +1895,8 @@
   "supportReportIntro": "分享前可查看设备信息、同步状态、分析设置和资料库条目数量。所有字段均为选填。",
   "supportReportIssue": "发生了什么问题？",
   "supportRecoveryMerge": "恢复并合并",
+  "supportRecoveryAccount": "我确认旧资料库属于我。将可添加的记录加入 {account} 吗？这些记录可能会同步到此账户和其他关联设备。现有记录保持不变。",
+  "supportRecoveryEmpty": "没有可添加的记录。详情请查看报告。",
   "supportRecoveryConsent": "如果这个旧资料库属于你，可将已就绪的记录添加到当前访客资料库。现有记录会保留。",
   "supportRecoveryPreview": "预览恢复内容",
   "supportReportRun": "生成报告",

@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Vérifiez les informations sur l’appareil, la synchronisation, les réglages d’analyse et le contenu de la bibliothèque avant l’envoi. Tous les champs sont facultatifs.",
   "supportReportIssue": "Que s’est-il passé ?",
   "supportRecoveryMerge": "Restaurer et fusionner",
+  "supportRecoveryAccount": "Je confirme que cette ancienne bibliothèque est à moi. Ajouter les éléments prêts à {account} ? Ils pourront être synchronisés avec ce compte et ses autres appareils. Les éléments existants resteront inchangés.",
+  "supportRecoveryEmpty": "Aucun élément prêt à ajouter. Consultez le rapport.",
   "supportRecoveryConsent": "Si cette ancienne bibliothèque est la vôtre, ajoutez les éléments indiqués comme prêts à votre bibliothèque invitée actuelle. Les éléments existants sont conservés.",
   "supportRecoveryPreview": "Aperçu de la récupération",
   "supportReportRun": "Préparer le rapport",

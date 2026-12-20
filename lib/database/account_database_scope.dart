@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+enum LegacyImportStatus { unknown, failed, completed }
+
 /// Cloud credentials stay bound to one identity even with shared local storage.
 /// A pending request from an old partition cannot acquire a new user's token.
 class AccountDatabaseScope {
@@ -16,6 +18,7 @@ class AccountDatabaseScope {
     required Session? Function() currentSession,
     bool Function()? localPartitionIsActive,
     this.librarySyncAllowed,
+    this.legacyImportStatus,
     http.Client? httpClient,
   }) : _currentSession = currentSession,
        _localPartitionIsActive = localPartitionIsActive {
@@ -52,7 +55,10 @@ class AccountDatabaseScope {
 
   static const sharedName = 'device-library.sqlite';
   final bool Function()? librarySyncAllowed;
+  final LegacyImportStatus Function()? legacyImportStatus;
   bool get isShared => librarySyncAllowed != null;
+  bool get canRestoreLegacy =>
+      !isShared || legacyImportStatus?.call() == LegacyImportStatus.failed;
   User? get syncUser =>
       librarySyncAllowed?.call() == false ? null : currentUser;
 

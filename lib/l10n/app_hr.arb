@@ -2009,6 +2009,8 @@
   "supportReportIntro": "Prije slanja pregledajte podatke o uređaju, sinkronizaciji, postavkama analitike i broju stavki u zbirci. Sva su polja neobavezna.",
   "supportReportIssue": "Što se dogodilo?",
   "supportRecoveryMerge": "Vrati i spoji",
+  "supportRecoveryAccount": "Potvrđujem da je stara zbirka moja. Dodati spremne zapise na račun {account}? Mogu se sinkronizirati s tim računom i drugim uređajima na njemu. Postojeći zapisi ostaju nepromijenjeni.",
+  "supportRecoveryEmpty": "Nema zapisa spremnih za dodavanje. Pogledajte izvješće.",
   "supportRecoveryConsent": "Ako je stara zbirka vaša, dodajte spremne zapise u trenutačnu zbirku gosta. Postojeći zapisi ostaju sačuvani.",
   "supportRecoveryPreview": "Pregled oporavka",
   "supportReportRun": "Pripremi izvješće",

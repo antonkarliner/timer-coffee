@@ -22,6 +22,7 @@ import 'package:coffee_timer/recap/diary.dart';
 import 'package:coffee_timer/services/auth/project_session_storage.dart';
 import 'package:coffee_timer/services/authentication_service.dart';
 import 'package:coffee_timer/services/data_export_service.dart';
+import 'package:coffee_timer/services/library_check/preview.dart';
 import 'package:coffee_timer/services/moments_service.dart';
 import 'package:coffee_timer/services/onboarding_service.dart';
 import 'package:coffee_timer/widgets/recipe_detail/recipe_content_builder.dart';
@@ -182,6 +183,113 @@ Future<void> _restoreSession(GoTrueClient auth, String userId, {bool anonymous =
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final guest in [true, false]) {
+    test(
+      'manual recovery follows a failed legacy import (guest: $guest)',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final dir = await Directory.systemTemp.createTemp('manual-recovery');
+        addTearDown(() => dir.delete(recursive: true));
+        final paths = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = _Documents(dir.path);
+        addTearDown(() => PathProviderPlatform.instance = paths);
+        final auth = _DeviceAuth()
+          ..currentSession = _session('member', anonymous: guest);
+        Future<AppDatabase> launch() async {
+          final store = AccountDataStore(
+            auth: auth,
+            prefs: prefs,
+            supabaseUrl: 'https://account.example',
+            supabaseKey: 'test-key',
+            sharedLibrary: SharedDeviceLibrary(prefs),
+          );
+          addTearDown(store.closeDatabases);
+          return store.openCurrent();
+        }
+
+        final file = File('${dir.path}/db.sqlite');
+        final legacy = AppDatabase(NativeDatabase(file));
+        await _populate(legacy, 'member');
+        // The invalid brew rolls back the automatic copy. The manual plan
+        // should still be able to rescue the independent recipe and bag.
+        await legacy.customStatement('PRAGMA foreign_keys=OFF');
+        await legacy.customStatement(
+          "UPDATE user_stats SET recipe_id='missing'",
+        );
+        await legacy.close();
+        final db = await launch();
+        final scope = db.accountScope!;
+        expect(scope.legacyImportStatus!(), LegacyImportStatus.failed);
+        expect(await db.select(db.recipes).get(), isEmpty);
+        final preview = await previewAccountRecovery(scope, guest, 'member');
+        expect(preview.text, contains('Ready to add: custom recipes: 1'));
+        expect(
+          preview.text,
+          contains('Held for review among legacy-only records: brews: 1'),
+        );
+        final token = preview.token!;
+        final backups = Directory('${dir.path}/recovery-backups');
+        expect(backups.existsSync(), isFalse);
+        // A call without evidence of failure must remain read-only.
+        final unverified = runGuestRecovery(
+          dir,
+          scope.databaseName,
+          'member',
+          restoreToken: token,
+        );
+        expect(unverified.token, isNull);
+        expect(unverified.applied, isFalse);
+        expect(backups.existsSync(), isFalse);
+        final result = await previewAccountRecovery(
+          scope,
+          guest,
+          'member',
+          restoreToken: token,
+        );
+        expect(result.applied, isTrue);
+        expect(await db.select(db.recipes).get(), hasLength(1));
+        expect(await db.select(db.coffeeBeans).get(), hasLength(1));
+        expect(await db.select(db.userStats).get(), isEmpty);
+        expect(backups.listSync(), hasLength(1));
+
+        final repaired = AppDatabase(NativeDatabase(file));
+        await repaired.customStatement(
+          "UPDATE user_stats SET recipe_id='usr-member-brew'",
+        );
+        await repaired.close();
+        final retry = await launch();
+        expect(await retry.select(retry.userStats).get(), hasLength(1));
+        expect(
+          retry.accountScope!.legacyImportStatus!(),
+          LegacyImportStatus.completed,
+        );
+        // Simulate removing local records after a successful retry. The old
+        // file still has data, but the report must not offer to copy it again.
+        await retry.delete(retry.userStats).go();
+        await retry.delete(retry.recipes).go();
+        await retry.delete(retry.coffeeBeans).go();
+        for (final oldToken in [null, token]) {
+          final report = await previewAccountRecovery(
+            scope,
+            guest,
+            'member',
+            restoreToken: oldToken,
+          );
+          expect(report.text, contains('Automatic legacy import completed'));
+          expect(
+            report.text,
+            contains('Matching active recipe titles: legacy 1'),
+          );
+          expect(report.token, isNull);
+          expect(report.applied, isFalse);
+        }
+        expect(await retry.select(retry.recipes).get(), isEmpty);
+        expect(backups.listSync(), hasLength(1));
+      },
+    );
+  }
 
   test('an existing account upgrades and reconnects without a transfer', () async {
     SharedPreferences.setMockInitialValues({

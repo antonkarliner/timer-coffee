@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Prüfe vor dem Teilen die Geräteinformationen, den Synchronisierungsstatus, die Analyseeinstellungen und die Anzahl der Einträge in deiner Sammlung. Alle Angaben sind freiwillig.",
   "supportReportIssue": "Was ist passiert?",
   "supportRecoveryMerge": "Wiederherstellen und zusammenführen",
+  "supportRecoveryAccount": "Ich bestätige, dass die alte Bibliothek mir gehört. Bereite Einträge zu {account} hinzufügen? Sie können mit diesem Konto und anderen Geräten synchronisiert werden. Bestehende Einträge bleiben unverändert.",
+  "supportRecoveryEmpty": "Keine Einträge zum Hinzufügen bereit. Details stehen im Bericht.",
   "supportRecoveryConsent": "Wenn dies deine alte Sammlung ist, füge die als bereit markierten Einträge deiner aktuellen Gastsammlung hinzu. Vorhandene Einträge bleiben erhalten.",
   "supportRecoveryPreview": "Wiederherstellung prüfen",
   "supportReportRun": "Bericht erstellen",

@@ -492,6 +492,7 @@ class AccountDataStore extends ChangeNotifier {
             supabaseUrl: supabaseUrl,
             supabaseKey: supabaseKey,
             currentSession: () => auth.currentSession,
+            legacyImportStatus: sharedLibrary?.legacyImportStatus,
             librarySyncAllowed: sharedLibrary == null
                 ? null
                 : () => sharedLibrary!.allows(userId) && _departure == null,

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:coffee_timer/database/account_database_scope.dart';
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/recap/album.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as auth;
 
 Widget _app(Locale locale, Widget child, {double scale = 1}) => MaterialApp(
   locale: locale,
@@ -38,6 +40,98 @@ Widget _app(Locale locale, Widget child, {double scale = 1}) => MaterialApp(
 );
 
 void main() {
+  group('support report', () {
+    late AppDatabase db;
+    late LegacyImportStatus status;
+
+    setUp(() {
+      final session = auth.Session(
+        accessToken: 'test',
+        tokenType: 'bearer',
+        user: auth.User(
+          id: 'member',
+          appMetadata: {},
+          userMetadata: {},
+          aud: 'authenticated',
+          createdAt: '',
+        ),
+      );
+      status = LegacyImportStatus.unknown;
+      final scope = AccountDatabaseScope(
+        userId: 'member',
+        partitionId: 'user:member',
+        supabaseUrl: 'https://account.example',
+        supabaseKey: 'test',
+        currentSession: () => session,
+        librarySyncAllowed: () => true,
+        legacyImportStatus: () => status,
+      );
+      addTearDown(scope.client.dispose);
+      db = AppDatabase(NativeDatabase.memory(), accountScope: scope);
+      addTearDown(db.close);
+    });
+
+    testWidgets(
+      'the support screen offers recovery only for a failed legacy import',
+      (tester) async {
+        const locale = Locale('ja');
+        final loc = lookupAppLocalizations(locale);
+        for (final outcome in LegacyImportStatus.values) {
+          status = outcome;
+          await tester.pumpWidget(
+            _app(
+              locale,
+              Provider.value(
+                value: db,
+                child: SupportReportScreen(key: ValueKey(status)),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final failed = status == LegacyImportStatus.failed;
+          expect(
+            find.text(loc.supportReportRun),
+            failed ? findsNothing : findsOneWidget,
+          );
+          expect(
+            find.text(loc.supportRecoveryPreview),
+            failed ? findsOneWidget : findsNothing,
+          );
+          expect(find.text(loc.supportRecoveryMerge), findsNothing);
+        }
+      },
+    );
+  });
+
+  testWidgets(
+    'signed-in recovery identifies the destination and requires consent',
+    (tester) async {
+      const email = 'owner@example.invalid';
+      for (final locale in AppLocalizations.supportedLocales) {
+        expect(
+          lookupAppLocalizations(locale).supportRecoveryAccount(email),
+          contains(email),
+        );
+      }
+      await tester.pumpWidget(_app(const Locale('en'), const Text('anchor')));
+      await tester.pumpAndSettle();
+      for (final accept in [false, true]) {
+        final result = confirmAccountRecovery(
+          tester.element(find.text('anchor')),
+          email,
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining(email), findsOneWidget);
+        expect(find.textContaining('sync'), findsOneWidget);
+        await tester.tap(
+          find.text(accept ? 'Restore and merge' : 'Cancel').last,
+        );
+        await tester.pumpAndSettle();
+        expect(await result, accept);
+      }
+    },
+  );
+
   for (final locale in const [Locale('ar'), Locale('de')]) {
     testWidgets('large $locale tabs keep the entire label and both actions', (
       tester,

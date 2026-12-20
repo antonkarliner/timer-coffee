@@ -1,12 +1,32 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:coffee_timer/providers/database_provider.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:coffee_timer/database/account_database_scope.dart';
+import 'package:coffee_timer/services/auth/project_session_storage.dart';
+import 'package:coffee_timer/services/library_check/result.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Session, User;
 import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/database/schema_versions.dart';
 import 'package:coffee_timer/services/library_check/preview.dart';
+import 'package:coffee_timer/services/library_check/native.dart'
+    show inspectDirectory;
 import 'package:drift/drift.dart' show DatabaseSchemaEntity;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/sqlite3.dart' hide Session;
+
+class _Documents extends PathProviderPlatform {
+  _Documents(this.path);
+  final String path;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
 
 // Create the actual historical tables, constraints and indexes on disk.
 class _HistoricalDatabase extends AppDatabase {
@@ -62,6 +82,7 @@ const _steps = '''INSERT INTO steps
   (id, recipe_id, description, locale, step_order, time) VALUES''';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const guestName = 'account-Z3Vlc3Q=.sqlite';
   late Directory folder;
   late Database legacy;
@@ -87,6 +108,248 @@ void main() {
       """);
     }
   }
+
+  test('schema 43 signed-in library report and recovery', () async {
+    const name = 'account-dXNlcjptZW1iZXI=.sqlite';
+    legacy = await _openLibrary('${folder.path}/db.sqlite', 43);
+    final member = await _openLibrary('${folder.path}/$name', 43);
+    legacy.execute("""
+      INSERT INTO brewing_methods VALUES ('v60','V60');
+      INSERT INTO supported_locales VALUES ('en','English');
+      $_recipes ('usr-member-one',0,'v60',15,250,93,180);
+      UPDATE recipes SET vendor_id='usr-member';
+      $_steps ('step','usr-member-one','Pour','en',1,'00:30');
+      INSERT INTO recipe_localizations VALUES ('title','usr-member-one','en','Pour','fine','Test');
+    """);
+    const vector = '{"deviceId":"old","version":1}';
+    for (var i = 0; i < 16; i++) {
+      legacy.execute("$_bags ('bag$i',0,'Roaster','Coffee','Origin',?)", [
+        vector,
+      ]);
+    }
+    for (var i = 0; i < 98; i++) {
+      legacy.execute(
+        "$_brews ('brew$i','usr-member-one','bag${i % 16}',NULL,18,300,1,2,'v60',?)",
+        [vector],
+      );
+    }
+    final report = inspectDirectory(folder, name, '');
+    expect(report.first.counts!.bags, 0);
+    expect(report.first.counts!.brews, 0);
+    expect(report.last.counts!.bags, 16);
+    expect(report.last.counts!.brews, 98);
+    expect(report.last.counts!.personal, 1);
+    final source = _contents(legacy);
+    final before = _contents(member);
+    const policy = (
+      owner: 'member',
+      includePrivateRows: true,
+      pendingDeletions: <String>{},
+    );
+    RecoveryPreview run([String? token]) =>
+        runGuestRecovery(folder, name, '', member: policy, restoreToken: token);
+    final paths = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _Documents(folder.path);
+    addTearDown(() => PathProviderPlatform.instance = paths);
+    SharedPreferences.setMockInitialValues({'legacyPrivateDataAdopted': true});
+    final prefs = await SharedPreferences.getInstance();
+    Session session(String id) => Session(
+      accessToken: 'token',
+      tokenType: 'bearer',
+      user: User(
+        id: id,
+        aud: 'authenticated',
+        createdAt: '',
+        appMetadata: const {},
+        userMetadata: const {},
+      ),
+    );
+    Session? active = session('member');
+    final uploads = <Map<String, dynamic>>[];
+    final scope = AccountDatabaseScope(
+      userId: 'member',
+      partitionId: 'user:member',
+      supabaseUrl: 'https://example.invalid',
+      supabaseKey: 'test',
+      currentSession: () => active,
+      httpClient: MockClient((request) async {
+        Object response = [];
+        if (request.url.pathSegments.last == 'save_recipe_revision') {
+          uploads.add(jsonDecode(request.body));
+          response = true;
+        } else if (uploads.isNotEmpty &&
+            request.url.queryParameters['is_deleted'] == 'eq.false') {
+          response = [
+            {'id': 'usr-member-one', 'last_modified': null, 'ispublic': false},
+          ];
+        }
+        return http.Response(
+          jsonEncode(response),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(scope.client.dispose);
+    Future<RecoveryPreview> recover([String? token]) =>
+        previewAccountRecovery(scope, false, '', restoreToken: token);
+    final preview = await recover();
+    expect(
+      preview.text,
+      contains('Ready to add: custom recipes: 1, bags: 16, brews: 98.'),
+    );
+    expect(preview.text, isNot(contains('guest')));
+    expect(_contents(member), before);
+    final token = preview.token!;
+    active = null;
+    expect((await recover(token)).applied, isFalse);
+    active = session('other');
+    expect((await recover(token)).applied, isFalse);
+    active = session('member');
+    await prefs.setBool(ProjectSessionStorage.ambiguousLegacyDataKey, true);
+    expect((await recover(token)).applied, isFalse);
+    await prefs.remove(ProjectSessionStorage.ambiguousLegacyDataKey);
+    await prefs.setBool('pendingRecipeDeletion:member:usr-member-one', true);
+    expect((await recover(token)).applied, isFalse);
+    await prefs.remove('pendingRecipeDeletion:member:usr-member-one');
+    expect(
+      runGuestRecovery(
+        folder,
+        guestName,
+        '',
+        member: policy,
+        restoreToken: token,
+      ).applied,
+      isFalse,
+    );
+    expect(
+      runGuestRecovery(
+        folder,
+        name,
+        '',
+        member: (
+          owner: 'member',
+          includePrivateRows: false,
+          pendingDeletions: <String>{},
+        ),
+        restoreToken: token,
+      ).applied,
+      isFalse,
+    );
+    legacy.execute("UPDATE steps SET description='Wait'");
+    expect(run(token).applied, isFalse);
+    expect(_contents(member), before);
+    legacy.execute("UPDATE steps SET description='Pour'");
+    expect((await recover(token)).applied, isTrue);
+    expect(
+      member.select(
+        'SELECT * FROM user_stats s JOIN coffee_beans b ON b.beans_uuid=s.coffee_beans_uuid JOIN recipes r ON r.id=s.recipe_id JOIN steps t ON t.recipe_id=r.id JOIN recipe_localizations l ON l.recipe_id=r.id',
+      ),
+      hasLength(98),
+    );
+    expect(_contents(legacy), source);
+    expect(run().token, isNull);
+    expect(run(token).applied, isFalse);
+    final backup = sqlite3.open(
+      Directory('${folder.path}/recovery-backups').listSync().single.path,
+      mode: OpenMode.readOnly,
+    );
+    addTearDown(backup.dispose);
+    expect(_contents(backup), before);
+    final db = AppDatabase(
+      NativeDatabase(File('${folder.path}/$name')),
+      accountScope: scope,
+    );
+    addTearDown(db.close);
+    expect(
+      await db.coffeeBeansDao.fetchAllBeansWithVersionVectors(),
+      hasLength(16),
+    );
+    expect(
+      await db.userStatsDao.fetchAllStatsWithVersionVectors(),
+      hasLength(98),
+    );
+    expect(
+      await db.recipesDao.getUserRecipesModifiedAfter(null, 'member'),
+      hasLength(1),
+    );
+    expect(
+      await db.recipesDao.getUserRecipesModifiedAfter(null, 'other'),
+      isEmpty,
+    );
+    expect(uploads, isEmpty);
+    await prefs.setString(
+      'lastUserRecipeSyncTimestamp.user:member',
+      DateTime.utc(2025).toIso8601String(),
+    );
+    final sync = DatabaseProvider(db);
+    await sync.syncUserRecipes('member');
+    await sync.syncUserRecipes('member');
+    expect(uploads.single['p_expected_revision'], isNull);
+    final snapshot = uploads.single['p_snapshot'];
+    expect(snapshot['recipe']['id'], 'usr-member-one');
+    expect(snapshot['localizations'].single['name'], 'Pour');
+    expect(snapshot['steps'].single['description'], 'Pour');
+  });
+
+  test(
+    'signed-in recovery holds foreign, mismatched and pending deletion recipes and links',
+    () async {
+      const name = 'account-dXNlcjptZW1iZXI=.sqlite';
+      legacy = await _openLibrary('${folder.path}/db.sqlite', 43);
+      final member = await _openLibrary('${folder.path}/$name', 43);
+      legacy.execute("INSERT INTO brewing_methods VALUES ('v60','V60')");
+      for (final id in [
+        'usr-other-one',
+        'usr-member-two',
+        'usr-member-three',
+        'usr-member-four',
+      ]) {
+        legacy.execute("$_recipes (?,0,'v60',15,250,93,180)", [id]);
+        legacy.execute("UPDATE recipes SET vendor_id=? WHERE id=?", [
+          id.endsWith('two') ? 'usr-other' : 'usr-member',
+          id,
+        ]);
+        legacy.execute("$_brews (?,?,NULL,NULL,18,300,1,2,'v60','{}')", [
+          id,
+          id,
+        ]);
+      }
+      RecoveryPreview run(bool allow, [String? token]) => runGuestRecovery(
+        folder,
+        name,
+        '',
+        member: (
+          owner: 'member',
+          includePrivateRows: allow,
+          pendingDeletions: {'usr-member-three'},
+        ),
+        restoreToken: token,
+      );
+      expect(
+        run(false).text,
+        contains(
+          'Held for review among legacy-only records: custom recipes: 3, brews: 4.',
+        ),
+      );
+      final result = run(true, run(true).token!);
+      expect(
+        result.text,
+        contains(
+          'Skipped among legacy-only records: custom recipes: 3, brews: 3.',
+        ),
+      );
+      expect(
+        member.select('SELECT * FROM user_stats').single['recipe_id'],
+        'usr-member-four',
+      );
+      expect(
+        member.select('SELECT * FROM recipes').single['id'],
+        'usr-member-four',
+      );
+    },
+  );
 
   test(
     'a preview cannot be applied to a different empty guest library',

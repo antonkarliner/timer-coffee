@@ -19,5 +19,11 @@ class LibraryResult {
   final LibraryCounts? counts;
 }
 
-// The token binds a restore to the exact additions shown for this guest.
+// The token binds a restore to the exact additions shown for this destination.
 typedef RecoveryPreview = ({String text, String? token, bool applied});
+
+typedef MemberRecovery = ({
+  String owner,
+  bool includePrivateRows,
+  Set<String> pendingDeletions,
+});

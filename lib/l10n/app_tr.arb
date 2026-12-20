@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Paylaşmadan önce cihaz bilgilerini, eşitleme durumunu, analiz ayarlarını ve arşivdeki kayıt sayılarını inceleyin. Tüm alanlar isteğe bağlıdır.",
   "supportReportIssue": "Ne oldu?",
   "supportRecoveryMerge": "Geri yükle ve birleştir",
+  "supportRecoveryAccount": "Eski arşivin bana ait olduğunu onaylıyorum. Hazır kayıtlar {account} hesabına eklensin mi? Bu hesap ve bağlı diğer cihazlarla eşitlenebilirler. Mevcut kayıtlar değişmez.",
+  "supportRecoveryEmpty": "Eklenmeye hazır kayıt yok. Ayrıntılar için rapora bakın.",
   "supportRecoveryConsent": "Bu eski arşiv size aitse hazır kayıtları mevcut misafir arşivinize ekleyin. Mevcut kayıtlar korunur.",
   "supportRecoveryPreview": "Kurtarma önizlemesi",
   "supportReportRun": "Rapor hazırla",

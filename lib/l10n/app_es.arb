@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Revisa los datos del dispositivo, la sincronización, los ajustes de analítica y los recuentos de la biblioteca antes de enviarlos. Todos los campos son opcionales.",
   "supportReportIssue": "¿Qué ha ocurrido?",
   "supportRecoveryMerge": "Restaurar y combinar",
+  "supportRecoveryAccount": "Confirmo que la biblioteca anterior es mía. ¿Añadir los registros listos a {account}? Pueden sincronizarse con esta cuenta y sus otros dispositivos. Los registros existentes se conservan sin cambios.",
+  "supportRecoveryEmpty": "No hay registros listos para añadir. Consulta el informe.",
   "supportRecoveryConsent": "Si esta biblioteca antigua es tuya, añade los registros marcados como listos a tu biblioteca de invitado actual. Se conservarán los registros existentes.",
   "supportRecoveryPreview": "Vista previa de la recuperación",
   "supportReportRun": "Preparar informe",

@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Bekijk de apparaatgegevens, synchronisatie, analyse-instellingen en aantallen in je bibliotheek voordat je het rapport deelt. Alle velden zijn optioneel.",
   "supportReportIssue": "Wat is er gebeurd?",
   "supportRecoveryMerge": "Herstellen en samenvoegen",
+  "supportRecoveryAccount": "Ik bevestig dat de oude bibliotheek van mij is. Klaarstaande gegevens toevoegen aan {account}? Ze kunnen met dit account en andere gekoppelde apparaten worden gesynchroniseerd. Bestaande gegevens blijven ongewijzigd.",
+  "supportRecoveryEmpty": "Er staan geen gegevens klaar om toe te voegen. Bekijk het rapport.",
   "supportRecoveryConsent": "Als deze oude bibliotheek van jou is, voeg dan de beschikbare items toe aan je huidige gastbibliotheek. Bestaande items blijven behouden.",
   "supportRecoveryPreview": "Herstel bekijken",
   "supportReportRun": "Rapport opstellen",

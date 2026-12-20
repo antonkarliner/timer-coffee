@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Prima di condividere il rapporto, controlla i dati del dispositivo, la sincronizzazione, le impostazioni di analisi e i conteggi della libreria. Tutti i campi sono facoltativi.",
   "supportReportIssue": "Cosa è successo?",
   "supportRecoveryMerge": "Ripristina e unisci",
+  "supportRecoveryAccount": "Confermo che la vecchia raccolta è mia. Aggiungere i dati pronti a {account}? Potrebbero sincronizzarsi con questo account e gli altri dispositivi associati. I dati esistenti resteranno invariati.",
+  "supportRecoveryEmpty": "Nessun dato pronto da aggiungere. Consulta il rapporto.",
   "supportRecoveryConsent": "Se questa vecchia libreria è tua, aggiungi le voci indicate come pronte alla libreria ospite attuale. Le voci esistenti vengono conservate.",
   "supportRecoveryPreview": "Anteprima del recupero",
   "supportReportRun": "Prepara rapporto",

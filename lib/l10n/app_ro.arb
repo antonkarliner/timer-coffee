@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Înainte de trimitere, verifică informațiile despre dispozitiv, sincronizare, setările de analiză și numărul de elemente din bibliotecă. Toate câmpurile sunt opționale.",
   "supportReportIssue": "Ce s-a întâmplat?",
   "supportRecoveryMerge": "Restaurează și combină",
+  "supportRecoveryAccount": "Confirm că biblioteca veche îmi aparține. Adaugi înregistrările pregătite în contul {account}? Se pot sincroniza cu acest cont și cu celelalte dispozitive asociate. Înregistrările existente rămân neschimbate.",
+  "supportRecoveryEmpty": "Nu există înregistrări gata de adăugat. Consultă raportul.",
   "supportRecoveryConsent": "Dacă biblioteca veche îți aparține, adaugă înregistrările pregătite în biblioteca actuală de oaspete. Înregistrările existente se păstrează.",
   "supportRecoveryPreview": "Previzualizează recuperarea",
   "supportReportRun": "Pregătește raportul",

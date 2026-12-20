@@ -77,6 +77,8 @@ class RecoveryNotice extends StatelessWidget {
             'Recovery preview unavailable: unsupported ',
           ) =>
         loc.supportRecoveryUnsupported,
+      _ when result.text.contains('Ready to add: none.') =>
+        loc.supportRecoveryEmpty,
       _ when restoring => loc.supportRecoveryRetry,
       _ => loc.supportRecoveryUnavailable,
     };
@@ -87,6 +89,28 @@ class RecoveryNotice extends StatelessWidget {
   }
 }
 
+Future<bool?> confirmAccountRecovery(BuildContext context, String account) {
+  final loc = AppLocalizations.of(context)!;
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(loc.supportRecoveryMerge),
+      content: Text(loc.supportRecoveryAccount('\u2068$account\u2069')),
+      actions: [
+        AppTextButton(
+          label: loc.cancel,
+          onPressed: () => Navigator.pop(context, false),
+        ),
+        AppElevatedButton(
+          label: loc.supportRecoveryMerge,
+          onPressed: () => Navigator.pop(context, true),
+        ),
+      ],
+    ),
+  );
+}
+
 class _SupportReportScreenState extends State<SupportReportScreen> {
   String _name = '';
   String _query = '';
@@ -95,7 +119,8 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
   String? _details;
   RecoveryPreview? _recovery;
   bool _restoring = false;
-  String? _reviewedGuest;
+  String? _reviewedLibrary;
+  bool _guest = false;
 
   Future<void> _check() async {
     FocusScope.of(context).unfocus();
@@ -153,17 +178,7 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
       lines.add('Private recipe sync: unavailable');
     }
     try {
-      if (scope != null && user?.isAnonymous == true) {
-        final preview = await previewGuestRecovery(scope.databaseName, _query);
-        if (!mounted) return;
-        if (!scope.isActive) {
-          setState(() => _checking = false);
-          return;
-        }
-        _recovery = preview;
-        _reviewedGuest = scope.databaseName;
-        lines.addAll(['', preview.text]);
-      } else {
+      if (user?.isAnonymous != true || scope?.canRestoreLegacy == false) {
         final results = await inspectLibraries(
           scope?.databaseName ?? 'db.sqlite',
           _query,
@@ -195,10 +210,27 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
           }
         }
       }
+      if (scope != null && user != null) {
+        final preview = await previewAccountRecovery(
+          scope,
+          user.isAnonymous,
+          _query,
+        );
+        if (!mounted) return;
+        if (!scope.isActive ||
+            scope.currentUser?.isAnonymous != user.isAnonymous) {
+          setState(() => _checking = false);
+          return;
+        }
+        _recovery = scope.canRestoreLegacy ? preview : null;
+        _reviewedLibrary = scope.databaseName;
+        _guest = user.isAnonymous;
+        lines.addAll(['', preview.text]);
+      }
     } catch (_) {
       const error = 'Local libraries: unavailable';
       lines.add(error);
-      if (user?.isAnonymous == true) {
+      if (user != null) {
         _recovery = (text: error, token: null, applied: false);
       }
     }
@@ -217,9 +249,25 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
     if (_checking ||
         token == null ||
         scope == null ||
-        scope.currentUser?.isAnonymous != true ||
-        scope.databaseName != _reviewedGuest) {
+        !scope.canRestoreLegacy ||
+        scope.currentUser?.isAnonymous != _guest ||
+        scope.databaseName != _reviewedLibrary) {
       return;
+    }
+    if (!_guest) {
+      final user = scope.currentUser!;
+      final confirmed = await confirmAccountRecovery(
+        context,
+        user.email?.isNotEmpty == true ? user.email! : user.id,
+      );
+      if (!mounted ||
+          confirmed != true ||
+          scope.currentUser?.id != user.id ||
+          scope.currentUser?.isAnonymous != false ||
+          _recovery?.token != token ||
+          context.read<AppDatabase>() != db) {
+        return;
+      }
     }
     setState(() {
       _checking = true;
@@ -228,8 +276,9 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
     });
     RecoveryPreview outcome;
     try {
-      final result = await previewGuestRecovery(
-        scope.databaseName,
+      final result = await previewAccountRecovery(
+        scope,
+        _guest,
         _query,
         restoreToken: token,
       );
@@ -256,7 +305,7 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
     if (mounted) {
       setState(() {
         _checking = false;
-        _details = scope.isActive ? outcome.text : null;
+        _details = scope.isActive ? '$_details\n\n${outcome.text}' : null;
         _recovery = scope.isActive ? outcome : null;
       });
     }
@@ -291,6 +340,9 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
         '${loc.recipeCreationScreenRecipeNameLabel}: ${_query.trim()}',
     ];
     final report = _details == null ? null : [...notes, _details!].join('\n\n');
+    final scope = context.read<AppDatabase>().accountScope;
+    final canRestore =
+        scope != null && scope.currentUser != null && scope.canRestoreLegacy;
     return SettingsPageScaffold(
       title: loc.supportReportTitle,
       titleIcon: Icons.bug_report_outlined,
@@ -326,13 +378,7 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
                 }),
               ),
               AppElevatedButton(
-                label:
-                    context
-                            .read<AppDatabase>()
-                            .accountScope
-                            ?.currentUser
-                            ?.isAnonymous ==
-                        true
+                label: canRestore
                     ? loc.supportRecoveryPreview
                     : loc.supportReportRun,
                 isLoading: _checking,
@@ -349,9 +395,9 @@ class _SupportReportScreenState extends State<SupportReportScreen> {
                   const SizedBox(height: AppSpacing.base),
                 ],
                 SelectableText(_details!, textDirection: TextDirection.ltr),
-                if (_recovery?.token != null) ...[
+                if (canRestore && _recovery?.token != null) ...[
                   const SizedBox(height: AppSpacing.base),
-                  Text(loc.supportRecoveryConsent),
+                  if (_guest) Text(loc.supportRecoveryConsent),
                   AppElevatedButton(
                     label: loc.supportRecoveryMerge,
                     onPressed: _restore,

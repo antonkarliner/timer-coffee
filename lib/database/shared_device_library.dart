@@ -24,7 +24,19 @@ class SharedDeviceLibrary {
   String? _approved;
   Future<void>? _opening;
   bool _ready = false;
+  bool _legacyImportFailed = false;
   Future<void>? _transfer;
+
+  // Absence of the completion marker alone does not establish a failure.
+  // Only a failed copy of db.sqlite can enable the manual fallback.
+  LegacyImportStatus legacyImportStatus() {
+    if (prefs.getBool('${_importPrefix}db.sqlite') == true) {
+      return LegacyImportStatus.completed;
+    }
+    return _ready && _legacyImportFailed
+        ? LegacyImportStatus.failed
+        : LegacyImportStatus.unknown;
+  }
 
   bool allows(String? id) => _ready && id != null && id == _approved;
   bool get transferring => _transfer != null;
@@ -106,12 +118,15 @@ class SharedDeviceLibrary {
     }..removeWhere((name) => prefs.getBool('$_importPrefix$name') == true);
     for (final name in pending) {
       final source = AppDatabase(DatabaseConnection.delayed(connect(name)));
+      var copied = false;
       try {
         await _mergeDeviceLibrary(source, db, migrated);
+        copied = true;
         if (!await prefs.setBool('$_importPrefix$name', true)) {
           throw StateError('Could not record library migration');
         }
       } catch (error) {
+        if (name == 'db.sqlite') _legacyImportFailed = !copied;
         // A damaged older file must not make the working library unavailable.
         // Leave the marker unset so a subsequent launch can retry it.
         AppLogger.warning(

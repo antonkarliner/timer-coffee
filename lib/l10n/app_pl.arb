@@ -1895,6 +1895,8 @@
   "supportReportIntro": "Przed wysłaniem sprawdź dane urządzenia, synchronizację, ustawienia analityki i liczbę pozycji w bibliotece. Wszystkie pola są opcjonalne.",
   "supportReportIssue": "Co się stało?",
   "supportRecoveryMerge": "Przywróć i scal",
+  "supportRecoveryAccount": "Potwierdzam, że stara biblioteka należy do mnie. Dodać gotowe wpisy do konta {account}? Mogą zostać zsynchronizowane z tym kontem i innymi urządzeniami. Dotychczasowe wpisy pozostaną bez zmian.",
+  "supportRecoveryEmpty": "Brak wpisów gotowych do dodania. Sprawdź raport.",
   "supportRecoveryConsent": "Jeśli stara biblioteka należy do Ciebie, dodaj gotowe pozycje do bieżącej biblioteki gościa. Dotychczasowe pozycje zostaną zachowane.",
   "supportRecoveryPreview": "Podgląd odzyskiwania",
   "supportReportRun": "Przygotuj raport",

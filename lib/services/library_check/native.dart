@@ -8,7 +8,7 @@ import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 
 import 'result.dart';
 
-export 'preview.dart' show previewGuestRecovery;
+export 'preview.dart' show previewAccountRecovery;
 
 Future<List<LibraryResult>> inspectLibraries(
   String current,

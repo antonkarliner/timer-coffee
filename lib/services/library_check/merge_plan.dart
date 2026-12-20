@@ -90,6 +90,7 @@ _MergePlan _plan(
   Database target,
   _Library old,
   _Library guest,
+  MemberRecovery? member,
 ) {
   final legacyRows = <String, Map<String, _Fields>>{};
   final targetRows = <String, Map<String, _Fields>>{};
@@ -120,6 +121,17 @@ _MergePlan _plan(
       plan.inserts[table]!.containsKey(id) ||
       (b != null && !_needsReview(a, b));
 
+  bool permitted(String id, _Fields? row) {
+    if (member == null) return true;
+    if (member.pendingDeletions.contains(id)) return false;
+    final vendor = row?['vendor_id'];
+    if (!id.startsWith('usr-')) {
+      return vendor is! String || !vendor.startsWith('usr-');
+    }
+    return id.startsWith('usr-${member.owner}-') &&
+        vendor == 'usr-${member.owner}';
+  }
+
   final children = <Object?, List<(String, String, _Fields)>>{};
   for (final table in ['recipe_localizations', 'steps']) {
     for (final entry in legacyRows[table]!.entries) {
@@ -135,6 +147,7 @@ _MergePlan _plan(
     if (old.recipe(id)!.deleted || guest.recipe(id) != null) continue;
     final rows = children[id] ?? [];
     final valid =
+        permitted(id, entry.value) &&
         hasLookup('brewing_methods', entry.value['brewing_method_id']) &&
         rows.every(
           (r) =>
@@ -168,11 +181,17 @@ _MergePlan _plan(
       if (row['is_deleted'] == 1 || targetRows[table]!.containsKey(id)) {
         continue;
       }
-      var valid = row['id'] == null || !usedNumbers.contains(row['id']);
+      var valid =
+          (member?.includePrivateRows ?? true) &&
+          (row['id'] == null || !usedNumbers.contains(row['id']));
       if (table != 'coffee_beans') {
         final recipe = row['recipe_id'] as String;
         valid =
             valid &&
+            permitted(
+              recipe,
+              legacyRows['recipes']![recipe] ?? targetRows['recipes']![recipe],
+            ) &&
             parentReady(
               'recipes',
               recipe,

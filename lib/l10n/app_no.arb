@@ -2119,6 +2119,8 @@
   "supportReportIntro": "Se gjennom enhetsinformasjon, synkronisering, analyseinnstillinger og antall oppføringer i biblioteket før du deler. Alle felt er valgfrie.",
   "supportReportIssue": "Hva skjedde?",
   "supportRecoveryMerge": "Gjenopprett og slå sammen",
+  "supportRecoveryAccount": "Jeg bekrefter at det gamle biblioteket er mitt. Legg til klare oppføringer i {account}? De kan synkroniseres med denne kontoen og andre tilknyttede enheter. Eksisterende oppføringer forblir uendret.",
+  "supportRecoveryEmpty": "Ingen oppføringer er klare til å legges til. Se rapporten.",
   "supportRecoveryConsent": "Hvis det gamle biblioteket er ditt, kan du legge de klargjorte oppføringene til i gjestebiblioteket. Eksisterende oppføringer beholdes.",
   "supportRecoveryPreview": "Forhåndsvis gjenoppretting",
   "supportReportRun": "Lag rapport",

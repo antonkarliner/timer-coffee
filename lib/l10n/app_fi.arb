@@ -1756,6 +1756,8 @@
   "supportReportIntro": "Tarkista laitteen tiedot, synkronointi, analytiikka-asetukset ja kirjaston kohteiden määrät ennen jakamista. Kaikki kentät ovat valinnaisia.",
   "supportReportIssue": "Mitä tapahtui?",
   "supportRecoveryMerge": "Palauta ja yhdistä",
+  "supportRecoveryAccount": "Vahvistan, että vanha kirjasto on minun. Lisätäänkö valmiit tiedot tilille {account}? Ne voidaan synkronoida tälle tilille ja sen muihin laitteisiin. Nykyiset tiedot säilyvät ennallaan.",
+  "supportRecoveryEmpty": "Lisättäviä tietoja ei ole valmiina. Katso raportti.",
   "supportRecoveryConsent": "Jos vanha kirjasto on sinun, lisää valmiit tietueet nykyiseen vieraskirjastoosi. Nykyiset tietueet säilyvät.",
   "supportRecoveryPreview": "Palautuksen esikatselu",
   "supportReportRun": "Luo raportti",

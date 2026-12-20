@@ -1895,6 +1895,8 @@
   "supportReportIntro": "共有する前に、端末情報、同期状況、分析設定、ライブラリの件数を確認できます。すべての項目は任意です。",
   "supportReportIssue": "何が起きましたか？",
   "supportRecoveryMerge": "復元して統合",
+  "supportRecoveryAccount": "以前のライブラリが自分のものであることを確認しました。追加可能なデータを {account} に追加しますか？このアカウントと他の端末に同期される場合があります。既存のデータは変更されません。",
+  "supportRecoveryEmpty": "追加可能なデータはありません。詳細はレポートをご覧ください。",
   "supportRecoveryConsent": "以前のライブラリがご自身のものであれば、追加可能な項目を現在のゲストライブラリに追加できます。既存の項目は保持されます。",
   "supportRecoveryPreview": "復元内容をプレビュー",
   "supportReportRun": "レポートを作成",
