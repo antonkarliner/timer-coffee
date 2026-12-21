@@ -171,6 +171,28 @@ guest keepsakes lack a counter and stay out of an already reset album.
 Diary, bean and recipe transfers continue. Opening a new pack can earn the
 same cards again from the unchanged history.
 
+## Engagement analytics
+
+General usage analytics controls the six events below. Each carries an
+`action` from [WildBrewsEvent](../services/wild_brews_analytics.dart).
+Only sharing also carries a `format` (card, invitation or year).
+
+| Event | What it measures |
+| --- | --- |
+| `wild_brews_story` | Story starts, including replays, and finishes that reach the pack |
+| `wild_brews_album` | Album grid visits, including returns from a card |
+| `wild_brews_pack` | Sealing for later, first opening, reopening and archive opening |
+| `wild_brews_card` | Grid selections, browsing, flips, powers and saved pin changes |
+| `wild_brews_share` | Studio opens, export requests, platform results and errors |
+| `wild_brews_mail` | Finish impressions and taps, notification and album taps, and successful letter openings |
+
+A `RecapRoute` screen view can lead to either the story or the album.
+Count distinct installations for reach. For completion, pair starts and
+finishes in order within a session. Share success reflects a platform
+result and cannot establish delivery. A mail tap can precede a cancelled
+opening. Card identities, mail content and export payloads stay out of
+these events.
+
 ## Verification before release
 
 Run `/Users/antonkarliner/flutter/bin/flutter test test/recap` after code

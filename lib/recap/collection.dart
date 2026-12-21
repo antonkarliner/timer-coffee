@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/analytics_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import 'ability.dart';
@@ -49,6 +50,7 @@ class _CollectionState extends State<Collection> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () => a.sync(refresh: true));
     if (!widget.pack) {
+      WildBrewsEvent.albumViewed.track();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !a.active) return;
         final letter = a.envelope;
@@ -87,6 +89,7 @@ class _CollectionState extends State<Collection> {
       }
       final cards = await a.openLetter(index);
       if (!mounted || !a.active || cards.isEmpty) return;
+      WildBrewsEvent.mailOpened.track();
       if (a.cards[cards.first]?.design.gold == true) {
         context.read<RecapSound?>()?.play(RecapCue.gold);
       }
@@ -136,6 +139,7 @@ class _CollectionState extends State<Collection> {
         !a.openedArchives.contains(selected)) {
       return;
     }
+    WildBrewsEvent.archiveOpened.track();
     setState(() {
       year = selected;
       pinned = false;
@@ -148,12 +152,15 @@ class _CollectionState extends State<Collection> {
     current = i;
     back = false;
   });
-  void grid() => setState(() {
-    pack = false;
-    delivery = null;
-    current = null;
-    back = false;
-  });
+  void grid() {
+    if (current != null) WildBrewsEvent.albumViewed.track();
+    setState(() {
+      pack = false;
+      delivery = null;
+      current = null;
+      back = false;
+    });
+  }
   Future<void> picks() async {
     context.read<RecapSound?>()?.play(RecapCue.wings);
     // Release the card's back-button handler before switching Home tabs.
@@ -199,15 +206,19 @@ class _CollectionState extends State<Collection> {
               ? RecapCue.turn
               : RecapCue.slide,
         );
+        (index == null ? WildBrewsEvent.cardSelected : WildBrewsEvent.cardBrowsed)
+            .track();
         showCard(next);
       }
 
       void flip() {
+        WildBrewsEvent.cardFlipped.track();
         sound?.play(RecapCue.turn);
         setState(() => back = !back);
       }
 
       void power(Award card) {
+        WildBrewsEvent.cardPower.track();
         void play() => sound?.play(RecapCue.forAward(card));
         if (card.no == 154) {
           // Save the stamp for the moment the postmark is uncovered.
@@ -354,7 +365,10 @@ class _CollectionState extends State<Collection> {
                                     ready: a.ready(letter),
                                     onOpen: opening
                                         ? null
-                                        : () => readLetter(letter),
+                                        : () {
+                                            WildBrewsEvent.mailAlbum.track();
+                                            readLetter(letter);
+                                          },
                                   ),
                                 if (!pinned && year == 2026 && letter != null)
                                   const SizedBox(height: AppSpacing.sm),

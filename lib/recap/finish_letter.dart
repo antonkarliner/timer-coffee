@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/analytics_service.dart';
 import 'album.dart';
 import 'fig_letter.dart';
 import 'fig_mailbox.dart';
@@ -25,7 +26,9 @@ class _FinishLetterState extends State<FinishLetter> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(widget.mail.shown(widget.item));
+      if (!mounted || widget.mail.letter?.key != widget.item.key) return;
+      WildBrewsEvent.mailShown.track();
+      unawaited(widget.mail.shown(widget.item));
     });
   }
 
@@ -33,6 +36,7 @@ class _FinishLetterState extends State<FinishLetter> {
     final mail = widget.mail;
     if (opening || mail.letter?.key != widget.item.key) return;
     opening = true;
+    WildBrewsEvent.mailTapped.track();
     mail.request(widget.item);
     try {
       await openRecap(context, album: true);

@@ -6,6 +6,7 @@ import 'package:coffee_timer/database/database.dart';
 import 'package:coffee_timer/l10n/app_localizations.dart';
 import 'package:coffee_timer/recap/album.dart';
 import 'package:coffee_timer/recap/finish_letter.dart';
+import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:coffee_timer/recap/fig_letter.dart';
 import 'package:coffee_timer/recap/fig_mailbox.dart';
@@ -341,6 +342,9 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       await start();
+      await t.runAsync(() => AnalyticsService.initialize(prefs));
+      final analytics = AnalyticsService.instance;
+      addTearDown(AnalyticsService.resetForTesting);
       final a = winterAlbum(db);
       await a.collect();
       await box.refresh();
@@ -372,6 +376,16 @@ void main() {
       await t.tap(find.byIcon(Icons.close));
       await t.pumpAndSettle();
       expect(find.textContaining('P.S.'), findsOneWidget);
+      expect(
+        analytics.bufferedEventsForTesting
+            .where((e) => e['event_name'] == 'wild_brews_mail')
+            .map((e) => e['properties']),
+        [
+          {'action': 'finish_shown'},
+          {'action': 'finish_tapped'},
+          {'action': 'opened'},
+        ],
+      );
       expect(find.text('Letters from Fig'), findsOneWidget);
       expect(api.asks, 0);
       await t.ensureVisible(find.text('Letters from Fig'));

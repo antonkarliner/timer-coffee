@@ -14,6 +14,8 @@ import '../env/env.dart';
 import '../utils/app_logger.dart';
 import 'feature_flags/feature_flags_repository.dart';
 
+part 'wild_brews_analytics.dart';
+
 /// Lightweight, fire-and-forget analytics service.
 ///
 /// Events are buffered in memory and flushed to a Supabase Edge Function
@@ -84,7 +86,8 @@ class AnalyticsService extends ChangeNotifier {
   static const String _keyGeneralEnabled = 'analytics_general_enabled';
 
   // Event → category mapping
-  static const Map<String, String> _eventCategory = {
+  static final Map<String, String> _eventCategory = {
+    for (final event in WildBrewsEvent.values) event.eventName: 'general',
     // Brews
     'brew_started': 'brews',
     'brew_completed': 'brews',
@@ -537,6 +540,18 @@ class AnalyticsService extends ChangeNotifier {
     String eventName,
     Map<String, dynamic> properties,
   ) {
+    if (eventName.startsWith('wild_brews_')) {
+      // Never pass through card, diary, share-sheet or notification payloads.
+      return {
+        if (WildBrewsEvent.values.any(
+          (e) => e.eventName == eventName && e.action == properties['action'],
+        ))
+          'action': properties['action'],
+        if (eventName == 'wild_brews_share' &&
+            WildBrewsPrint.values.any((p) => p.name == properties['format']))
+          'format': properties['format'],
+      };
+    }
     if (eventName == 'discovery_launch') {
       const actions = {'diary', 'beans', 'favorites', 'again', 'method', 'recipe'};
       const results = {'handled', 'blocked', 'unavailable'};

@@ -13,6 +13,7 @@ import 'package:coffee_timer/recap/print_studio.dart';
 import 'package:coffee_timer/recap/recap_screen.dart';
 import 'package:coffee_timer/recap/scene_art.dart';
 import 'package:coffee_timer/recap/story.dart';
+import 'package:coffee_timer/services/analytics_service.dart';
 import 'package:coffee_timer/services/date_time_format_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,10 @@ void main() {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final prefs = await SharedPreferences.getInstance();
+    await tester.runAsync(() => AnalyticsService.initialize(prefs));
+    final analytics = AnalyticsService.instance;
+    addTearDown(AnalyticsService.resetForTesting);
     await tester.pumpWidget(harness(db, const RecapScreen()));
     await tester.pumpAndSettle();
     Future<void> tap(String label) async {
@@ -93,6 +98,10 @@ void main() {
     expect(find.byTooltip('Turn sound on'), findsOneWidget);
     await tap('Turn over');
     await tap('Turn over');
+    for (final label in ['Pin', 'Unpin']) {
+      await tester.tap(find.byTooltip(label));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byTooltip('Save PNG'));
     await tester.pumpAndSettle();
     expect(find.text('Include stats and date'), findsOneWidget);
@@ -103,6 +112,24 @@ void main() {
     await tap('My album');
     await tap('See you in 2027.');
     expect(find.text('Fig is keeping watch from the window.'), findsOneWidget);
+    expect(
+      analytics.bufferedEventsForTesting
+          .where((e) => e['event_name'].startsWith('wild_brews_'))
+          .map((e) => [e['event_name'], e['properties']]),
+      [
+        ['wild_brews_story', {'action': 'started'}],
+        ['wild_brews_story', {'action': 'finished'}],
+        ['wild_brews_pack', {'action': 'kept'}],
+        ['wild_brews_pack', {'action': 'opened'}],
+        ['wild_brews_card', {'action': 'flipped'}],
+        ['wild_brews_card', {'action': 'flipped'}],
+        ['wild_brews_card', {'action': 'pinned'}],
+        ['wild_brews_card', {'action': 'unpinned'}],
+        ['wild_brews_share', {'action': 'studio_opened', 'format': 'card'}],
+        ['wild_brews_card', {'action': 'browsed'}],
+        ['wild_brews_album', {'action': 'viewed'}],
+      ],
+    );
   });
   testWidgets(
     'returning supporters can visit both giving options and still take the gift',

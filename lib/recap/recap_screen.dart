@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app_router.gr.dart';
 import '../database/database.dart';
 import '../l10n/app_localizations.dart';
+import '../services/analytics_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import '../utils/beans_explore_link.dart';
@@ -123,8 +124,15 @@ class _RecapScreenState extends State<RecapScreen> {
     if (busy) return;
     setState(() => busy = true);
     try {
+      final reopened = a.opened;
       await a.collect(keep: keep);
       if (mounted && a.active && db == a.db) {
+        if (keep && a.kept) {
+          WildBrewsEvent.packKept.track();
+        } else if (!keep && a.opened) {
+          (reopened ? WildBrewsEvent.packReopened : WildBrewsEvent.packOpened)
+              .track();
+        }
         move(keep ? _Room.closing : _Room.cards);
       }
     } catch (_) {

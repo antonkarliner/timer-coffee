@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/network_timeouts.dart';
 import '../database/database.dart';
+import '../services/analytics_service.dart';
 import '../services/supporter_status_service.dart';
 import 'album_reset.dart';
 import 'album_sync.dart';
@@ -692,6 +693,7 @@ class Album extends ChangeNotifier {
       return !row.pinned;
     });
     if (add == null || !active) return;
+    (add ? WildBrewsEvent.cardPinned : WildBrewsEvent.cardUnpinned).track();
     if (add) {
       pins.add(no);
     } else {

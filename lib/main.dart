@@ -1512,6 +1512,7 @@ class _CoffeeTimerAppState extends State<CoffeeTimerApp>
       }
 
       if (deepLink == FigAlerts.link) {
+        WildBrewsEvent.mailNotification.track();
         await _figMailbox.refresh();
         if (mounted &&
             _figMailbox.letter != null &&

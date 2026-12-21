@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/analytics_service.dart';
 import '../providers/database_provider.dart';
 import '../services/support_entry_point.dart';
 import '../theme/design_tokens.dart';
@@ -48,6 +49,12 @@ class _CafeStoryState extends State<CafeStory> {
   double? litres;
   Diary get diary => widget.album.diary;
 
+  @override
+  void initState() {
+    super.initState();
+    WildBrewsEvent.storyStarted.track();
+  }
+
   void company() {
     if (started) return;
     started = true;
@@ -89,7 +96,10 @@ class _CafeStoryState extends State<CafeStory> {
       pauseLabel: l.wbPause,
       playLabel: l.wbPlay,
       onClose: widget.close,
-      onFinished: widget.finish,
+      onFinished: () {
+        WildBrewsEvent.storyFinished.track();
+        widget.finish();
+      },
       accessory: const RecapSoundButton(labelWhenMuted: true),
       onPausedChanged: (value) {
         paused = value;

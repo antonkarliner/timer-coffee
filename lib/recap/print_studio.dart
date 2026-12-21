@@ -9,6 +9,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/analytics_service.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/base_buttons.dart';
 import '../widgets/fields/labeled_field.dart';
@@ -43,9 +44,22 @@ class _StudioState extends State<_Studio> {
   final frame = GlobalKey();
   String initials = '', note = '';
   bool stats = false, story = false, busy = false;
+  WildBrewsPrint get format => widget.card != null
+      ? WildBrewsPrint.card
+      : widget.invite
+      ? WildBrewsPrint.invitation
+      : WildBrewsPrint.year;
+
+  @override
+  void initState() {
+    super.initState();
+    WildBrewsEvent.studioOpened.track(print: format);
+  }
+
   Future<void> save() async {
     if (busy) return;
     setState(() => busy = true);
+    WildBrewsEvent.shareRequested.track(print: format);
     try {
       FocusScope.of(context).unfocus();
       await WidgetsBinding.instance.endOfFrame;
@@ -63,10 +77,11 @@ class _StudioState extends State<_Studio> {
       } finally {
         image.dispose();
       }
-      if (!mounted || bytes == null) return;
+      if (!mounted) return;
+      if (bytes == null) throw StateError('PNG encoding failed');
       final code =
           widget.card?.design.number ?? (widget.invite ? 'invitation' : 'year');
-      await SharePlus.instance.share(
+      final result = await SharePlus.instance.share(
         ShareParams(
           files: [
             XFile.fromData(bytes.buffer.asUint8List(), mimeType: 'image/png'),
@@ -75,7 +90,14 @@ class _StudioState extends State<_Studio> {
           sharePositionOrigin: origin,
         ),
       );
+      final outcome = switch (result.status) {
+        ShareResultStatus.success => WildBrewsEvent.shareSuccess,
+        ShareResultStatus.dismissed => WildBrewsEvent.shareDismissed,
+        ShareResultStatus.unavailable => WildBrewsEvent.shareUnavailable,
+      };
+      outcome.track(print: format);
     } catch (_) {
+      WildBrewsEvent.shareFailed.track(print: format);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppLocalizations.of(context)!.wbExportError)),
