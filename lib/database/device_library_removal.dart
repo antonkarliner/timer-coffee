@@ -198,6 +198,7 @@ extension DeviceLibraryRemoval on AccountDataStore {
     if (prefs.getBool('$_removalPrefix$ownerId') != true) return;
     if (ownerId == currentUserId) throw StateError('Sign out before removal');
     final db = openAccount(ownerId);
+    db.accountScope?.invalidateSync();
     await LocalNotificationSchedulerService.instance.forgetLibrary(prefs, db);
     // Clear the confirmed file only. Keep bundled recipes and the
     // migration ledger, which prevents previously adopted rows reappearing.

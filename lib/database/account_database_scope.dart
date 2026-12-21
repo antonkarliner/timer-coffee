@@ -62,6 +62,19 @@ class AccountDatabaseScope {
   User? get syncUser =>
       librarySyncAllowed?.call() == false ? null : currentUser;
 
+  // A scope is reused when the same member returns. A matching user ID
+  // alone cannot authorize a download started before sign-out or removal.
+  int _syncGeneration = 0;
+  void invalidateSync() => _syncGeneration++;
+
+  bool Function() captureSync(String owner) {
+    final generation = _syncGeneration;
+    return () =>
+        generation == _syncGeneration &&
+        isLocalLibraryActive &&
+        syncUser?.id == owner;
+  }
+
   String get databaseName =>
       isShared ? sharedName : databaseNameFor(partitionId);
 

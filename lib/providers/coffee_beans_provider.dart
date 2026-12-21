@@ -97,6 +97,9 @@ class CoffeeBeansProvider with ChangeNotifier {
         : scope.syncUser;
   }
 
+  bool Function() _captureSync(String owner) =>
+      db.accountScope?.captureSync(owner) ?? () => _currentUser?.id == owner;
+
   final AppDatabase db;
   final DatabaseProvider databaseProvider;
   final String deviceId;
@@ -793,6 +796,7 @@ class CoffeeBeansProvider with ChangeNotifier {
       return;
     }
 
+    final active = _captureSync(user.id);
     final localBeans = await fetchAllCoffeeBeans();
 
     final beansData = localBeans
@@ -802,6 +806,7 @@ class CoffeeBeansProvider with ChangeNotifier {
     final batchSize = 50;
 
     for (var i = 0; i < beansData.length; i += batchSize) {
+      if (!active()) return;
       final batch = beansData.skip(i).take(batchSize).toList();
 
       try {
@@ -831,6 +836,7 @@ class CoffeeBeansProvider with ChangeNotifier {
       return;
     }
 
+    final active = _captureSync(user.id);
     try {
       final response = await _client
           .from('user_coffee_beans')
@@ -841,13 +847,25 @@ class CoffeeBeansProvider with ChangeNotifier {
           .map((json) => _jsonToCoffeeBeansModel(json))
           .toList();
 
-      await db.coffeeBeansDao.insertOrUpdateMultipleCoffeeBeans(remoteBeans);
+      await _applyDownloadedBeans(remoteBeans, active);
       AppLogger.info(
         'Downloaded and updated ${remoteBeans.length} coffee beans',
       );
     } catch (e) {
       AppLogger.error('Error downloading coffee beans', errorObject: e);
     }
+  }
+
+  Future<void> _applyDownloadedBeans(
+    List<CoffeeBeansModel> beans,
+    bool Function() active,
+  ) async {
+    if (!active() || beans.isEmpty) return;
+    await db.transaction(() async {
+      if (!active()) return;
+      await db.coffeeBeansDao.insertOrUpdateMultipleCoffeeBeans(beans);
+      if (!active()) throw StateError('Library changed during bag sync');
+    });
   }
 
   Future<void> syncCoffeeBeans() => syncNewCoffeeBeans();
@@ -876,6 +894,7 @@ class CoffeeBeansProvider with ChangeNotifier {
     final user = _currentUser;
     if (user == null || user.isAnonymous) return;
 
+    final active = _captureSync(user.id);
     try {
       final local = {
         for (final bean
@@ -884,6 +903,7 @@ class CoffeeBeansProvider with ChangeNotifier {
       };
       const pageSize = 200;
       for (var offset = 0; ; offset += pageSize) {
+        if (!active()) return;
         final rows = await _client
             .from('user_coffee_beans')
             .select('beans_uuid,version_vector,is_deleted')
@@ -891,6 +911,7 @@ class CoffeeBeansProvider with ChangeNotifier {
             .order('beans_uuid')
             .range(offset, offset + pageSize - 1)
             .timeout(const Duration(seconds: 10));
+        if (!active()) return;
         final downloads = <String>[];
         for (final row in rows) {
           final uuid = row['beans_uuid'] as String;
@@ -911,6 +932,7 @@ class CoffeeBeansProvider with ChangeNotifier {
             version ?? '',
             deleted,
           )) {
+            if (!active()) return;
             await _updateObservedBean(
               _coffeeBeansModelToJson(bean)..['user_id'] = user.id,
               version,
@@ -919,14 +941,16 @@ class CoffeeBeansProvider with ChangeNotifier {
           }
         }
         for (var i = 0; i < downloads.length; i += 50) {
+          if (!active()) return;
           final fullRows = await _client
               .from('user_coffee_beans')
               .select()
               .eq('user_id', user.id)
               .inFilter('beans_uuid', downloads.skip(i).take(50).toList())
               .timeout(const Duration(seconds: 10));
-          await db.coffeeBeansDao.insertOrUpdateMultipleCoffeeBeans(
+          await _applyDownloadedBeans(
             fullRows.map(_jsonToCoffeeBeansModel).toList(),
+            active,
           );
         }
         if (rows.length < pageSize) break;
@@ -936,6 +960,7 @@ class CoffeeBeansProvider with ChangeNotifier {
       // will be compared on the next sync instead of being overwritten here.
       final missing = local.values.toList();
       for (var i = 0; i < missing.length; i += 50) {
+        if (!active()) return;
         final batch = missing
             .skip(i)
             .take(50)

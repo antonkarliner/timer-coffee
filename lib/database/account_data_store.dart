@@ -172,6 +172,12 @@ class AccountDataStore extends ChangeNotifier {
     final user = auth.currentSession?.user;
     final writes = <Future<bool>>[];
     if (sharedLibrary != null) {
+      for (final db in _databases.values) {
+        final scope = db.accountScope!;
+        if (scope.userId != user?.id || user?.isAnonymous != false) {
+          scope.invalidateSync();
+        }
+      }
       await sharedLibrary!.observeAccount(
         user == null || user.isAnonymous ? null : user.id,
         _rememberedOwner ?? prefs.getString(_interruptedKey),
@@ -247,6 +253,8 @@ class AccountDataStore extends ChangeNotifier {
       throw StateError('Could not persist sign-out intent');
     }
     sharedLibrary?.pause();
+    _databases[AccountDatabaseScope.userPartition(owner)]?.accountScope
+        ?.invalidateSync();
     _libraryNotices.remove(owner);
     _observedDeparture = false;
     if ((await Future.wait([

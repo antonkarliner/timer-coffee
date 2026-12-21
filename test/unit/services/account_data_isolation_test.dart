@@ -184,6 +184,324 @@ Future<void> _restoreSession(GoTrueClient auth, String userId, {bool anonymous =
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  group('3.12.0 shared library upgrade', () {
+    late Directory dir;
+    late SharedPreferences prefs;
+    late _DeviceAuth auth;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      dir = await Directory.systemTemp.createTemp('library-upgrade');
+      addTearDown(() => dir.delete(recursive: true));
+      final paths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Documents(dir.path);
+      addTearDown(() => PathProviderPlatform.instance = paths);
+      auth = _DeviceAuth();
+    });
+
+    AccountDataStore launch({bool old = false, http.Client? client}) {
+      final store = AccountDataStore(
+        auth: auth,
+        prefs: prefs,
+        supabaseUrl: 'https://account.example',
+        supabaseKey: 'test-key',
+        sharedLibrary: old ? null : SharedDeviceLibrary(prefs),
+        databaseFactory: client == null
+            ? null
+            : (scope) {
+                addTearDown(scope.client.dispose);
+                return AppDatabase.withDefault(
+                  accountScope: AccountDatabaseScope(
+                    userId: scope.userId,
+                    partitionId: scope.partitionId,
+                    supabaseUrl: 'https://account.example',
+                    supabaseKey: 'test-key',
+                    currentSession: () => auth.currentSession,
+                    localPartitionIsActive: () => scope.isLocalLibraryActive,
+                    librarySyncAllowed: scope.librarySyncAllowed,
+                    httpClient: client,
+                  ),
+                );
+              },
+      );
+      addTearDown(store.closeDatabases);
+      return store;
+    }
+
+    for (final choice in ['keep', 'remove', 'pending removal']) {
+      test('upgrade after sign-out with $choice', () async {
+        final legacy = AppDatabase.withDefault();
+        await _populate(legacy, 'alice');
+        await _populate(legacy, 'unclaimed', recipeOnly: true);
+        await legacy.close();
+        auth.currentSession = _session('alice');
+        final old = launch(old: true);
+        final alice = await old.openCurrent();
+        await old.adoptLegacyData('alice');
+        await old.recoverLegacyRecipes('alice');
+        expect(await alice.select(alice.recipes).get(), hasLength(1));
+        await old.beginExplicitSignOut();
+        final keep = choice == 'keep';
+        if (!keep) await old.prepareLibraryRemoval('alice');
+        auth.currentSession = null;
+        if (choice == 'remove') await old.removeLibraryFromDevice('alice');
+        await old.closeDatabases();
+
+        auth.currentSession = _session('new-guest', anonymous: true);
+        final current = launch();
+        final guest = await current.openCurrent();
+        expect(
+          (await guest.select(guest.recipes).get()).map((r) => r.id),
+          unorderedEquals(['usr-unclaimed-brew', if (keep) 'usr-alice-brew']),
+        );
+        expect(
+          await guest.select(guest.userStats).get(),
+          hasLength(keep ? 1 : 0),
+        );
+        expect(
+          await guest.select(guest.coffeeBeans).get(),
+          hasLength(keep ? 1 : 0),
+        );
+        expect(
+          await guest.select(guest.userRecipePreferences).get(),
+          hasLength(keep ? 1 : 0),
+        );
+        auth.currentSession = _session('bob');
+        final bob = await current.openCurrent();
+        expect(current.needsLibraryTransfer, isFalse);
+        expect(bob.accountScope!.syncUser?.id, 'bob');
+        expect(
+          await bob.customSelect('PRAGMA foreign_key_check').get(),
+          isEmpty,
+        );
+      });
+    }
+
+    test('a completed guest handoff cannot undo local removal', () async {
+      final old = launch(old: true);
+      auth.currentSession = _session('guest', anonymous: true);
+      await _populate(await old.openCurrent(), 'guest');
+      auth.currentSession = _session('alice');
+      await old.migrateVerifiedGuest('guest', 'alice');
+      await old.openCurrent();
+      await old.beginExplicitSignOut();
+      await old.prepareLibraryRemoval('alice');
+      auth.currentSession = null;
+      await old.resumePendingLibraryRemovals();
+      await old.closeDatabases();
+      final db = await launch().openCurrent();
+      expect(await db.select(db.recipes).get(), isEmpty);
+      expect(await db.select(db.userStats).get(), isEmpty);
+      expect(await db.select(db.coffeeBeans).get(), isEmpty);
+    });
+
+    for (final state in [
+      'unclaimed',
+      'active',
+      'pending handoff',
+      'pending sign-in',
+    ]) {
+      test('after removal the $state offline file stays on disk', () async {
+        final old = launch(old: true);
+        final offline = await old.openCurrent();
+        final partition = offline.accountScope!.partitionId;
+        final name = offline.accountScope!.databaseName;
+        await _populate(offline, 'anonymous');
+        await old.prepareOfflineSignIn(partition);
+        auth.currentSession = _session('alice');
+        final alice = await old.openCurrent();
+        expect(await alice.select(alice.userStats).get(), hasLength(1));
+        await old.beginExplicitSignOut();
+        await old.prepareLibraryRemoval('alice');
+        auth.currentSession = null;
+        await old.resumePendingLibraryRemovals();
+        await old.closeDatabases();
+        final key = switch (state) {
+          'active' => 'accountDataGuestPartition',
+          'pending handoff' => 'accountDataGuestHandoff.next',
+          'pending sign-in' => 'accountOfflineSignIn',
+          _ => null,
+        };
+        if (key != null) await prefs.setString(key, partition);
+        final file = File('${dir.path}/$name');
+        final original = await file.readAsBytes();
+        for (var attempt = 0; attempt < 2; attempt++) {
+          final store = launch();
+          final db = await store.openCurrent();
+          final expected = key == null ? 0 : 1;
+          expect(await db.select(db.recipes).get(), hasLength(expected));
+          expect(await db.select(db.userStats).get(), hasLength(expected));
+          expect(await db.select(db.coffeeBeans).get(), hasLength(expected));
+          await store.closeDatabases();
+        }
+        expect(file.existsSync(), isTrue);
+        if (key == null) {
+          expect(await file.readAsBytes(), orderedEquals(original));
+        }
+      });
+    }
+
+    for (final edited in [false, true]) {
+      test(
+        'offline handoff keeps the member copy once, edited: $edited',
+        () async {
+          final old = launch(old: true);
+          final offline = await old.openCurrent();
+          await _populate(offline, 'anonymous');
+          await old.prepareOfflineSignIn(offline.accountScope!.partitionId);
+          auth.currentSession = _session('alice');
+          final member = await old.openCurrent();
+          if (edited) {
+            await member.customStatement(
+              "UPDATE steps SET id='new', description='edited'",
+            );
+            await member.customStatement(
+              "UPDATE recipe_localizations SET id='new'",
+            );
+          }
+          await old.closeDatabases();
+          final db = await launch().openCurrent();
+          expect(
+            (await db.select(db.recipes).getSingle()).id,
+            'usr-alice-brew',
+          );
+          expect(
+            (await db.select(db.steps).getSingle()).description,
+            edited ? 'edited' : 'anonymous step',
+          );
+          expect(
+            (await db.select(db.userStats).getSingle()).recipeId,
+            'usr-alice-brew',
+          );
+          expect(
+            (await db.select(db.userRecipePreferences).getSingle()).recipeId,
+            'usr-alice-brew',
+          );
+        },
+      );
+    }
+
+    test(
+      'losing an import marker after rebinding cannot duplicate a recipe',
+      () async {
+        final legacy = AppDatabase.withDefault();
+        await _populate(legacy, 'anonymous', recipeOnly: true);
+        await legacy.close();
+        auth.currentSession = _session('alice');
+        final store = launch();
+        await store.openCurrent();
+        await store.closeDatabases();
+        await prefs.remove('deviceLibraryImported.db.sqlite');
+        final db = await launch().openCurrent();
+        expect((await db.select(db.recipes).getSingle()).id, 'usr-alice-brew');
+        expect(
+          db.accountScope!.legacyImportStatus!(),
+          LegacyImportStatus.completed,
+        );
+      },
+    );
+
+    test(
+      'reset generations follow the member through guest upgrade and transfers',
+      () async {
+        final old = launch(old: true);
+        for (final (owner, generation) in [('alice', 3), ('bob', 7)]) {
+          await old.openAccount(owner).customStatement(
+            "INSERT INTO recap_prints(edition_key,snapshot,cloud_revision) VALUES ('sync:reset','done',?)",
+            [generation],
+          );
+        }
+        await old.closeDatabases();
+        final store = launch();
+        expect(await AlbumReset.generation(await store.openCurrent()), 0);
+        for (final (owner, generation) in [
+          ('alice', 3),
+          ('bob', 7),
+          ('carol', 0),
+          ('alice', 3),
+        ]) {
+          auth.currentSession = _session(owner);
+          final db = await store.openCurrent();
+          if (store.needsLibraryTransfer) {
+            await store.confirmLibraryTransfer(owner);
+          }
+          expect(await AlbumReset.generation(db), generation);
+        }
+      },
+    );
+
+    for (final destination in ['alice', 'bob']) {
+      test(
+        'late bag and favorite replies after removal and login as $destination',
+        () async {
+          final waiting = Completer<void>();
+          final release = Completer<void>();
+          var held = 0;
+          final store = launch(
+            client: MockClient((req) async {
+              final bag = req.url.path.endsWith('user_coffee_beans');
+              final metadata =
+                  bag && !req.url.queryParameters.containsKey('beans_uuid');
+              if (!metadata) {
+                if (++held == 2) waiting.complete();
+                await release.future;
+              }
+              return http.Response(
+                jsonEncode([
+                  if (bag)
+                    {
+                      'beans_uuid': 'alice-private',
+                      'version_vector': '',
+                      'is_deleted': false,
+                      if (!metadata) 'name': 'Alice',
+                    }
+                  else
+                    {
+                      'recipe_id': '101',
+                      'is_favorite': true,
+                      'custom_coffee_amount': 29,
+                    },
+                ]),
+                200,
+                request: req,
+                headers: {'content-type': 'application/json'},
+              );
+            }),
+          );
+          auth.currentSession = _session('alice');
+          final db = await store.openCurrent();
+          await db.customStatement(
+            "INSERT INTO brewing_methods VALUES('m','V60')",
+          );
+          await db.customStatement(
+            "INSERT INTO recipes(id,brewing_method_id,coffee_amount,water_amount,water_temp,brew_time) VALUES('101','m',15,250,93,180)",
+          );
+          final provider = DatabaseProvider(db);
+          final downloads = Future.wait([
+            CoffeeBeansProvider(db, provider).syncNewCoffeeBeans(),
+            provider.reconcileUserPreferences(),
+          ]);
+          await waiting.future.timeout(const Duration(seconds: 5));
+          await store.beginExplicitSignOut();
+          await store.prepareLibraryRemoval('alice');
+          auth.currentSession = null;
+          await store.openCurrent();
+          auth.currentSession = _session(destination);
+          final next = await store.openCurrent();
+          if (store.needsLibraryTransfer) {
+            await store.confirmLibraryTransfer(destination);
+          }
+          expect(next.accountScope!.syncUser?.id, destination);
+          release.complete();
+          await downloads;
+          expect(await next.select(next.coffeeBeans).get(), isEmpty);
+          expect(await next.select(next.userRecipePreferences).get(), isEmpty);
+        },
+      );
+    }
+  });
+
   for (final guest in [true, false]) {
     test(
       'manual recovery follows a failed legacy import (guest: $guest)',

@@ -61,6 +61,9 @@ class DatabaseProvider {
         : scope.syncUser;
   }
 
+  bool Function() _captureSync(String owner) =>
+      _db.accountScope?.captureSync(owner) ?? () => _currentUser?.id == owner;
+
   DatabaseProvider(this._db)
     : _roasterDirectoryService = RoasterDirectoryService.instance {
     _roasterDirectoryCacheGeneration = _roasterDirectoryService.cacheGeneration;
@@ -1979,8 +1982,10 @@ class DatabaseProvider {
       return true;
     }
 
+    final active = _captureSync(user.id);
     final localPreferences = await _db.userRecipePreferencesDao
         .getAllPreferences();
+    if (!active()) return false;
 
     final preferencesData = localPreferences
         .map((p) => _preferencePayload(p, user.id))
@@ -2045,6 +2050,7 @@ class DatabaseProvider {
   }
 
   Future<void> _reconcileAccountPreferences(String userId) async {
+    final active = _captureSync(userId);
     final prefs = await SharedPreferences.getInstance();
     final local = {
       for (final row in await _db.userRecipePreferencesDao.getAllPreferences())
@@ -2053,6 +2059,7 @@ class DatabaseProvider {
     final pending = await _getPendingPrefSyncIds();
     const pageSize = 200;
     for (var offset = 0; ; offset += pageSize) {
+      if (!active()) return;
       final rows = await _client
           .from('user_recipe_preferences')
           .select()
@@ -2061,6 +2068,7 @@ class DatabaseProvider {
           .range(offset, offset + pageSize - 1)
           .timeout(NetworkTimeouts.smallSync);
       for (final row in rows) {
+        if (!active()) return;
         final id = row['recipe_id'] as String;
         final before = local.remove(id);
         var remote = UserRecipePreferencesCompanionExtension.fromJson(row);
@@ -2092,7 +2100,7 @@ class DatabaseProvider {
           // Never consume a new intent against the pre-edit local row.
           if (await _db.userRecipePreferencesDao.getPreferencesForRecipe(id) !=
                   before ||
-              _currentUser?.id != userId) {
+              !active()) {
             continue;
           }
         }
@@ -2125,6 +2133,7 @@ class DatabaseProvider {
                       : update.eq('last_used', timestamp))
                   .select('recipe_id')
                   .timeout(NetworkTimeouts.smallSync);
+          if (!active()) return;
           if (result.isEmpty) continue;
           if (reset && !preferLocal) {
             remote = remote.copyWith(
@@ -2164,8 +2173,11 @@ class DatabaseProvider {
             final recipe = await (_db.select(
               _db.recipes,
             )..where((t) => t.id.equals(id))).getSingleOrNull();
-            if (recipe == null) return;
+            if (recipe == null || !active()) return;
             await dao.insertOrUpdateMultiplePreferences([remote]);
+            if (!active()) {
+              throw StateError('Library changed during preference sync');
+            }
             if (pendingEdit) await _clearPendingPrefSync(id);
           });
         }
@@ -2175,6 +2187,7 @@ class DatabaseProvider {
     // Insert-only protects a concurrently-created row in the destination.
     final missing = local.values.toList();
     for (var i = 0; i < missing.length; i += 100) {
+      if (!active()) return;
       final chunk = missing.skip(i).take(100);
       final result = await _client
           .from('user_recipe_preferences')
@@ -2186,6 +2199,7 @@ class DatabaseProvider {
           .select('recipe_id')
           .timeout(NetworkTimeouts.smallSync);
       for (final row in result) {
+        if (!active()) return;
         final id = row['recipe_id'] as String;
         if (pending.contains(id) &&
             await _db.userRecipePreferencesDao.getPreferencesForRecipe(id) ==
@@ -2522,6 +2536,7 @@ class DatabaseProvider {
       return;
     }
 
+    final active = _captureSync(user.id);
     try {
       final response = await _client
           .from('user_recipe_preferences')
@@ -2529,6 +2544,7 @@ class DatabaseProvider {
           .eq('user_id', user.id)
           .timeout(NetworkTimeouts.handshake);
 
+      if (!active()) return;
       final preferences = (response as List<dynamic>)
           .map((json) {
             try {
@@ -2591,9 +2607,15 @@ class DatabaseProvider {
       }
 
       if (filteredPreferences.isNotEmpty) {
-        await _db.userRecipePreferencesDao.insertOrUpdateMultiplePreferences(
-          filteredPreferences,
-        );
+        await _db.transaction(() async {
+          if (!active()) return;
+          await _db.userRecipePreferencesDao.insertOrUpdateMultiplePreferences(
+            filteredPreferences,
+          );
+          if (!active()) {
+            throw StateError('Library changed during preference sync');
+          }
+        });
         AppLogger.debug(
           'Successfully fetched and inserted preferences (filtered)',
           errorObject: {'count': filteredPreferences.length},
