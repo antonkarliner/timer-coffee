@@ -19,3 +19,6 @@ Remedieri de erori
 • Editarea unei pungi de cafea nu o mai elimină din favorite.
 • Am remediat o problemă care împiedica uneori salvarea notițelor de preparare.
 • Sincronizarea rețetelor, a boabelor și a istoricului între dispozitive este mai fiabilă.
+• Am remediat o eroare din cauza căreia rețetele puteau dispărea sau apărea de două ori după o actualizare.
+• Înregistrările șterse de pe dispozitiv puteau reapărea după actualizare. La schimbarea contului, uneori apăreau pungile de cafea sau favoritele din contul anterior. Am rezolvat ambele probleme.
+• Am remediat o eroare de sincronizare din cauza căreia noile cartonașe Wild Brews puteau dispărea după resetarea albumului.

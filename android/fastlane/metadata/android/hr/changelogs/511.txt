@@ -1,0 +1,7 @@
+• Posjeti svoj kafić za 2026., upoznaj mačka Smokvu i otvori karte u Više → Wild Brews.
+• Otkrij pržionice i spremi kave u Zrna → Istraži.
+• Podijeli tjedan iz Dnevnika pripreme kao sliku.
+• Drži ikonu za prečace ili prikvači ugrađeni recept na početni zaslon.
+• Ako sesija istekne, nastavi pripremati kavu i prijavi se za sinkronizaciju.
+• Uklonili smo sekundu kašnjenja između koraka pripreme.
+• Ispravili smo udvostručavanje recepata i pogreške pri promjeni računa i sinkronizaciji kartica.

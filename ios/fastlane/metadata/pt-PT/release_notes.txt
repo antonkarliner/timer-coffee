@@ -19,3 +19,6 @@ Correções de erros
 • Editar um pacote de café já não o remove dos favoritos.
 • Corrigimos uma falha que por vezes impedia a gravação das notas de preparação.
 • A sincronização de receitas, grãos e histórico entre dispositivos é mais fiável.
+• Corrigimos um erro que podia ocultar ou duplicar as suas receitas após uma atualização.
+• Os registos removidos do dispositivo podiam reaparecer após uma atualização. Ao mudar de conta, por vezes surgiam pacotes de café ou favoritos da conta anterior. Corrigimos ambos os problemas.
+• Corrigimos um erro de sincronização que podia fazer desaparecer as novas cartas de Wild Brews depois de repor o álbum.

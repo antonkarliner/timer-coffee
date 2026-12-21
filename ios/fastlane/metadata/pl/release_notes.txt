@@ -19,3 +19,6 @@ Poprawki błędów
 • Edycja paczki kawy nie usuwa jej już z ulubionych.
 • Usunęliśmy błąd, przez który czasem nie zapisywały się notatki z parzenia.
 • Synchronizacja przepisów, ziaren i historii parzeń między urządzeniami działa pewniej.
+• Naprawiliśmy błąd, przez który po aktualizacji przepisy znikały lub pojawiały się dwukrotnie.
+• Po aktualizacji mogły wracać wpisy usunięte z urządzenia, a po zmianie konta czasem pojawiały się paczki kawy lub ulubione z poprzedniego konta. Naprawiliśmy oba błędy.
+• Usunęliśmy błąd synchronizacji, przez który po wyzerowaniu albumu mogły znikać nowe karty Wild Brews.

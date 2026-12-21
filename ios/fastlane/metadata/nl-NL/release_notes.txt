@@ -19,3 +19,6 @@ Bugfixes
 • Een zak koffie verdwijnt niet meer uit je favorieten als je de gegevens wijzigt.
 • Een fout waardoor je notities soms niet werden opgeslagen, is verholpen.
 • Recepten, bonen en je zetgeschiedenis worden betrouwbaarder gesynchroniseerd tussen apparaten.
+• We hebben een fout verholpen waardoor recepten na een update konden verdwijnen of dubbel werden weergegeven.
+• Gegevens die je van dit apparaat had verwijderd, konden na een update terugkomen. Bij het wisselen van account verschenen soms koffiezakken of favorieten van het vorige account. Beide problemen zijn opgelost.
+• We hebben een synchronisatiefout verholpen waardoor nieuwe Wild Brews-kaarten konden verdwijnen nadat je het album had gereset.

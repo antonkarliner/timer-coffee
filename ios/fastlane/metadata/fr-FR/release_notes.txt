@@ -19,3 +19,6 @@ Correctifs
 • Modifier un paquet de café ne le retire plus de vos favoris.
 • Les notes de préparation sont désormais bien enregistrées.
 • La synchronisation des recettes, des cafés et de l’historique entre vos appareils est plus fiable.
+• Nous avons corrigé un problème qui pouvait masquer ou dupliquer vos recettes après une mise à jour.
+• Les données supprimées de cet appareil pouvaient réapparaître après une mise à jour. En changeant de compte, vous pouviez aussi retrouver les paquets de café ou les favoris du compte précédent. Ces deux problèmes sont résolus.
+• Nous avons corrigé un problème de synchronisation qui pouvait faire disparaître de nouvelles cartes Wild Brews après la réinitialisation de l’album.

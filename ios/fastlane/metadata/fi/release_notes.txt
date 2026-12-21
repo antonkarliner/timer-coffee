@@ -19,3 +19,6 @@ Virheenkorjaukset
 • Kahvipussin tietojen muokkaaminen ei enää poista sitä suosikeista.
 • Korjasimme virheen, joka joskus esti muistiinpanojen tallentumisen.
 • Reseptit, pavut ja valmistushistoria synkronoituvat nyt luotettavammin laitteiden välillä.
+• Korjasimme virheen, joka saattoi piilottaa reseptejä tai näyttää ne kahdesti päivityksen jälkeen.
+• Laitteelta poistetut tiedot saattoivat palata päivityksen jälkeen. Tiliä vaihtaessa näkyviin saattoi tulla edellisen tilin kahvipusseja tai suosikkeja. Korjasimme molemmat ongelmat.
+• Korjasimme synkronointivirheen, jonka vuoksi uudet Wild Brews -kortit saattoivat kadota albumin nollauksen jälkeen.

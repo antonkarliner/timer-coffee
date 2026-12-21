@@ -19,3 +19,6 @@ Correzioni di bug
 • Quando modifichi un sacchetto di caffè, ora resta tra i preferiti.
 • Risolto un problema che a volte impediva di salvare le note di preparazione.
 • La sincronizzazione di ricette, chicchi e cronologia tra dispositivi è più affidabile.
+• Abbiamo corretto un errore che poteva nascondere o duplicare le ricette dopo un aggiornamento.
+• I dati rimossi dal dispositivo potevano ricomparire dopo un aggiornamento. Cambiando account potevano anche apparire confezioni di caffè o preferiti dell’account precedente. Abbiamo risolto entrambi i problemi.
+• Abbiamo corretto un errore di sincronizzazione che poteva far sparire le nuove carte Wild Brews dopo aver azzerato l’album.

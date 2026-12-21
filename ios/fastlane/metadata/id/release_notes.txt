@@ -19,3 +19,6 @@ Perbaikan Bug
 • Mengedit data sebungkus kopi tidak lagi menghapusnya dari favorit.
 • Kami memperbaiki masalah yang terkadang membuat catatan seduhan gagal disimpan.
 • Sinkronisasi resep, biji kopi, dan riwayat seduhan antarperangkat kini lebih andal.
+• Kami memperbaiki masalah yang bisa membuat resep hilang atau muncul dua kali setelah aplikasi diperbarui.
+• Catatan yang sudah dihapus dari perangkat bisa muncul lagi setelah pembaruan. Saat berganti akun, kantong kopi atau favorit dari akun sebelumnya juga bisa muncul. Keduanya sudah kami perbaiki.
+• Kami memperbaiki kesalahan sinkronisasi yang bisa membuat kartu Wild Brews baru hilang setelah album direset.

@@ -19,3 +19,6 @@ Fehlerbehebungen
 • Wenn du eine Packung bearbeitest, bleibt sie in deinen Favoriten.
 • Ein Fehler, durch den Brühnotizen manchmal nicht gespeichert wurden, ist behoben.
 • Rezepte, Bohnen und Brühverlauf werden zuverlässiger zwischen deinen Geräten synchronisiert.
+• Ein Fehler konnte nach einem Update Rezepte ausblenden oder doppelt anzeigen. Das haben wir behoben.
+• Vom Gerät entfernte Einträge konnten nach einem Update wieder auftauchen. Beim Kontowechsel erschienen manchmal Kaffeepackungen oder Favoriten des vorigen Kontos. Beides ist behoben.
+• Wir haben einen Synchronisierungsfehler behoben, durch den nach dem Zurücksetzen des Albums neue Wild Brews-Karten verschwinden konnten.

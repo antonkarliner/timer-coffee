@@ -19,3 +19,6 @@ Hata Düzeltmeleri
 • Bir kahve paketini düzenlediğinde artık favori işareti kaybolmuyor.
 • Demleme notlarının bazen kaydedilmesini engelleyen hatayı düzelttik.
 • Tarifler, çekirdekler ve demleme geçmişi artık cihazlar arasında daha güvenilir şekilde eşzamanlanıyor.
+• Güncellemeden sonra tariflerin kaybolmasına veya iki kez görünmesine yol açabilen bir hatayı düzelttik.
+• Cihazdan kaldırılan kayıtlar güncellemeden sonra yeniden görünebiliyor, hesap değiştirirken önceki hesabın kahve paketleri veya favorileri görüntülenebiliyordu. İki sorunu da giderdik.
+• Albüm sıfırlandıktan sonra yeni Wild Brews kartlarının kaybolmasına yol açabilen bir eşitleme hatasını düzelttik.

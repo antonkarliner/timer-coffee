@@ -1,0 +1,7 @@
+• Visit your 2026 café, meet Fig the cat and open your Wild Brews cards. Find them in More → Wild Brews.
+• Browse roasters and save coffees in Beans → Explore.
+• Share a week from your Brew Diary as an image.
+• Long-press the app icon for shortcuts or pin a built-in recipe to your Home screen.
+• If your session expires, you can keep brewing and sign back in to sync.
+• Fixed a one-second delay between brew steps.
+• Fixed duplicate recipes and sync issues when switching accounts or saving cards.

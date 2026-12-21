@@ -19,3 +19,6 @@ Correcciones de errores
 • Al editar una bolsa de café, ya no se elimina de tus favoritos.
 • Corregimos un error que a veces impedía guardar las notas de preparación.
 • La sincronización de recetas, granos e historial entre dispositivos es más fiable.
+• Corregimos un error que podía ocultar o duplicar tus recetas al actualizar la app.
+• Los registros eliminados del dispositivo podían volver a aparecer tras una actualización. Al cambiar de cuenta, a veces aparecían bolsas de café o favoritos de la cuenta anterior. Corregimos ambos problemas.
+• Corregimos un error de sincronización que podía hacer desaparecer las nuevas cartas de Wild Brews tras restablecer el álbum.

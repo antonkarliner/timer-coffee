@@ -19,3 +19,6 @@ Bug Fixes
 • Fixed editing a bag of coffee sometimes resetting its favorite status.
 • Fixed brewing notes occasionally failing to save.
 • Improved reliability when syncing recipes, beans and brew history across devices.
+• Fixed an issue that could hide or duplicate your recipes after an update.
+• Fixed two sync issues that could bring back records you removed or show bags and favorites from your previous account.
+• Fixed a sync issue that could make new Wild Brews cards disappear after an album reset.

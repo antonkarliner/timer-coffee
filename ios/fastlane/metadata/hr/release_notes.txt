@@ -19,3 +19,6 @@ Ispravci grešaka
 • Uređivanjem vrećice kave više se ne gubi oznaka favorita.
 • Ispravili smo pogrešku zbog koje se bilješke o pripremi ponekad nisu spremale.
 • Sinkronizacija recepata, zrna i povijesti pripreme među uređajima sada je pouzdanija.
+• Ispravili smo pogrešku zbog koje su nakon ažuriranja recepti mogli nestati ili se prikazati dvaput.
+• Zapisi uklonjeni s uređaja mogli su se ponovno pojaviti nakon ažuriranja, a pri promjeni računa ponekad su se prikazivale vrećice kave ili favoriti s prethodnog računa. Oba su problema riješena.
+• Ispravili smo pogrešku pri sinkronizaciji zbog koje su nove kartice Wild Brews mogle nestati nakon ponovnog postavljanja albuma.

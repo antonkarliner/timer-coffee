@@ -1,0 +1,7 @@
+• Odwiedź swoją kawiarnię z 2026 roku, poznaj kota Figę i otwórz paczkę kart w Więcej → Wild Brews.
+• Odkrywaj palarnie i zapisuj kawy w Ziarna → Odkrywaj.
+• Udostępnij tydzień z Dziennika parzeń jako obraz.
+• Przytrzymaj ikonę, by zobaczyć skróty, lub przypnij gotowy przepis do ekranu głównego.
+• Sesja wygasła? Parz dalej i zaloguj się ponownie, by zsynchronizować dane.
+• Koniec sekundowej zwłoki między krokami.
+• Naprawiliśmy duplikowanie przepisów i błędy synchronizacji przy zmianie konta.

@@ -19,3 +19,6 @@ Feilrettinger
 • Kaffeposer forsvinner ikke lenger fra favorittene når du redigerer dem.
 • Rettet en feil som av og til gjorde at bryggenotater ikke ble lagret.
 • Oppskrifter, bønner og bryggehistorikk synkroniseres mer pålitelig mellom enheter.
+• Vi har rettet en feil som kunne skjule oppskrifter eller vise dem to ganger etter en oppdatering.
+• Oppføringer du hadde fjernet fra enheten, kunne dukke opp igjen etter en oppdatering. Når du byttet konto, kunne du også få se kaffeposer eller favoritter fra den forrige kontoen. Begge feilene er rettet.
+• Vi har rettet en synkroniseringsfeil som kunne få nye Wild Brews-kort til å forsvinne etter at du hadde nullstilt albumet.
